@@ -1,0 +1,26 @@
+# Need to be copied to ~/.config/incus-spawn/images/
+# And then built using isx build tpl-acme-insurance
+name: tpl-acme-insurance
+description: A template for the Acme Insurance project
+parent: tpl-minimal
+packages:
+  - java-25-openjdk-devel
+tools:
+  - maven-3
+  - claude
+  - gh
+  - podman
+accounts:
+  github: default
+  openai: default
+
+
+repos:
+  - url: https://github.com/acme-insurance/acme-insurance
+    path: ~/acme-insurance
+    prime:
+      - mvn -B verify -DskipTests
+      - rm -rf ~/.m2/repository/org/acme
+
+workdir: ~/acme-insurance
+default-action: claude
