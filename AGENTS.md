@@ -1,0 +1,58 @@
+# Agent instructions
+
+Read [README.md](README.md) first: it describes Acme, its applications, the end-to-end claim flow, the modules and how to build and run them.
+
+## Way of working
+
+- Use TDD: write a failing test first, make it pass, then refactor.
+- `mvn clean verify` must pass before a change is done.
+
+## Technology rules
+
+- All applications are Quarkus 4 applications, using Quarkus LangChain4j and OpenAI models. The OpenAI key comes from the `OPENAI_API_KEY` environment variable; never commit it.
+- Java 25: use Java 25 constructs when possible, use virtual threads where it makes sense.
+- Build with Maven. No native build for now.
+- One Maven module per application: `acme-claims`, `acme-pricing`, `acme-crm`. Types shared between applications (event payloads, API DTOs) go in `acme-api`.
+- Kafka for cross-application events (Quarkus Messaging for now).
+- PostgreSQL for persistence. Redis for caching, only where needed.
+- In dev mode and tests, rely on Dev Services for Kafka, PostgreSQL and Redis. Docker Compose is for the "prod" setup.
+- Policy, Payments and Documents are in-process fake implementations for now.
+- UI: Web Components (Lit) with modern CSS and HTML, no JS frameworks. Lit is served with the Quarkus Web Bundler.
+- UI style like https://www.hadronic.com/. A CSS file extracted from that site will be added during the iteration; use it once it exists.
+
+## Code style
+
+- Imperative code on virtual threads (`@RunOnVirtualThread`). No Mutiny/reactive pipelines in application code. Never block the event loop.
+- CDI: constructor injection, `@ApplicationScoped` rather than `@Singleton`, never `new` a CDI bean.
+- Configuration through `@ConfigMapping` under an `acme.*` prefix. No hard-coded URLs, ports or credentials.
+- Records for value objects, events and DTOs. Return empty collections, never `null`. `Optional` only as a return type.
+- REST endpoints take and return DTOs, never entities. Validate input at the boundary (`@Valid`, `@NotNull`, size limits).
+- Persistence with Panache or named queries, never string concatenation. `@Transactional` at clear boundaries.
+- Kafka channels: choose the acknowledgment and failure strategy (dead letter or retry) explicitly.
+- Never log PII, health data or secrets.
+- When reviewing code, apply [.sdlc/code-review-rules.md](.sdlc/code-review-rules.md).
+
+## Testing rules
+
+- `@QuarkusTest` and JUnit 5, with AssertJ, RestAssured and Awaitility where appropriate. No Hamcrest.
+- Avoid mocking frameworks: use real objects and test doubles instead.
+- AI agents are tested without calling the real model: use a mock or a custom implementation of `ChatModel`.
+- Evaluation tests (https://docs.quarkiverse.io/quarkus-langchain4j/dev/testing.html) are used to assess agent quality, but they do not run on CI for now.
+- The target acceptance test is Marie's claim end to end (see README). It is not implemented yet.
+
+## Architecture guidelines
+
+- A **middleware component** has behavior that is not tied to Acme's insurance business logic: it is generic and reusable in other use cases. Examples: auditing, memory persistence. Insurance rules (coverage, fraud scoring, pricing, offers) are application logic.
+- Isolate application logic from middleware components (they may later be extracted into an AI-infused middleware layer). The application logic must be testable without the middleware components.
+- Each middleware component is defined by an interface, and the application depends on the interface, not the implementation. Middleware components live in separate packages.
+- Use agents to encapsulate AI-infused logic. Agents must be testable without the AI model.
+- For in-process event communication:
+  - between application components, use [Quarkus Signals](https://quarkus.io/guides/signals/);
+  - between middleware components, and between application and middleware, use CDI events.
+- Middleware components must be testable without the application components.
+
+## Compliance rules
+
+- Health and medical data never goes into an LLM prompt. Agents only receive derived, non-medical flags.
+- Every automated decision must be explainable: persist the rationale with the decision.
+- Keep a person in the loop where the law requires it (for example, adjuster approval of flagged claims).

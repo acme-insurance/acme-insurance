@@ -1,2 +1,105 @@
-# acme-insurance
-Acme Insurance Demo
+# Acme Insurance Demo
+
+Acme is a fictitious mid-size European insurer: car, home and life, sold directly and through brokers, a few million policies. Its business boils down to three activities:
+
+1. Claims come in, and we pay or we don't.
+2. Every new contract changes the economics. Pricing and underwriting must follow the risk the company actually carries.
+3. We sell more contracts, to new customers and to existing ones.
+
+## Applications
+
+The system is composed of multiple applications that communicate with each other through APIs (RPC and events over Kafka):
+
+- **Claims**: Registers claims, checks coverage, manages the adjuster's work, decides.
+- **Policy**: Contracts, coverage terms, endorsements.
+- **Pricing and Underwriting**: Risk models, tariffs, renewal prices.
+- **Sales and CRM**: Customer 360, offers, broker portal.
+- **Payments**: Payment processing. Pays garages and customers, recovers money.
+- **Documents**: Object storage plus a document service.
+
+```mermaid
+flowchart LR
+  Customer([Customer or broker]) --> Claims
+  Claims -- reads coverage --> Policy[Policy admin]
+  Claims -- ClaimSettled --> Log[(Event log)]
+  Log --> Payments
+  Log --> Pricing[Pricing and underwriting]
+  Log --> CRM[Sales and CRM]
+  Pricing -- new tariffs --> Policy
+  CRM -- new contracts --> Policy
+```
+
+## Why this demo?
+
+This demo illustrates AI-infused application transformation: using AI to improve the customer experience, reduce costs and increase revenue. The company is fictitious, but the concepts and techniques apply to any industry.
+
+What Acme's management wants from AI is not "a chatbot". It's money and customers:
+
+* Handle simple claims in minutes, not days. Most car claims are small and boring. They should be decided fast, with a person only when it matters.
+* Spend adjusters' time where it counts: large claims, suspicious ones, and customers Acme can't afford to lose.
+* Pay less fraud without insulting honest customers.
+* Keep the customer. Marie, whose car claim is borderline, also has her home and life insurance with Acme. Denying 4,800 euros might cost them three contracts. Today, the claims system doesn't know that. This is where the business value of crossing applications shows.
+* Price the risk Acme actually carries. A hailstorm season, a wave of water damage in one region: pricing should learn from claims in weeks, not at the next annual review.
+* Sell the right next contract to the right customer, at the right moment (just after a claim was handled well is a good moment).
+* Stay compliant: explain every decision, keep a person in the loop where the law requires it, keep health data where it must stay.
+
+## One claim end to end
+
+```mermaid
+sequenceDiagram
+participant M as Marie
+participant C as Claims app (+ agents)
+participant A as Adjuster
+participant L as Event log
+participant P as Payments
+participant Pr as Pricing (+ agent)
+participant S as CRM (+ agent)
+M->>C: claim, photos, estimate
+C->>C: subagents extract, assess, check coverage, score fraud
+C->>A: proposal + fraud flag (agent waits at a checkpoint)
+A->>C: approve 4,800 (two days later)
+C->>L: ClaimApproved (same transaction as the decision)
+L->>P: pay the garage (idempotent)
+L->>Pr: reassess risk profile and area exposure
+L->>S: retention and next-best offer
+```
+
+## Current POC
+
+The POC focuses on the Claims, Pricing and CRM applications. Policy, Payments and Documents are in-process fake implementations for now, but the demo is designed to be extended to them.
+
+| Module         | Content                                  | Port |
+|----------------|------------------------------------------|------|
+| `acme-api`     | Types shared between applications        | -    |
+| `acme-claims`  | Claims application                       | 8080 |
+| `acme-pricing` | Pricing and underwriting application     | 8085 |
+| `acme-crm`     | Sales and CRM application                | 8090 |
+
+The target acceptance test is Marie's claim, end to end, as described above. It is not implemented yet.
+
+## Technology
+
+- Java 25, Quarkus 4, Maven
+- Quarkus LangChain4j with OpenAI models
+- Kafka for cross-application events (Quarkus Messaging)
+- PostgreSQL for persistence, Redis for caching where needed
+- UI: Web Components (Lit, served with the Quarkus Web Bundler), modern CSS and HTML
+
+## Build
+
+```shell
+mvn clean verify
+```
+
+Builds all applications and runs the tests (JVM mode only, no native build for now).
+
+## Run
+
+The OpenAI key is read from the environment:
+
+```shell
+export OPENAI_API_KEY=...
+```
+
+- **Dev mode**: run `mvn quarkus:dev` in an application module. Dev Services start Kafka, PostgreSQL and Redis automatically (Docker or Podman required).
+- **"Prod"**: run the applications and their infrastructure with Docker Compose.
