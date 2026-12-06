@@ -1,0 +1,1 @@
+This directory is used to store the specification of the Acme Insurance POC. It is not a runnable application, but rather a collection of documentation and diagrams that describe the system's architecture, use cases, and design decisions. It contains: architecture, decisions, constraints.

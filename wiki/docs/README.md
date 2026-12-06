@@ -1,0 +1,1 @@
+This directory is used to stored module overviews, how-tos, glossary.

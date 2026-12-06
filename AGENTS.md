@@ -12,7 +12,7 @@ Read [README.md](README.md) first: it describes Acme, its applications, the end-
 - All applications are Quarkus 4 applications, using Quarkus LangChain4j and OpenAI models. The OpenAI key comes from the `OPENAI_API_KEY` environment variable; never commit it.
 - Java 25: use Java 25 constructs when possible, use virtual threads where it makes sense.
 - Build with Maven. No native build for now.
-- One Maven module per application: `acme-claims`, `acme-pricing`, `acme-crm`. Types shared between applications (event payloads, API DTOs) go in `acme-api`.
+- One Maven module per application: `acme-claims`, `acme-pricing`, `acme-crm`. Types shared between applications (event payloads, API DTOs) go in `acme-api`. Applications never depend on each other's code, only on `acme-api`: they talk over Kafka events and REST.
 - Kafka for cross-application events (Quarkus Messaging for now).
 - PostgreSQL for persistence. Redis for caching, only where needed.
 - In dev mode and tests, rely on Dev Services for Kafka, PostgreSQL and Redis. Docker Compose is for the "prod" setup.
@@ -46,6 +46,7 @@ Read [README.md](README.md) first: it describes Acme, its applications, the end-
 - Isolate application logic from middleware components (they may later be extracted into an AI-infused middleware layer). The application logic must be testable without the middleware components.
 - Each middleware component is defined by an interface, and the application depends on the interface, not the implementation. Middleware components live in separate packages.
 - Use agents to encapsulate AI-infused logic. Agents must be testable without the AI model.
+- Only agent implementations call the LLM, never application logic. Every LLM call has a timeout.
 - For in-process event communication:
   - between application components, use [Quarkus Signals](https://quarkus.io/guides/signals/);
   - between middleware components, and between application and middleware, use CDI events.
