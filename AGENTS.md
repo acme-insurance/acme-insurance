@@ -6,6 +6,7 @@ Read [README.md](README.md) first: it describes Acme, its applications, the end-
 
 - Use TDD: write a failing test first, make it pass, then refactor.
 - `mvn clean verify` must pass before a change is done.
+- Issues and pull requests follow the label-driven pipeline in [.sdlc/README.md](.sdlc/README.md).
 
 ## Technology rules
 
