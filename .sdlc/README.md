@@ -50,6 +50,16 @@ For `ready` and `conflicts-architecture`, `proposal.kind` is `none`.
 }
 ```
 
+### Other stages
+
+Agents of these stages do their own Git and GitHub work (push, open the PR, create follow-up issues) but never change `sdlc:` labels. They end with:
+
+```json
+{"stage": "implement", "issue": 123, "pr": 45}
+{"stage": "apply-proposal", "issue": 123}
+{"stage": "ci-fix | rework | followups | doc-update", "pr": 45}
+```
+
 ### Review
 
 ```json
@@ -62,3 +72,38 @@ For `ready` and `conflicts-architecture`, `proposal.kind` is `none`.
   "tests_first": true
 }
 ```
+
+## Orchestrator
+
+[`orchestrator/`](orchestrator) is a Quarkus command-line app that decides what runs next. Agents do the work in each stage; the routing is plain code in [`Pipeline.java`](orchestrator/src/main/java/org/acme/sdlc/Pipeline.java), unit-tested without any agent. It is not part of the root build or CI.
+
+```shell
+sdlc status                 # every issue and PR in the pipeline, by state
+sdlc next                   # what would run next, and why; runs nothing
+sdlc run <number> <stage>   # run one stage for one item, then stop
+```
+
+Run it from the repository: it uses `gh` with the repository's default remote. `run` refuses a stage that `next` would not pick for that item.
+
+Build and install (needs Mandrel or GraalVM for Java 25):
+
+```shell
+cd .sdlc/orchestrator
+mvn verify                                    # unit tests
+GRAALVM_HOME=<mandrel-25> mvn package -Dnative
+ln -s "$PWD/target/sdlc-runner" ~/.local/bin/sdlc
+```
+
+How it works:
+
+- Each agent stage runs `/sdlc-<stage> <number>` with `claude -p` in a fresh isx instance branched from `tpl-acme-insurance`, then destroys it. The orchestrator reads the final JSON object of the agent's answer and applies labels and comments from it.
+- `ci` and `escalate` are plain-code stages: `ci` moves a PR from `sdlc:in-progress` to `sdlc:in-review` or `sdlc:ci-failed` once its checks end; `escalate` sets `sdlc:needs-human`.
+- Entry gate: an issue is picked up only if a maintainer added `sdlc:needs-triage` at some point. The orchestrator itself sets it again after `apply-proposal`.
+- `sdlc:proposal-approved` and `sdlc:arch-change` count only when the last one to add them is a maintainer; `run` removes such a label otherwise, with a comment.
+- The proposal comment starts with `<!-- sdlc:proposal sha=... -->`, a hash of its content. An edit, or an approval older than the proposal, voids the approval.
+- Caps and run-once stages are counted in a hidden `<!-- sdlc:counters ... -->` comment on the PR.
+- The review is posted as one PR comment. An `approve` verdict with a blocking comment or an unmet criterion becomes `sdlc:changes-requested`.
+- `@wintermute-mind` (`sdlc.mention`) is mentioned when an item reaches `sdlc:needs-human` or `sdlc:review-approved`.
+- Run log: one tab-separated line per run (time, item, stage, duration, cost, outcome) in `~/.sdlc/runs.log`.
+
+Settings are in [`application.properties`](orchestrator/src/main/resources/application.properties) (`sdlc.maintainers`, `sdlc.mention`, `sdlc.template`, `sdlc.stage-timeout`, `sdlc.run-log`); override them with environment variables such as `SDLC_MAINTAINERS`.

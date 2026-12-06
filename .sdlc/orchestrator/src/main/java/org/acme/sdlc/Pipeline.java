@@ -1,0 +1,423 @@
+package org.acme.sdlc;
+
+import tools.jackson.databind.JsonNode;
+import org.acme.sdlc.Item.Ci;
+import org.acme.sdlc.Item.Comment;
+import org.acme.sdlc.Item.LabelEvent;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
+
+/**
+ * The transition rules: what runs next for an item, and which labels and comments a stage's output leads to.
+ * Pure: no GitHub, no agent. The commands feed it what GitHub reports and apply what it returns.
+ */
+public final class Pipeline {
+
+    static final String NEEDS_TRIAGE = "sdlc:needs-triage";
+    static final String PROPOSAL_PENDING = "sdlc:proposal-pending";
+    static final String READY = "sdlc:ready";
+    static final String IN_PROGRESS = "sdlc:in-progress";
+    static final String CI_FAILED = "sdlc:ci-failed";
+    static final String IN_REVIEW = "sdlc:in-review";
+    static final String CHANGES_REQUESTED = "sdlc:changes-requested";
+    static final String REVIEW_APPROVED = "sdlc:review-approved";
+    static final String NEEDS_HUMAN = "sdlc:needs-human";
+    static final List<String> STATES = List.of(NEEDS_TRIAGE, PROPOSAL_PENDING, READY, IN_PROGRESS, CI_FAILED,
+            IN_REVIEW, CHANGES_REQUESTED, REVIEW_APPROVED, NEEDS_HUMAN);
+
+    static final String PROPOSAL_APPROVED = "sdlc:proposal-approved";
+    static final String ARCH_CHANGE = "sdlc:arch-change";
+    static final String PAUSED = "sdlc:paused";
+    static final List<String> HUMAN_ONLY = List.of(NEEDS_TRIAGE, PROPOSAL_APPROVED, ARCH_CHANGE);
+    static final String TRIAGE_PREFIX = "sdlc:triage/";
+
+    /** Stages in the order they run: finish work in flight before starting new work. */
+    static final List<String> STAGES = List.of("escalate", "ci", "review", "rework", "ci-fix", "followups",
+            "doc-update", "apply-proposal", "implement", "triage");
+    /** Stages that are plain code, not an agent. */
+    static final Set<String> PLAIN_STAGES = Set.of("escalate", "ci");
+    /** Stages counted in the PR's marker comment: caps for the first two, run-once for the others. */
+    static final Set<String> COUNTED = Set.of("ci-fix", "rework", "followups", "doc-update");
+    static final int CAP = 3;
+    static final int MAX_FUNCTIONAL_LINES = 500;
+
+    static final String PROPOSAL_MARKER = "<!-- sdlc:proposal sha=";
+    static final String COUNTERS_MARKER = "<!-- sdlc:counters";
+
+    private static final Set<String> PROPOSAL_VERDICTS = Set.of("ambiguous", "too-big", "no-dod");
+
+    /** stage is null when nothing runs; reason says why either way. */
+    public record Decision(Item item, String stage, String reason) {
+    }
+
+    /** Labels and comments to apply to one item. Setting state removes the item's other state labels. */
+    public record Outcome(int number, boolean pr, String state, Set<String> add, Set<String> remove, List<String> comments) {
+    }
+
+    /** A stage ended without the output it must produce. */
+    public static final class BadOutput extends RuntimeException {
+        BadOutput(String message) {
+            super(message);
+        }
+    }
+
+    private final Set<String> maintainers;
+    private final String notify;
+
+    public Pipeline(Set<String> maintainers, String notify) {
+        this.maintainers = Set.copyOf(maintainers);
+        this.notify = notify;
+    }
+
+    // --- what runs next
+
+    public Decision decide(Item item) {
+        var labels = new HashSet<>(item.labels());
+        labels.removeAll(invalidHumanLabels(item));
+        if (labels.contains(PAUSED)) {
+            return waiting(item, "paused");
+        }
+        if (item.pr()) {
+            return decidePr(item, labels);
+        }
+        if (!item.open()) {
+            return waiting(item, "closed");
+        }
+        if (!admitted(item)) {
+            return waiting(item, "not admitted: no maintainer added " + NEEDS_TRIAGE);
+        }
+        var state = state(labels);
+        if (state.isEmpty()) {
+            return waiting(item, "no state label");
+        }
+        return switch (state.get()) {
+            case NEEDS_TRIAGE -> new Decision(item, "triage", "admitted by a maintainer");
+            case PROPOSAL_PENDING -> !labels.contains(PROPOSAL_APPROVED)
+                    ? waiting(item, "waiting for a maintainer to approve the proposal")
+                    : approvalProblem(item)
+                    .map(problem -> waiting(item, "approval does not count: " + problem))
+                    .orElseGet(() -> new Decision(item, "apply-proposal", "proposal approved by a maintainer"));
+            case READY -> new Decision(item, "implement", "triage passed");
+            default -> waiting(item, state.get());
+        };
+    }
+
+    private Decision decidePr(Item item, Set<String> labels) {
+        if (!item.branch().startsWith("sdlc/")) {
+            return waiting(item, "not a pipeline branch");
+        }
+        var counters = counters(item);
+        if (item.merged()) {
+            if (!counters.containsKey("followups")) {
+                return new Decision(item, "followups", "merged");
+            }
+            if (labels.contains(ARCH_CHANGE) && !counters.containsKey("doc-update")) {
+                return new Decision(item, "doc-update", "merged with " + ARCH_CHANGE);
+            }
+            return waiting(item, "merged, follow-ups done");
+        }
+        if (!item.open()) {
+            return waiting(item, "closed");
+        }
+        var state = state(labels).orElse("no state label");
+        int ciFixes = counters.getOrDefault("ci-fix", 0);
+        int rounds = counters.getOrDefault("rework", 0);
+        return switch (state) {
+            case IN_PROGRESS -> switch (item.ci()) {
+                case PENDING -> waiting(item, "waiting for CI");
+                case FAILED -> new Decision(item, "ci", "CI red: to " + CI_FAILED);
+                case PASSED -> new Decision(item, "ci", "CI green: to " + IN_REVIEW);
+            };
+            case CI_FAILED -> ciFixes >= CAP
+                    ? new Decision(item, "escalate", "CI-fix cap reached (" + CAP + " attempts)")
+                    : new Decision(item, "ci-fix", "CI red, attempt " + (ciFixes + 1) + "/" + CAP);
+            case IN_REVIEW -> item.functionalLines() > MAX_FUNCTIONAL_LINES
+                    ? new Decision(item, "escalate", "diff has " + item.functionalLines()
+                    + " changed lines of functional code, over " + MAX_FUNCTIONAL_LINES)
+                    : new Decision(item, "review", "CI green, " + item.functionalLines() + " functional lines");
+            case CHANGES_REQUESTED -> rounds >= CAP
+                    ? new Decision(item, "escalate", "review-round cap reached (" + CAP + " rounds)")
+                    : new Decision(item, "rework", "blocking review comments, round " + (rounds + 1) + "/" + CAP);
+            default -> waiting(item, state);
+        };
+    }
+
+    /** Human-only labels on the item that no maintainer added: they do not count and are to be removed. */
+    public Set<String> invalidHumanLabels(Item item) {
+        var invalid = new LinkedHashSet<String>();
+        for (var label : HUMAN_ONLY) {
+            if (!item.labels().contains(label)) {
+                continue;
+            }
+            // needs-triage is the entry gate: once a maintainer admitted the issue, the orchestrator may set it again.
+            boolean valid = label.equals(NEEDS_TRIAGE)
+                    ? item.pr() || admitted(item)
+                    : lastAdded(item, label).map(e -> maintainers.contains(e.actor())).orElse(false);
+            if (!valid) {
+                invalid.add(label);
+            }
+        }
+        return invalid;
+    }
+
+    private boolean admitted(Item item) {
+        return item.events().stream().anyMatch(e -> e.label().equals(NEEDS_TRIAGE) && maintainers.contains(e.actor()));
+    }
+
+    private Optional<String> approvalProblem(Item item) {
+        var approval = lastAdded(item, PROPOSAL_APPROVED);
+        if (approval.isEmpty()) {
+            return Optional.of("no label event for " + PROPOSAL_APPROVED);
+        }
+        var proposal = item.comments().reversed().stream().filter(c -> c.body().startsWith(PROPOSAL_MARKER)).findFirst();
+        if (proposal.isEmpty()) {
+            return Optional.of("no proposal comment");
+        }
+        if (!proposalIntact(proposal.get())) {
+            return Optional.of("the proposal was edited after it was posted");
+        }
+        if (approval.get().at().isBefore(proposal.get().createdAt())) {
+            return Optional.of("approved before the current proposal was posted");
+        }
+        return Optional.empty();
+    }
+
+    private static boolean proposalIntact(Comment comment) {
+        var body = comment.body();
+        int end = body.indexOf(" -->");
+        int newline = body.indexOf('\n');
+        return end > 0 && newline > end && body.substring(PROPOSAL_MARKER.length(), end).equals(hash(body.substring(newline + 1)));
+    }
+
+    // --- what a stage's output leads to
+
+    /** The outcomes of a finished stage. out is the stage's final JSON object, null when it had none. */
+    public List<Outcome> after(Item item, String stage, JsonNode out) {
+        return switch (stage) {
+            case "ci" -> List.of(outcome(item, item.ci() == Ci.FAILED ? CI_FAILED : IN_REVIEW, Set.of(), Set.of(), List.of()));
+            case "triage" -> List.of(triage(item, out));
+            case "apply-proposal" -> {
+                check(out, stage, "issue", item);
+                var remove = triageLabels(item);
+                remove.add(PROPOSAL_APPROVED);
+                yield List.of(outcome(item, NEEDS_TRIAGE, Set.of(), remove, List.of()));
+            }
+            case "implement" -> {
+                check(out, stage, "issue", item);
+                int pr = out.path("pr").asInt(0);
+                if (pr <= 0) {
+                    throw new BadOutput("implement: no pr number");
+                }
+                yield List.of(outcome(item, IN_PROGRESS, Set.of(), Set.of(), List.of()),
+                        new Outcome(pr, true, IN_PROGRESS, Set.of(), Set.of(), List.of()));
+            }
+            case "ci-fix", "rework" -> {
+                check(out, stage, "pr", item);
+                yield List.of(outcome(item, IN_PROGRESS, Set.of(), Set.of(), List.of()));
+            }
+            case "review" -> List.of(review(item, out));
+            case "followups", "doc-update" -> {
+                check(out, stage, "pr", item);
+                yield List.of();
+            }
+            default -> throw new IllegalArgumentException("Unknown stage: " + stage);
+        };
+    }
+
+    /** Stop and hand the item to a maintainer. */
+    public Outcome escalate(Item item, String why) {
+        return outcome(item, NEEDS_HUMAN, Set.of(), Set.of(), List.of("@" + notify + " needs a human: " + why));
+    }
+
+    private Outcome triage(Item item, JsonNode out) {
+        check(out, "triage", "issue", item);
+        var verdict = out.path("verdict").asString();
+        var reasons = bullets(out.path("reasons"));
+        var oldVerdicts = triageLabels(item);
+        if (verdict.equals("ready")) {
+            return outcome(item, READY, Set.of(), oldVerdicts, List.of());
+        }
+        if (verdict.equals("conflicts-architecture")) {
+            var verdictLabel = TRIAGE_PREFIX + verdict;
+            oldVerdicts.remove(verdictLabel);
+            var conflicts = StreamSupport.stream(out.path("conflicts").spliterator(), false)
+                    .map(c -> "- `" + c.path("doc").asString() + "`: " + c.path("why").asString())
+                    .collect(Collectors.joining("\n"));
+            return outcome(item, NEEDS_HUMAN, Set.of(verdictLabel), oldVerdicts, List.of(
+                    "@" + notify + " needs a human: the issue conflicts with the architecture.\n\n" + reasons + "\n\n" + conflicts));
+        }
+        if (!PROPOSAL_VERDICTS.contains(verdict)) {
+            throw new BadOutput("triage: unknown verdict '" + verdict + "'");
+        }
+        var proposal = text(out.path("proposal").path("body"));
+        if (proposal.isBlank()) {
+            throw new BadOutput("triage: verdict " + verdict + " without a proposal");
+        }
+        var content = """
+                **Triage: %s** (proposal: %s)
+
+                %s
+
+                %s
+
+                A maintainer applies this proposal by adding `%s`. Editing this comment voids the approval.
+                """.formatted(verdict, out.path("proposal").path("kind").asString(), reasons, proposal, PROPOSAL_APPROVED);
+        var verdictLabel = TRIAGE_PREFIX + verdict;
+        oldVerdicts.remove(verdictLabel);
+        return outcome(item, PROPOSAL_PENDING, Set.of(verdictLabel), oldVerdicts,
+                List.of(PROPOSAL_MARKER + hash(content) + " -->\n" + content));
+    }
+
+    private Outcome review(Item item, JsonNode out) {
+        check(out, "review", "pr", item);
+        var verdict = out.path("verdict").asString();
+        if (!verdict.equals("approve") && !verdict.equals("changes")) {
+            throw new BadOutput("review: unknown verdict '" + verdict + "'");
+        }
+        var lines = new ArrayList<String>();
+        boolean unmet = false;
+        for (var c : out.path("criteria")) {
+            unmet |= !c.path("met").asBoolean(false);
+            lines.add("- " + (c.path("met").asBoolean(false) ? "✅" : "❌") + " " + c.path("id").asString() + ": " + c.path("evidence").asString());
+        }
+        boolean blocking = false;
+        for (var c : out.path("comments")) {
+            blocking |= c.path("blocking").asBoolean(false);
+            lines.add("- **" + (c.path("blocking").asBoolean(false) ? "blocking" : "non-blocking") + "** `"
+                    + c.path("path").asString() + ":" + c.path("line").asString() + "`: " + c.path("body").asString());
+        }
+        if (!out.path("tests_first").asBoolean(false)) {
+            lines.add("- Tests did not come first (commit 1 should hold the failing tests).");
+        }
+        // The rule, not the agent, decides: an approval with blocking comments or unmet criteria is a change request.
+        boolean approve = verdict.equals("approve") && !blocking && !unmet;
+        var body = "**Agent review: " + (approve ? "approve" : "changes") + "**\n\n" + String.join("\n", lines);
+        return approve
+                ? outcome(item, REVIEW_APPROVED, Set.of(), Set.of(), List.of("@" + notify + " ready for your review.\n\n" + body))
+                : outcome(item, CHANGES_REQUESTED, Set.of(), Set.of(), List.of(body));
+    }
+
+    // --- helpers
+
+    private static Outcome outcome(Item item, String state, Set<String> add, Set<String> remove, List<String> comments) {
+        var removeAll = new LinkedHashSet<>(remove);
+        item.labels().stream().filter(STATES::contains).filter(l -> !l.equals(state)).forEach(removeAll::add);
+        removeAll.retainAll(item.labels());
+        return new Outcome(item.number(), item.pr(), state, Set.copyOf(add), removeAll, List.copyOf(comments));
+    }
+
+    private static void check(JsonNode out, String stage, String key, Item item) {
+        if (out == null || !out.isObject()) {
+            throw new BadOutput(stage + ": no JSON object at the end of the output");
+        }
+        if (!out.path("stage").asString().equals(stage)) {
+            throw new BadOutput(stage + ": output is for stage '" + out.path("stage").asString() + "'");
+        }
+        if (out.path(key).asInt(-1) != item.number()) {
+            throw new BadOutput(stage + ": output is for " + key + " " + out.path(key).asString() + ", not " + item.number());
+        }
+    }
+
+    private static Set<String> triageLabels(Item item) {
+        return item.labels().stream().filter(l -> l.startsWith(TRIAGE_PREFIX)).collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    private static Optional<String> state(Set<String> labels) {
+        return STATES.stream().filter(labels::contains).findFirst();
+    }
+
+    private static Optional<LabelEvent> lastAdded(Item item, String label) {
+        return item.events().reversed().stream().filter(e -> e.label().equals(label)).findFirst();
+    }
+
+    private static Decision waiting(Item item, String reason) {
+        return new Decision(item, null, reason);
+    }
+
+    private static String bullets(JsonNode array) {
+        return StreamSupport.stream(array.spliterator(), false).map(r -> "- " + r.asString()).collect(Collectors.joining("\n"));
+    }
+
+    /** A proposal body is text, or one entry per sub-issue. */
+    private static String text(JsonNode node) {
+        if (node.isArray()) {
+            return StreamSupport.stream(node.spliterator(), false)
+                    .map(n -> n.isString() ? n.asString() : n.toPrettyString())
+                    .collect(Collectors.joining("\n\n---\n\n"));
+        }
+        return node.isString() ? node.asString() : node.isMissingNode() || node.isNull() ? "" : node.toPrettyString();
+    }
+
+    static String hash(String content) {
+        try {
+            var digest = MessageDigest.getInstance("SHA-256").digest(content.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest, 0, 6);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    static Map<String, Integer> counters(Item item) {
+        return item.comments().stream().filter(c -> c.body().startsWith(COUNTERS_MARKER)).findFirst()
+                .map(c -> counters(c.body())).orElse(Map.of());
+    }
+
+    static Map<String, Integer> counters(String body) {
+        var counters = new TreeMap<String, Integer>();
+        for (var token : body.substring(COUNTERS_MARKER.length()).replace("-->", "").trim().split("\\s+")) {
+            var kv = token.split("=", 2);
+            if (kv.length == 2 && kv[1].matches("\\d+")) {
+                counters.put(kv[0], Integer.parseInt(kv[1]));
+            }
+        }
+        return counters;
+    }
+
+    static String countersBody(Map<String, Integer> counters) {
+        return COUNTERS_MARKER + " " + new TreeMap<>(counters).entrySet().stream()
+                .map(e -> e.getKey() + "=" + e.getValue()).collect(Collectors.joining(" ")) + " -->";
+    }
+
+    /** Changed lines outside tests, docs and generated code. */
+    static int functionalLines(Map<String, Integer> changesByFile) {
+        // shortcut: path heuristics, not the build's real source sets; tighten if PRs slip through.
+        return changesByFile.entrySet().stream()
+                .filter(e -> {
+                    var p = "/" + e.getKey();
+                    return !p.contains("/src/test/") && !p.endsWith(".md") && !p.endsWith(".adoc")
+                            && !p.contains("/wiki/") && !p.contains("/docs/")
+                            && !p.contains("/target/") && !p.contains("/generated");
+                })
+                .mapToInt(Map.Entry::getValue).sum();
+    }
+
+    static Ci ci(JsonNode rollup) {
+        boolean pending = rollup.isEmpty();
+        for (var check : rollup) {
+            // CheckRun has status + conclusion; StatusContext has state.
+            var result = check.has("state") ? check.path("state").asString() : check.path("conclusion").asString();
+            switch (result) {
+                case "FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE" -> {
+                    return Ci.FAILED;
+                }
+                case "SUCCESS", "NEUTRAL", "SKIPPED" -> {
+                }
+                default -> pending = true;
+            }
+        }
+        return pending ? Ci.PENDING : Ci.PASSED;
+    }
+}
