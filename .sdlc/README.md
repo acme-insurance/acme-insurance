@@ -14,7 +14,7 @@ The labels, and what each one means, are defined in [create-labels.sh](create-la
 | `sdlc-ci-fix` | `sdlc:ci-failed` | Reads the logs, decides real failure vs flaky, pushes a fix | Back to CI; cap 3 |
 | `sdlc-review` | `sdlc:in-review` | Fresh context: checks the diff against the acceptance criteria, the spec and [code-review-rules.md](code-review-rules.md); comments, each tagged blocking or not | `sdlc:review-approved` or `sdlc:changes-requested` |
 | `sdlc-rework` | `sdlc:changes-requested` | Addresses every maintainer remark and the agent review's blocking comments, pushes | Back to CI; cap 3 rounds |
-| `sdlc-followups` | PR merged | Turns non-blocking comments and recorded TODOs into issues | New issues labelled `sdlc:agent-proposed` |
+| `sdlc-followups` | PR merged | Turns non-blocking comments, the PR's follow-ups list and recorded TODOs into at most 5 issues | New issues, labelled `sdlc:agent-proposed` by the orchestrator |
 | `sdlc-doc-update` | PR merged with `sdlc:arch-change` | Updates `wiki/spec/` and `wiki/docs/` | A doc PR, reviewed like any other |
 
 When a cap is reached, the item goes to `sdlc:needs-human`.
@@ -60,7 +60,8 @@ Agents of these stages do their own Git and GitHub work (push, open the PR, crea
 {"stage": "implement", "issue": 123, "pr": 45}
 {"stage": "implement", "issue": 123, "blocked": "why it stopped"}
 {"stage": "apply-proposal", "issue": 123}
-{"stage": "ci-fix | rework | followups | doc-update", "pr": 45}
+{"stage": "ci-fix | rework | doc-update", "pr": 45}
+{"stage": "followups", "pr": 45, "issues": [101, 102]}
 ```
 
 ### Review

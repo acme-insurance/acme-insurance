@@ -281,6 +281,21 @@ class PipelineTest {
     }
 
     @Test
+    void followupIssuesAreMarkedAgentProposed() {
+        var item = mergedPr(Set.of("sdlc:review-approved"), List.of(), List.of());
+        var outcomes = pipeline.after(item, "followups", json("{\"stage\":\"followups\",\"pr\":45,\"issues\":[101,102]}"));
+        assertThat(outcomes).extracting(Pipeline.Outcome::number, Pipeline.Outcome::pr, Pipeline.Outcome::state, Pipeline.Outcome::add)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(101, false, null, Set.of("sdlc:agent-proposed")),
+                        org.assertj.core.groups.Tuple.tuple(102, false, null, Set.of("sdlc:agent-proposed")));
+    }
+
+    @Test
+    void followupsWithNothingToFileChangeNothing() {
+        var item = mergedPr(Set.of("sdlc:review-approved"), List.of(), List.of());
+        assertThat(pipeline.after(item, "followups", json("{\"stage\":\"followups\",\"pr\":45,\"issues\":[]}"))).isEmpty();
+    }
+
+    @Test
     void reviewApprovalNotifies() {
         var item = pr("sdlc:in-review", Ci.PASSED, 10, List.of());
         var outcome = pipeline.after(item, "review", json("""
