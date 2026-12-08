@@ -2,6 +2,10 @@ package org.acme.sdlc;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -10,8 +14,8 @@ import java.util.List;
 @ApplicationScoped
 public class Isx {
 
-    /** text is the agent's final message; cost is in US dollars. */
-    public record Result(String text, double cost) {
+    /** text is the agent's final message; cost is in US dollars; raw is the file holding claude's whole answer. */
+    public record Result(String text, double cost, Path raw) {
     }
 
     private final Shell shell;
@@ -31,10 +35,23 @@ public class Isx {
             var out = shell.run(config.stageTimeout(), null, List.of("isx", "exec", name, "--", "bash", "-lc",
                     "git pull -q --ff-only && claude -p '/sdlc-%s %d' --output-format json --dangerously-skip-permissions"
                             .formatted(stage, number)));
+            var raw = keep(name, out);
             var result = Json.MAPPER.readTree(out);
-            return new Result(result.path("result").asString(), result.path("total_cost_usd").asDouble());
+            return new Result(result.path("result").asString(), result.path("total_cost_usd").asDouble(), raw);
         } finally {
             shell.run(Duration.ofMinutes(5), null, List.of("isx", "destroy", "--skip-confirmation", name));
         }
+    }
+
+    /** Saves the agent's raw answer next to the run log, so a failed run can be diagnosed. */
+    private Path keep(String name, String out) {
+        var file = config.runLog().resolveSibling("runs").resolve(name + ".json");
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, out);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return file;
     }
 }

@@ -58,6 +58,7 @@ Agents of these stages do their own Git and GitHub work (push, open the PR, crea
 
 ```json
 {"stage": "implement", "issue": 123, "pr": 45}
+{"stage": "implement", "issue": 123, "blocked": "why it stopped"}
 {"stage": "apply-proposal", "issue": 123}
 {"stage": "ci-fix | rework | followups | doc-update", "pr": 45}
 ```
@@ -107,5 +108,7 @@ How it works:
 - The review is posted as one PR comment. An `approve` verdict with a blocking comment or an unmet criterion becomes `sdlc:changes-requested`.
 - `@wintermute-mind` (`sdlc.mention`) is mentioned when an item reaches `sdlc:needs-human` or `sdlc:review-approved`.
 - Run log: one tab-separated line per run (time, item, stage, duration, cost, outcome) in `~/.sdlc/runs.log`.
+- Each agent's raw answer is kept in `~/.sdlc/runs/<instance>.json`; the escalation comment names the file when a run fails.
+- `run` refuses an agent stage whose `.claude/skills/sdlc-<stage>/SKILL.md` is missing on the default branch, before starting any instance.
 
 Settings are in [`application.properties`](orchestrator/src/main/resources/application.properties) (`sdlc.maintainers`, `sdlc.mention`, `sdlc.template`, `sdlc.stage-timeout`, `sdlc.run-log`); override them with environment variables such as `SDLC_MAINTAINERS`.

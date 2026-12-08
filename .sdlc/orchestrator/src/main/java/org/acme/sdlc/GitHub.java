@@ -154,6 +154,16 @@ public class GitHub {
         return text.lines().filter(l -> !l.isBlank()).map(GitHub::json).toList();
     }
 
+    /** Whether the file exists on the default branch, which every stage instance pulls. */
+    public boolean hasFile(String path) {
+        try {
+            gh("api", "--silent", REPO + "/contents/" + path);
+            return true;
+        } catch (Shell.Failed e) {
+            return false;
+        }
+    }
+
     private String gh(Duration timeout, String stdin, String... args) {
         var command = new ArrayList<>(List.of("gh"));
         command.addAll(List.of(args));
