@@ -187,6 +187,14 @@ class PipelineTest {
     }
 
     @Test
+    void aMergedPrIsFinishedOnceItsFollowupsRan() {
+        var labels = Set.of("sdlc:review-approved");
+        assertThat(pipeline.decide(mergedPr(labels, List.of(), List.of())).finished()).isFalse();
+        assertThat(pipeline.decide(mergedPr(labels, List.of(), List.of(countersComment(Map.of("followups", 1))))).finished()).isTrue();
+        assertThat(pipeline.decide(issue(Set.of("sdlc:needs-human"), List.of(admitted()), List.of())).finished()).isFalse();
+    }
+
+    @Test
     void countersRoundTrip() {
         var body = Pipeline.countersBody(Map.of("ci-fix", 2, "rework", 1));
         assertThat(body).startsWith("<!-- sdlc:counters");

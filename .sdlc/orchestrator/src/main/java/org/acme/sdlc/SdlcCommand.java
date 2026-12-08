@@ -72,7 +72,7 @@ public class SdlcCommand {
                 var decision = pipeline.decide(item);
                 if (decision.stage() != null) {
                     runnable.add(decision);
-                } else {
+                } else if (!decision.finished()) {
                     System.out.printf("waits  %-6s %s%n", name(item), decision.reason());
                 }
             }
