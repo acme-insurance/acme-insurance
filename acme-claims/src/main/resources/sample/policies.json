@@ -1,0 +1,27 @@
+[
+  {
+    "number": "CAR-2024-0042", "customerId": "C-1001", "type": "CAR",
+    "startDate": "2024-05-01", "endDate": "2027-04-30", "deductible": 300, "limit": 18000,
+    "coverages": [
+      {"name": "THIRD_PARTY", "since": "2024-05-01"},
+      {"name": "COMPREHENSIVE", "since": "2026-10-30"}
+    ]
+  },
+  {
+    "number": "HOME-2019-0117", "customerId": "C-1001", "type": "HOME",
+    "startDate": "2019-06-01", "endDate": "2027-05-31", "deductible": 500, "limit": 350000,
+    "coverages": [
+      {"name": "FIRE", "since": "2019-06-01"},
+      {"name": "WATER_DAMAGE", "since": "2019-06-01"},
+      {"name": "STORM", "since": "2019-06-01"}
+    ]
+  },
+  {
+    "number": "LIFE-2016-0008", "customerId": "C-1001", "type": "LIFE",
+    "startDate": "2016-09-01", "endDate": "2046-08-31", "deductible": 0, "limit": 200000,
+    "coverages": [
+      {"name": "DEATH", "since": "2016-09-01"}
+    ],
+    "medicalNotes": "TEST DATA: treated hypertension, non-smoker"
+  }
+]
