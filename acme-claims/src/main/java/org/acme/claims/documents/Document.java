@@ -1,5 +1,6 @@
 package org.acme.claims.documents;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
 /**
@@ -23,7 +24,7 @@ public record Document(String id, String contentType, byte[] content) {
      * @return the decoded content
      */
     public String text() {
-        throw new UnsupportedOperationException();
+        return new String(content, StandardCharsets.UTF_8);
     }
 
     @Override

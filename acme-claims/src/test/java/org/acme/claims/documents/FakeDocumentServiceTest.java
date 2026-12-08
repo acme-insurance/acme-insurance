@@ -11,6 +11,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -33,9 +34,9 @@ class FakeDocumentServiceTest {
 
     @Test
     void estimateListsTheLineItemsFromTheGarage() {
-        String text = documentService.find("DOC-EST-1001").orElseThrow().text();
+        String text = documentService.find("DOC-EST-1001").orElseThrow().text().toLowerCase(Locale.ROOT);
 
-        assertThat(text).contains("Carrosserie Martin", "Lyon", "roof", "hood", "windscreen", "labour");
+        assertThat(text).contains("carrosserie martin", "lyon", "paintless dent repair, roof", "paintless dent repair, hood", "windscreen replacement", "labour");
     }
 
     @ParameterizedTest
