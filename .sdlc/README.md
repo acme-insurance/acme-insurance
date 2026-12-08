@@ -32,6 +32,8 @@ When several criteria fail, the verdict is the first match in this order: `confl
 
 For `ready` and `conflicts-architecture`, `proposal.kind` is `none`.
 
+A `questions` proposal lists each ambiguity with checkbox options and an `Other:` line. The maintainer answers in the proposal comment itself: tick one box per ambiguity (or write after `Other:`), then add `sdlc:proposal-approved`. Ticking boxes and writing after `Other:` keep the approval valid; any other edit to the comment voids it.
+
 ## Stage outputs
 
 ### Triage
