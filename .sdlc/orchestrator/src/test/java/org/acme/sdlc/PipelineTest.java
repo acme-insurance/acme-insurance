@@ -273,6 +273,14 @@ class PipelineTest {
     }
 
     @Test
+    void blockedImplementationReportsWhy() {
+        var item = issue(Set.of("sdlc:ready"), List.of(admitted()), List.of());
+        assertThatThrownBy(() -> pipeline.after(item, "implement",
+                json("{\"stage\":\"implement\",\"issue\":12,\"blocked\":\"AC3 contradicts ADR 0002\"}")))
+                .hasMessageContaining("blocked: AC3 contradicts ADR 0002");
+    }
+
+    @Test
     void reviewApprovalNotifies() {
         var item = pr("sdlc:in-review", Ci.PASSED, 10, List.of());
         var outcome = pipeline.after(item, "review", json("""
