@@ -154,7 +154,8 @@ public class SdlcCommand {
                         + (run == null ? "" : " (agent output: `" + run.raw() + "`)")));
             }
             outcomes.forEach(github::apply);
-            var result = outcomes.isEmpty() ? "done" : outcomes.getFirst().state();
+            // Follow-ups label other items and leave this one's state alone.
+            var result = outcomes.isEmpty() || outcomes.getFirst().state() == null ? "done" : outcomes.getFirst().state();
             log(name(item), Duration.between(start, Instant.now()), cost, result);
             System.out.printf("%s: %s -> %s%n", name(item), stage, result);
             return result.equals(Pipeline.NEEDS_HUMAN) ? 2 : 0;

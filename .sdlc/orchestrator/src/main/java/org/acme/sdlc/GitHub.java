@@ -108,8 +108,10 @@ public class GitHub {
     }
 
     public void apply(Pipeline.Outcome outcome) {
-        var command = new ArrayList<>(List.of(outcome.pr() ? "pr" : "issue", "edit", String.valueOf(outcome.number()),
-                "--add-label", outcome.state()));
+        var command = new ArrayList<>(List.of(outcome.pr() ? "pr" : "issue", "edit", String.valueOf(outcome.number())));
+        if (outcome.state() != null) {
+            command.addAll(List.of("--add-label", outcome.state()));
+        }
         outcome.add().forEach(l -> command.addAll(List.of("--add-label", l)));
         outcome.remove().forEach(l -> command.addAll(List.of("--remove-label", l)));
         gh(command.toArray(new String[0]));

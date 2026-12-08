@@ -41,6 +41,7 @@ public final class Pipeline {
             IN_REVIEW, CHANGES_REQUESTED, REVIEW_APPROVED, NEEDS_HUMAN);
 
     static final String PROPOSAL_APPROVED = "sdlc:proposal-approved";
+    static final String AGENT_PROPOSED = "sdlc:agent-proposed";
     static final String ARCH_CHANGE = "sdlc:arch-change";
     static final String PAUSED = "sdlc:paused";
     static final List<String> HUMAN_ONLY = List.of(NEEDS_TRIAGE, PROPOSAL_APPROVED, ARCH_CHANGE);
@@ -66,6 +67,7 @@ public final class Pipeline {
     }
 
     /** Labels and comments to apply to one item. Setting state removes the item's other state labels. */
+    /** state is null when the item's state label does not change. */
     public record Outcome(int number, boolean pr, String state, Set<String> add, Set<String> remove, List<String> comments) {
     }
 
@@ -232,7 +234,14 @@ public final class Pipeline {
                 yield List.of(outcome(item, IN_PROGRESS, Set.of(), Set.of(), List.of()));
             }
             case "review" -> List.of(review(item, out));
-            case "followups", "doc-update" -> {
+            case "followups" -> {
+                check(out, stage, "pr", item);
+                // Agents never set labels: the orchestrator marks the issues the agent filed.
+                yield StreamSupport.stream(out.path("issues").spliterator(), false)
+                        .map(n -> new Outcome(n.asInt(), false, null, Set.of(AGENT_PROPOSED), Set.of(), List.of()))
+                        .toList();
+            }
+            case "doc-update" -> {
                 check(out, stage, "pr", item);
                 yield List.of();
             }
