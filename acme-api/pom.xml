@@ -10,4 +10,11 @@
     </parent>
     <artifactId>acme-api</artifactId>
     <name>Acme Insurance :: API</name>
+
+    <dependencies>
+        <dependency>
+            <groupId>jakarta.validation</groupId>
+            <artifactId>jakarta.validation-api</artifactId>
+        </dependency>
+    </dependencies>
 </project>
