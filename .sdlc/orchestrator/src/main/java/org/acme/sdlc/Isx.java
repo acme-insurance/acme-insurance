@@ -32,8 +32,11 @@ public class Isx {
                 "--purpose", "sdlc " + stage + " #" + number, name));
         try {
             // The instance is the sandbox, so the agent runs without permission prompts.
+            // Testcontainers' Ryuk reaper cannot start under incus (/dev/.incus-mounts: permission denied);
+            // the instance is destroyed after the run, so nothing is left to reap.
             var out = shell.run(config.stageTimeout(), null, List.of("isx", "exec", name, "--", "bash", "-lc",
-                    "git pull -q --ff-only && claude -p '/sdlc-%s %d' --output-format json --dangerously-skip-permissions"
+                    "export TESTCONTAINERS_RYUK_DISABLED=true && git pull -q --ff-only"
+                            + " && claude -p '/sdlc-%s %d' --output-format json --dangerously-skip-permissions"
                             .formatted(stage, number)));
             var raw = keep(name, out);
             var result = Json.MAPPER.readTree(out);
