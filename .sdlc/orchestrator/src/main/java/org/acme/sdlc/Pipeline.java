@@ -42,6 +42,7 @@ public final class Pipeline {
 
     static final String PROPOSAL_APPROVED = "sdlc:proposal-approved";
     static final String AGENT_PROPOSED = "sdlc:agent-proposed";
+    static final String FINISHED = "merged, follow-ups done";
     static final String ARCH_CHANGE = "sdlc:arch-change";
     static final String PAUSED = "sdlc:paused";
     static final List<String> HUMAN_ONLY = List.of(NEEDS_TRIAGE, PROPOSAL_APPROVED, ARCH_CHANGE);
@@ -64,6 +65,11 @@ public final class Pipeline {
 
     /** stage is null when nothing runs; reason says why either way. */
     public record Decision(Item item, String stage, String reason) {
+
+        /** Nothing will ever run on this item again. */
+        public boolean finished() {
+            return stage == null && FINISHED.equals(reason);
+        }
     }
 
     /** Labels and comments to apply to one item. Setting state removes the item's other state labels. */
@@ -131,7 +137,7 @@ public final class Pipeline {
             if (labels.contains(ARCH_CHANGE) && !counters.containsKey("doc-update")) {
                 return new Decision(item, "doc-update", "merged with " + ARCH_CHANGE);
             }
-            return waiting(item, "merged, follow-ups done");
+            return waiting(item, FINISHED);
         }
         if (!item.open()) {
             return waiting(item, "closed");
