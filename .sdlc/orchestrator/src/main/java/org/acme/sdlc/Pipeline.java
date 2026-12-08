@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
@@ -199,7 +201,7 @@ public final class Pipeline {
         var body = comment.body();
         int end = body.indexOf(" -->");
         int newline = body.indexOf('\n');
-        return end > 0 && newline > end && body.substring(PROPOSAL_MARKER.length(), end).equals(hash(body.substring(newline + 1)));
+        return end > 0 && newline > end && body.substring(PROPOSAL_MARKER.length(), end).equals(hash(answersCleared(body.substring(newline + 1))));
     }
 
     // --- what a stage's output leads to
@@ -273,12 +275,12 @@ public final class Pipeline {
 
                 %s
 
-                A maintainer applies this proposal by adding `%s`. Editing this comment voids the approval.
+                A maintainer ticks one box per ambiguity (or writes after `Other:`), then adds `%s`. Any other edit to this comment voids the approval.
                 """.formatted(verdict, out.path("proposal").path("kind").asString(), reasons, proposal, PROPOSAL_APPROVED);
         var verdictLabel = TRIAGE_PREFIX + verdict;
         oldVerdicts.remove(verdictLabel);
         return outcome(item, PROPOSAL_PENDING, Set.of(verdictLabel), oldVerdicts,
-                List.of(PROPOSAL_MARKER + hash(content) + " -->\n" + content));
+                List.of(PROPOSAL_MARKER + hash(answersCleared(content)) + " -->\n" + content));
     }
 
     private Outcome review(Item item, JsonNode out) {
@@ -359,6 +361,15 @@ public final class Pipeline {
                     .collect(Collectors.joining("\n\n---\n\n"));
         }
         return node.isString() ? node.asString() : node.isMissingNode() || node.isNull() ? "" : node.toPrettyString();
+    }
+
+    private static final Pattern TASK = Pattern.compile("(?m)^(\\s*[-*] )\\[[ xX]\\] (?:(Other:).*|(.*))$");
+
+    /** The proposal as triage posted it: boxes unticked, text written after "Other:" dropped, LF line endings. */
+    static String answersCleared(String content) {
+        // GitHub can store a comment edited in the web UI with CRLF line endings.
+        return TASK.matcher(content.replace("\r\n", "\n")).replaceAll(m -> Matcher.quoteReplacement(
+                m.group(1) + "[ ] " + (m.group(2) != null ? "Other:" : m.group(3))));
     }
 
     static String hash(String content) {

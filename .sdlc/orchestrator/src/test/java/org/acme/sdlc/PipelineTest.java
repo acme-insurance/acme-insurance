@@ -97,7 +97,8 @@ class PipelineTest {
         var original = questionsComment(1);
         var body = original.body()
                 .replace("- [ ] Option A (recommended)", "- [x] Option A (recommended)")
-                .replace("- [ ] Other: (write the decision here)", "- [X] Other: use package org.acme.claims.policy");
+                .replace("- [ ] Other: (write the decision here)", "- [X] Other: use package org.acme.claims.policy")
+                .replace("\n", "\r\n");
         var answered = new Comment(original.id(), original.author(), body, original.createdAt());
         var item = issue(Set.of("sdlc:proposal-pending", "sdlc:proposal-approved"),
                 List.of(admitted(), added("sdlc:proposal-approved", MAINTAINER, 2)), List.of(answered));
