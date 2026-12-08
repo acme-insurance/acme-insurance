@@ -87,15 +87,14 @@ sdlc next                   # what would run next, and why; runs nothing
 sdlc run <number> <stage>   # run one stage for one item, then stop
 ```
 
-Run it from the repository: it uses `gh` with the repository's default remote. `run` refuses a stage that `next` would not pick for that item.
+From the repository root, `just status`, `just next` and `just run <number> <stage>` call the binary in `.sdlc/orchestrator/target/`; `next` ends with the command for the first item. Run it from the repository: it uses `gh` with the repository's default remote. `run` refuses a stage that `next` would not pick for that item.
 
 Build and install (needs Mandrel or GraalVM for Java 25):
 
 ```shell
 cd .sdlc/orchestrator
 mvn verify                                    # unit tests
-GRAALVM_HOME=<mandrel-25> mvn package -Dnative
-ln -s "$PWD/target/sdlc-runner" ~/.local/bin/sdlc
+GRAALVM_HOME=<mandrel-25> mvn package -Dnative   # or `just build` from the repository root
 ```
 
 How it works:
