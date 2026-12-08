@@ -84,6 +84,10 @@ public class SdlcCommand {
                 var d = runnable.get(i);
                 System.out.printf("%s  %-6s %-14s %s%n", i == 0 ? "NEXT " : "then ", name(d.item()), d.stage(), d.reason());
             }
+            if (!runnable.isEmpty()) {
+                var next = runnable.getFirst();
+                System.out.printf("%nRun it with: just run %d %s%n", next.item().number(), next.stage());
+            }
         }
     }
 
