@@ -21,7 +21,28 @@ class JsonTest {
     }
 
     @Test
-    void ignoresTextAfterTheObjectOnlyWhenItIsAFence() {
+    void findsTheStageObjectWhenProseFollowsIt() {
+        var text = """
+                Writing up the verdict now.
+                ```json
+                {"stage":"review","pr":35,"criteria":[{"id":"AC1","met":true}],"comments":[{"body":"a { brace"}]}
+                ```
+                On `tests_first`: the first commit {d5009d1} also holds the pom changes.
+                """;
+        assertThat(Json.lastObject(text)).hasValueSatisfying(node -> {
+            assertThat(node.path("pr").asInt()).isEqualTo(35);
+            assertThat(node.path("criteria")).hasSize(1);
+        });
+    }
+
+    @Test
+    void takesTheLastStageObject() {
+        var text = "Example: {\"stage\":\"review\",\"pr\":1}\nResult: {\"stage\":\"review\",\"pr\":2}\nDone.";
+        assertThat(Json.lastObject(text)).hasValueSatisfying(node -> assertThat(node.path("pr").asInt()).isEqualTo(2));
+    }
+
+    @Test
+    void ignoresObjectsWithoutAStage() {
         assertThat(Json.lastObject("{\"a\":1}\nDone.")).isEmpty();
     }
 
