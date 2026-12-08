@@ -1,0 +1,11 @@
+CARROSSERIE MARTIN - Lyon
+ESTIMATE DOC-EST-1001 (TEST DATA)
+Customer: Marie Laurent    Vehicle policy: CAR-2024-0042
+
+Line items
+  Paintless dent repair, roof ........ 1,450.00 EUR
+  Paintless dent repair, hood ........ 1,150.00 EUR
+  Windscreen replacement ............. 1,300.00 EUR
+  Labour (14 h) ...................... 1,200.00 EUR
+
+TOTAL: 5,100.00 EUR

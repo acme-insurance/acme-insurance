@@ -1,0 +1,6 @@
+[
+  {"id": "DOC-EST-1001", "contentType": "text/plain", "resource": "sample/documents/DOC-EST-1001.txt"},
+  {"id": "DOC-IMG-1001", "contentType": "image/jpeg", "resource": "sample/documents/DOC-IMG-1001.jpg"},
+  {"id": "DOC-IMG-1002", "contentType": "image/jpeg", "resource": "sample/documents/DOC-IMG-1002.jpg"},
+  {"id": "DOC-IMG-1003", "contentType": "image/jpeg", "resource": "sample/documents/DOC-IMG-1003.jpg"}
+]
