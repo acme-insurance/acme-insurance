@@ -288,7 +288,17 @@ class PipelineTest {
                  "comments":[{"path":"Foo.java","line":3,"blocking":false,"body":"Nit"}],"tests_first":true}
                 """)).getFirst();
         assertThat(outcome.state()).isEqualTo("sdlc:review-approved");
-        assertThat(outcome.comments()).singleElement().asString().contains("@" + MAINTAINER, "Nit");
+        assertThat(outcome.comments()).singleElement().asString().contains("@" + MAINTAINER, "Nit", "`Foo.java:3`");
+    }
+
+    @Test
+    void reviewApprovalWithoutCriteriaBecomesChangesRequested() {
+        var item = pr("sdlc:in-review", Ci.PASSED, 10, List.of());
+        var outcome = pipeline.after(item, "review", json("""
+                {"stage":"review","pr":45,"verdict":"approve","criteria":[],"comments":[],"tests_first":true}
+                """)).getFirst();
+        assertThat(outcome.state()).isEqualTo("sdlc:changes-requested");
+        assertThat(outcome.comments()).singleElement().asString().contains("no acceptance criteria");
     }
 
     @Test

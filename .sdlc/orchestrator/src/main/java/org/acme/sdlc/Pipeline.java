@@ -291,7 +291,11 @@ public final class Pipeline {
             throw new BadOutput("review: unknown verdict '" + verdict + "'");
         }
         var lines = new ArrayList<String>();
-        boolean unmet = false;
+        // A review that checked no criterion proves nothing.
+        boolean unmet = out.path("criteria").isEmpty();
+        if (unmet) {
+            lines.add("- The review checked no acceptance criteria.");
+        }
         for (var c : out.path("criteria")) {
             unmet |= !c.path("met").asBoolean(false);
             lines.add("- " + (c.path("met").asBoolean(false) ? "✅" : "❌") + " " + c.path("id").asString() + ": " + c.path("evidence").asString());
