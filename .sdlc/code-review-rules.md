@@ -61,7 +61,7 @@ Checklist applied when reviewing a change. The project rules in [AGENTS.md](../A
 - Default values provided where sensible
 - Configuration documented in `application.properties` or referenced docs
 - No hardcoded environment-specific values (URLs, ports, credentials)
-- Config property names follow `quarkus.*` or `app.*` conventions
+- Config property names follow `quarkus.*` or, for application settings, `acme.*`
 
 ### Build-Time Philosophy
 - Build-time processing preferred over runtime reflection
@@ -74,7 +74,7 @@ Checklist applied when reviewing a change. The project rules in [AGENTS.md](../A
 - Request/response DTOs used (not entity objects directly)
 - Proper status codes returned
 - Input validation present (`@Valid`, `@NotNull`, etc.)
-- `@Blocking` annotation used only when truly needed
+- Blocking endpoints run on virtual threads (`@RunOnVirtualThread`), not `@Blocking` worker threads
 
 ### Persistence (Hibernate ORM / Panache)
 - Entity relationships mapped correctly

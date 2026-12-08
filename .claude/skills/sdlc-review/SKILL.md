@@ -16,14 +16,17 @@ allowed-tools: Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr checkout:*), B
 2. **Check out.** `gh pr checkout <pr>`. Read `gh pr diff <pr>` and every changed file in full, plus the code it calls.
 3. **Acceptance criteria.** For each criterion of the issue (AC1, AC2, ...), find the test that proves it, read it, and decide whether it really checks the stated Given/When/Then. `met` is true only when such a test exists and would fail without the code. Evidence is the test, as `Class#method`, or why it is missing. Every criterion of the issue appears once in `criteria`.
 4. **Tests first.** The first commit of the PR must hold the tests, plus stub signatures at most. Check it out (`git checkout <first commit>`) and run only the new tests in their module (`mvn -B -pl <module> verify -Dtest=<classes> -Dsurefire.failIfNoSpecifiedTests=false`). `tests_first` is true only if that commit has no real implementation and the new tests fail there. Go back to the PR head afterwards.
-5. **Spec and rules.** Look for contradictions with the architecture and the ADRs, and for violations of `AGENTS.md` and `code-review-rules.md`. Look hardest at:
-   - code that calls an LLM outside an agent implementation, or an LLM call with no timeout;
-   - health or medical data reaching a prompt or a log, and PII or secrets in logs or in the diff;
-   - reactive code, or blocking calls on the event loop;
-   - entities returned from REST endpoints, missing input validation, query strings built by concatenation;
-   - middleware that depends on application code;
-   - tests that call a real model, use a mocking framework, use Hamcrest, or assert nothing useful;
-   - changes outside the issue's scope, or to paths the maintainer owns (`.github/`, `.sdlc/`, `.claude/`, `wiki/spec/`, `AGENTS.md`, `CLAUDE.md`).
+5. **Spec and rules.** Look for contradictions with the architecture and the ADRs, and for violations of `AGENTS.md` and `code-review-rules.md` (when they differ, `AGENTS.md` wins). Look hardest at:
+   - **AI and compliance:** code that calls an LLM outside an agent implementation; an LLM call with no timeout; health or medical data reaching a prompt or a log; PII, tokens or secrets in logs, config files or the diff; an automated decision stored without its rationale.
+   - **Architecture:** middleware that depends on application code; application code that depends on an agent or middleware implementation instead of its interface; one application depending on another's code instead of `acme-api`.
+   - **Threading:** any Mutiny or reactive pipeline in application code; blocking calls on the event loop; endpoints or consumers that block without `@RunOnVirtualThread`; `synchronized` around a blocking call (pins the virtual thread); unprotected mutable shared state and check-then-act races; `CompletableFuture` on the common pool.
+   - **CDI and config:** field injection or `new` on a CDI bean; `@Singleton` where `@ApplicationScoped` fits; values read outside a `@ConfigMapping` under `acme.*`; hard-coded URLs, ports or credentials.
+   - **REST and persistence:** entities returned from endpoints; missing validation or size limits on any external input; wrong status codes; error responses that leak internals; queries built by concatenation; `@Transactional` missing or too wide; N+1 loads in loops; unbounded result sets.
+   - **Messaging:** a Kafka channel without an explicit acknowledgment and failure strategy (dead letter or retry).
+   - **Errors and resources:** empty catch blocks; `catch (Exception e)` or `catch (Throwable t)` without a reason; exceptions used for control flow; resources not closed with try-with-resources; exception messages without context; user input written to logs unsanitized; external calls without a timeout.
+   - **Values:** mutable value objects or DTOs that should be records; fields not `final` that never change; `null` returned for a collection; `Optional` as a field or parameter; raw types or unchecked casts.
+   - **Tests:** tests that call a real model, use a mocking framework (including `@InjectMock`) or Hamcrest; vague assertions (`assertNotNull` alone); tests that check implementation details or depend on each other; missing error and boundary cases (empty, too long, out of range).
+   - **Scope:** changes outside the issue, or to paths the maintainer owns (`.github/`, `.sdlc/`, `.claude/`, `wiki/spec/`, `AGENTS.md`, `CLAUDE.md`).
 6. **Comments.** One comment per finding, on the changed line it is about. Mark a finding `blocking` when it breaks a criterion, the spec, `AGENTS.md`, a security rule or a compliance rule, or when it is a real bug. Everything else (naming, small simplifications, ideas for later) is non-blocking. Say what is wrong and what would fix it, in one or two sentences. Do not comment on what is fine.
 7. **Verdict.** `approve` when every criterion is met, tests came first and there is no blocking comment; otherwise `changes`.
 
