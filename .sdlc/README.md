@@ -13,7 +13,7 @@ The labels, and what each one means, are defined in [create-labels.sh](create-la
 | `sdlc-implement` | `sdlc:ready` | Explores, plans, pushes `sdlc/<n>-<slug>` with commit 1 = failing tests, commit 2 = code, opens the PR | `sdlc:in-progress`, then `sdlc:in-review` or `sdlc:ci-failed` once CI ends |
 | `sdlc-ci-fix` | `sdlc:ci-failed` | Reads the logs, decides real failure vs flaky, pushes a fix | Back to CI; cap 3 |
 | `sdlc-review` | `sdlc:in-review` | Fresh context: checks the diff against the acceptance criteria, the spec and [code-review-rules.md](code-review-rules.md); comments, each tagged blocking or not | `sdlc:review-approved` or `sdlc:changes-requested` |
-| `sdlc-rework` | `sdlc:changes-requested` | Addresses blocking comments only, pushes | Back to CI; cap 3 rounds |
+| `sdlc-rework` | `sdlc:changes-requested` | Addresses every maintainer remark and the agent review's blocking comments, pushes | Back to CI; cap 3 rounds |
 | `sdlc-followups` | PR merged | Turns non-blocking comments and recorded TODOs into issues | New issues labelled `sdlc:agent-proposed` |
 | `sdlc-doc-update` | PR merged with `sdlc:arch-change` | Updates `wiki/spec/` and `wiki/docs/` | A doc PR, reviewed like any other |
 
@@ -105,6 +105,7 @@ How it works:
 - `sdlc:proposal-approved` and `sdlc:arch-change` count only when the last one to add them is a maintainer; `run` removes such a label otherwise, with a comment.
 - The proposal comment starts with `<!-- sdlc:proposal sha=... -->`, a hash of its content. An edit, or an approval older than the proposal, voids the approval.
 - Caps and run-once stages are counted in a hidden `<!-- sdlc:counters ... -->` comment on the PR.
+- To send an approved PR back, a maintainer reviews it on GitHub (Request changes) and swaps `sdlc:review-approved` for `sdlc:changes-requested`.
 - The review is posted as one PR comment. An `approve` verdict with a blocking comment or an unmet criterion becomes `sdlc:changes-requested`.
 - `@wintermute-mind` (`sdlc.mention`) is mentioned when an item reaches `sdlc:needs-human` or `sdlc:review-approved`.
 - Run log: one tab-separated line per run (time, item, stage, duration, cost, outcome) in `~/.sdlc/runs.log`.
