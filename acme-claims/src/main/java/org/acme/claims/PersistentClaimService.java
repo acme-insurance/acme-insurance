@@ -14,12 +14,6 @@ import java.util.UUID;
 @ApplicationScoped
 public class PersistentClaimService implements ClaimService {
 
-    private final ClaimRepository repository;
-
-    public PersistentClaimService(ClaimRepository repository) {
-        this.repository = repository;
-    }
-
     @Override
     @Transactional
     public ClaimResponse register(ClaimRegistrationRequest request) {
@@ -30,14 +24,14 @@ public class PersistentClaimService implements ClaimService {
         claim.description = request.description();
         claim.documentIds = new ArrayList<>(request.documentIds());
         claim.status = ClaimStatus.REGISTERED;
-        repository.persist(claim);
+        claim.persist();
         return toResponse(claim);
     }
 
     @Override
     @Transactional
     public Optional<ClaimResponse> find(UUID id) {
-        return Optional.ofNullable(repository.findById(id)).map(PersistentClaimService::toResponse);
+        return Optional.ofNullable(ClaimEntity.<ClaimEntity>findById(id)).map(PersistentClaimService::toResponse);
     }
 
     private static ClaimResponse toResponse(ClaimEntity claim) {

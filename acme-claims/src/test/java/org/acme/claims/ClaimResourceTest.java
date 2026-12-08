@@ -4,7 +4,6 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
-import jakarta.inject.Inject;
 import jakarta.persistence.Entity;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
@@ -26,9 +25,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 @QuarkusTest
 class ClaimResourceTest {
 
-    @Inject
-    ClaimRepository repository;
-
     private static Map<String, Object> validRequest() {
         return new java.util.HashMap<>(Map.of(
                 "policyNumber", "POL-123",
@@ -43,7 +39,7 @@ class ClaimResourceTest {
     }
 
     private long storedClaims() {
-        return QuarkusTransaction.requiringNew().call(repository::count);
+        return QuarkusTransaction.requiringNew().call(() -> ClaimEntity.count());
     }
 
     @Test
