@@ -18,7 +18,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** Persistent claim. Never exposed by the REST API: see {@code ClaimResponse}. */
+/**
+ * Persistent claim. Never exposed by the REST API: see {@code ClaimResponse}.
+ */
 @Entity
 @Table(name = "claim")
 public class ClaimEntity {

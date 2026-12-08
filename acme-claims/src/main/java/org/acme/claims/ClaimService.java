@@ -6,7 +6,9 @@ import org.acme.api.claims.ClaimResponse;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Registers claims and reads them back. */
+/**
+ * Registers claims and reads them back.
+ */
 public interface ClaimService {
 
     ClaimResponse register(ClaimRegistrationRequest request);

@@ -8,7 +8,9 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.List;
 
-/** Request to register a claim. Documents are referenced by id from the Documents service. */
+/**
+ * Request to register a claim. Documents are referenced by id from the Documents service.
+ */
 public record ClaimRegistrationRequest(
         @NotBlank @Size(max = 50) String policyNumber,
         @NotNull @PastOrPresent LocalDate incidentDate,

@@ -4,7 +4,9 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-/** A registered claim as exposed by the Claims REST API. */
+/**
+ * A registered claim as exposed by the Claims REST API.
+ */
 public record ClaimResponse(
         UUID id,
         String policyNumber,
