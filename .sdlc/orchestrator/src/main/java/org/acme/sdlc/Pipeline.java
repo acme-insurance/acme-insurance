@@ -221,7 +221,8 @@ public final class Pipeline {
                 check(out, stage, "issue", item);
                 int pr = out.path("pr").asInt(0);
                 if (pr <= 0) {
-                    throw new BadOutput("implement: no pr number");
+                    var blocked = out.path("blocked").asString("");
+                    throw new BadOutput(blocked.isBlank() ? "implement: no pr number" : "implement: blocked: " + blocked);
                 }
                 yield List.of(outcome(item, IN_PROGRESS, Set.of(), Set.of(), List.of()),
                         new Outcome(pr, true, IN_PROGRESS, Set.of(), Set.of(), List.of()));

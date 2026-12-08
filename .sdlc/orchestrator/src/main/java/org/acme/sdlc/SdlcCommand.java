@@ -126,8 +126,14 @@ public class SdlcCommand {
                         stage, decision.stage() == null ? decision.reason() : "next is " + decision.stage() + " (" + decision.reason() + ")");
                 return 1;
             }
+            if (!Pipeline.PLAIN_STAGES.contains(stage)
+                    && !github.hasFile(".claude/skills/sdlc-" + stage + "/SKILL.md")) {
+                System.err.printf("%s: no .claude/skills/sdlc-%s/SKILL.md on the default branch; nothing run%n", name(item), stage);
+                return 1;
+            }
             var start = Instant.now();
             double cost = 0;
+            Isx.Result run = null;
             List<Outcome> outcomes;
             try {
                 if (stage.equals("escalate")) {
@@ -138,13 +144,14 @@ public class SdlcCommand {
                     if (Pipeline.COUNTED.contains(stage)) {
                         github.bump(item, stage);
                     }
-                    var result = isx.run(stage, number);
-                    cost = result.cost();
-                    outcomes = pipeline.after(item, stage, Json.lastObject(result.text()).orElse(null));
+                    run = isx.run(stage, number);
+                    cost = run.cost();
+                    outcomes = pipeline.after(item, stage, Json.lastObject(run.text()).orElse(null));
                 }
             } catch (RuntimeException e) {
                 // Bad output or a failed agent run: never retried blindly.
-                outcomes = List.of(pipeline.escalate(item, stage + " failed: " + e.getMessage()));
+                outcomes = List.of(pipeline.escalate(item, stage + " failed: " + e.getMessage()
+                        + (run == null ? "" : " (agent output: `" + run.raw() + "`)")));
             }
             outcomes.forEach(github::apply);
             var result = outcomes.isEmpty() ? "done" : outcomes.getFirst().state();
