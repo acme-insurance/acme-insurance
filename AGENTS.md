@@ -26,9 +26,11 @@ Read [README.md](README.md) first: it describes Acme, its applications, the end-
 - Imperative code on virtual threads (`@RunOnVirtualThread`). No Mutiny/reactive pipelines in application code. Never block the event loop.
 - CDI: constructor injection, `@ApplicationScoped` rather than `@Singleton`, never `new` a CDI bean.
 - Configuration through `@ConfigMapping` under an `acme.*` prefix. No hard-coded URLs, ports or credentials.
+- Javadoc comments always use the multi-line form (`/**`, then ` * text`, then ` */`), even for one line.
 - Records for value objects, events and DTOs. Return empty collections, never `null`. `Optional` only as a return type.
 - REST endpoints take and return DTOs, never entities. Validate input at the boundary (`@Valid`, `@NotNull`, size limits).
-- Persistence with Panache or named queries, never string concatenation. `@Transactional` at clear boundaries.
+- Quarkus REST produces and consumes JSON by default: no `@Produces` or `@Consumes` for JSON.
+- Persistence with the Panache active record pattern (entities extend `PanacheEntity` and carry their queries), not repositories. Never build queries by string concatenation. `@Transactional` at clear boundaries.
 - Kafka channels: choose the acknowledgment and failure strategy (dead letter or retry) explicitly.
 - Never log PII, health data or secrets.
 - When reviewing code, apply [.sdlc/code-review-rules.md](.sdlc/code-review-rules.md).
