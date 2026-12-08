@@ -93,6 +93,29 @@ class PipelineTest {
     }
 
     @Test
+    void tickingBoxesAndFillingOtherKeepsTheApproval() {
+        var original = questionsComment(1);
+        var body = original.body()
+                .replace("- [ ] Option A (recommended)", "- [x] Option A (recommended)")
+                .replace("- [ ] Other: (write the decision here)", "- [X] Other: use package org.acme.claims.policy")
+                .replace("\n", "\r\n");
+        var answered = new Comment(original.id(), original.author(), body, original.createdAt());
+        var item = issue(Set.of("sdlc:proposal-pending", "sdlc:proposal-approved"),
+                List.of(admitted(), added("sdlc:proposal-approved", MAINTAINER, 2)), List.of(answered));
+        assertThat(pipeline.decide(item).stage()).isEqualTo("apply-proposal");
+    }
+
+    @Test
+    void editingAnOptionVoidsTheApproval() {
+        var original = questionsComment(1);
+        var body = original.body().replace("- [ ] Option B", "- [x] Option C");
+        var edited = new Comment(original.id(), original.author(), body, original.createdAt());
+        var item = issue(Set.of("sdlc:proposal-pending", "sdlc:proposal-approved"),
+                List.of(admitted(), added("sdlc:proposal-approved", MAINTAINER, 2)), List.of(edited));
+        assertThat(pipeline.decide(item).reason()).contains("edited");
+    }
+
+    @Test
     void approvalGivenBeforeTheCurrentProposalDoesNotCount() {
         var item = issue(Set.of("sdlc:proposal-pending", "sdlc:proposal-approved"),
                 List.of(admitted(), added("sdlc:proposal-approved", MAINTAINER, 1)), List.of(proposalComment(2)));
@@ -324,6 +347,15 @@ class PipelineTest {
     }
 
     /** A proposal comment as triage posts it, created at T0 + minutes. */
+    Comment questionsComment(int minutes) {
+        var item = issue(Set.of("sdlc:needs-triage"), List.of(admitted()), List.of());
+        var body = pipeline.after(item, "triage", json("""
+                {"stage":"triage","issue":12,"verdict":"ambiguous","reasons":["Two readings"],
+                 "proposal":{"kind":"questions","body":"#### Ambiguity 1\\n\\nWhich module?\\n\\n- [ ] Option A (recommended)\\n- [ ] Option B\\n- [ ] Other: (write the decision here)"}}
+                """)).getFirst().comments().getFirst();
+        return new Comment(1, BOT, body, T0.plusSeconds(60L * minutes));
+    }
+
     Comment proposalComment(int minutes) {
         var item = issue(Set.of("sdlc:needs-triage"), List.of(admitted()), List.of());
         var body = pipeline.after(item, "triage", json("""
