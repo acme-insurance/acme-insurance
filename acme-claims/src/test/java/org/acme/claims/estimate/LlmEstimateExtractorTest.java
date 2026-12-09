@@ -36,14 +36,26 @@ class LlmEstimateExtractorTest {
                           {"description":"Windscreen","amount":1300.00},{"description":"Labour","amount":1200.00}]}
             """;
 
+    private static final Duration GENEROUS_TIMEOUT = Duration.ofSeconds(5);
+
+    private static final Duration SHORT_TIMEOUT = Duration.ofMillis(300);
+
+    private static String withTotal(String total) {
+        return MARIE.replace("\"total\":5100.00", "\"total\":" + total);
+    }
+
     private static EstimateExtractor extractor(Supplier<String> answer) {
+        return extractor(answer, GENEROUS_TIMEOUT);
+    }
+
+    private static EstimateExtractor extractor(Supplier<String> answer, Duration timeout) {
         ChatModel model = new ChatModel() {
             @Override
             public ChatResponse doChat(ChatRequest request) {
                 return ChatResponse.builder().aiMessage(AiMessage.from(answer.get())).build();
             }
         };
-        LlmConfig config = () -> Duration.ofMillis(300);
+        LlmConfig config = () -> timeout;
         return new LlmEstimateExtractor(model, config);
     }
 
@@ -65,6 +77,16 @@ class LlmEstimateExtractorTest {
     }
 
     @Test
+    void acceptsATotalThatDiffersFromTheLineItemsByExactlyOneUnit() {
+        assertThat(extractor(() -> withTotal("5101.00")).extract(ESTIMATE).consistent()).isTrue();
+    }
+
+    @Test
+    void flagsATotalThatDiffersFromTheLineItemsByJustOverOneUnit() {
+        assertThat(extractor(() -> withTotal("5101.01")).extract(ESTIMATE).consistent()).isFalse();
+    }
+
+    @Test
     void failsWhenTheModelDoesNotAnswerWithinTheTimeout() {
         EstimateExtractor slow = extractor(() -> {
             try {
@@ -73,7 +95,7 @@ class LlmEstimateExtractorTest {
                 Thread.currentThread().interrupt();
             }
             return MARIE;
-        });
+        }, SHORT_TIMEOUT);
 
         assertThatThrownBy(() -> slow.extract(ESTIMATE)).isInstanceOf(EstimateExtractionException.class);
     }
