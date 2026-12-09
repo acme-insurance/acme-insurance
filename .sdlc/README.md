@@ -19,6 +19,8 @@ The labels, and what each one means, are defined in [create-labels.sh](create-la
 
 When a cap is reached, the item goes to `sdlc:needs-human`.
 
+All text the stages write on GitHub (issues, proposals, PR descriptions, comments) follows [writing-style.md](writing-style.md).
+
 ## Triage rubric
 
 1. **Concrete:** one reading only; names the behaviour, not a solution category.

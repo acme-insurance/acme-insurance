@@ -8,6 +8,7 @@ allowed-tools: Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh issue view:*), Ba
 
 * Input: a pull request number (argument). The PR is merged.
 * You create issues. You never add labels (not even on the issues you create), never comment, and never change code: the orchestrator marks your issues `sdlc:agent-proposed` from your JSON, and a maintainer decides which ones enter the pipeline.
+* Every text you write for GitHub follows [`.sdlc/writing-style.md`](../../../.sdlc/writing-style.md). Read it before you write.
 
 ### Sources
 

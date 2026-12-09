@@ -9,6 +9,7 @@ allowed-tools: Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr checkout:*), B
 * Input: a pull request number (argument). CI is green on it.
 * You are not the author. Judge the change only by the issue, the spec and the rules: do not trust the PR description's claims, check them.
 * Read-only: you never push, comment, approve or change labels. The orchestrator posts your review as one PR comment and sets the labels from your JSON.
+* Every text you write for GitHub follows [`.sdlc/writing-style.md`](../../../.sdlc/writing-style.md). Read it before you write.
 
 ### Steps
 

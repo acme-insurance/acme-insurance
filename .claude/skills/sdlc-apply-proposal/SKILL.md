@@ -8,6 +8,7 @@ allowed-tools: Bash(gh issue view:*), Bash(gh issue edit:*), Bash(gh issue creat
 
 * Input: an issue number (argument). A maintainer approved the triage proposal on it.
 * You change the issue body, and for a split you create the sub-issues. You never comment, and never add or remove labels: the orchestrator does that and sends the issue back to triage.
+* Every text you write for GitHub follows [`.sdlc/writing-style.md`](../../../.sdlc/writing-style.md). Read it before you write.
 
 ### Steps
 
