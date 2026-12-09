@@ -1,0 +1,170 @@
+package org.acme.claims;
+
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import jakarta.enterprise.context.ApplicationScoped;
+import org.acme.api.claims.ClaimStatus;
+import org.acme.api.claims.CoverageStep;
+import org.acme.api.claims.DamageStep;
+import org.acme.api.claims.EstimateStep;
+import org.acme.api.claims.IncidentType;
+import org.acme.api.claims.ProposalResponse;
+import org.acme.claims.coverage.CoverageChecker;
+import org.acme.claims.coverage.CoverageResult;
+import org.acme.claims.damage.DamageAssessment;
+import org.acme.claims.damage.DamageAssessor;
+import org.acme.claims.documents.Document;
+import org.acme.claims.documents.DocumentService;
+import org.acme.claims.estimate.EstimateExtractor;
+import org.acme.claims.estimate.ExtractedEstimate;
+import org.acme.claims.policy.Policy;
+import org.acme.claims.policy.PolicyService;
+import org.jboss.logging.Logger;
+import tools.jackson.databind.ObjectMapper;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Assesses a registered claim without a person: reads the documents, extracts the estimate, assesses the photos,
+ * checks the coverage and stores the result as a proposal. Plain code that calls the agent interfaces, so the order
+ * of the steps is deterministic.
+ */
+@ApplicationScoped
+public class ClaimAssessor {
+
+    private static final Logger LOG = Logger.getLogger(ClaimAssessor.class);
+
+    private static final String STEP_DOCUMENTS = "documents";
+    private static final String STEP_ESTIMATE = "estimate";
+    private static final String STEP_DAMAGE = "damage";
+    private static final String STEP_COVERAGE = "coverage";
+
+    private record Snapshot(String policyNumber, LocalDate incidentDate, IncidentType incidentType,
+            String description, List<String> documentIds) {
+    }
+
+    private static final class StepFailure extends Exception {
+        private final String step;
+
+        StepFailure(String step, String reason) {
+            super(reason);
+            this.step = step;
+        }
+    }
+
+    private final DocumentService documents;
+    private final PolicyService policies;
+    private final EstimateExtractor extractor;
+    private final DamageAssessor damageAssessor;
+    private final CoverageChecker coverageChecker;
+    private final ObjectMapper mapper;
+
+    public ClaimAssessor(DocumentService documents, PolicyService policies, EstimateExtractor extractor,
+            DamageAssessor damageAssessor, CoverageChecker coverageChecker, ObjectMapper mapper) {
+        this.documents = documents;
+        this.policies = policies;
+        this.extractor = extractor;
+        this.damageAssessor = damageAssessor;
+        this.coverageChecker = coverageChecker;
+        this.mapper = mapper;
+    }
+
+    /**
+     * Assesses a claim: {@code REGISTERED} to {@code ASSESSING}, then to {@code PROPOSED} or
+     * {@code ASSESSMENT_FAILED}. Does nothing when the claim is unknown or already taken.
+     *
+     * @param claimId the id of the claim
+     */
+    public void assess(UUID claimId) {
+        Snapshot claim = QuarkusTransaction.requiringNew().call(() -> start(claimId));
+        if (claim == null) {
+            return;
+        }
+        try {
+            ProposalResponse proposal = propose(claim);
+            String json = mapper.writeValueAsString(proposal);
+            QuarkusTransaction.requiringNew().run(() -> finish(claimId, ClaimStatus.PROPOSED, json, null, null));
+            LOG.infof("Claim %s proposed", claimId);
+        } catch (StepFailure failure) {
+            QuarkusTransaction.requiringNew().run(() -> finish(claimId, ClaimStatus.ASSESSMENT_FAILED, null,
+                    failure.step, failure.getMessage()));
+            LOG.warnf("Claim %s assessment failed at step %s", claimId, failure.step);
+        }
+    }
+
+    private static Snapshot start(UUID claimId) {
+        ClaimEntity claim = ClaimEntity.findById(claimId);
+        if (claim == null || claim.status != ClaimStatus.REGISTERED) {
+            return null;
+        }
+        claim.status = ClaimStatus.ASSESSING;
+        return new Snapshot(claim.policyNumber, claim.incidentDate, claim.incidentType, claim.description,
+                List.copyOf(claim.documentIds));
+    }
+
+    private static void finish(UUID claimId, ClaimStatus status, String proposalJson, String step, String reason) {
+        ClaimEntity claim = ClaimEntity.findById(claimId);
+        claim.status = status;
+        claim.proposalJson = proposalJson;
+        claim.failureStep = step;
+        claim.failureReason = reason;
+    }
+
+    private ProposalResponse propose(Snapshot claim) throws StepFailure {
+        List<Document> estimates = new ArrayList<>();
+        List<Document> photos = new ArrayList<>();
+        for (String id : claim.documentIds()) {
+            Document document = documents.find(id)
+                    .orElseThrow(() -> new StepFailure(STEP_DOCUMENTS, "Unknown document: " + id));
+            (document.contentType().startsWith("image/") ? photos : estimates).add(document);
+        }
+        if (estimates.isEmpty()) {
+            throw new StepFailure(STEP_ESTIMATE, "The claim has no estimate document");
+        }
+        if (photos.isEmpty()) {
+            throw new StepFailure(STEP_DAMAGE, "The claim has no photo");
+        }
+        ExtractedEstimate estimate = run(STEP_ESTIMATE, () -> extractor.extract(estimates.getFirst().text()));
+        DamageAssessment damage = run(STEP_DAMAGE, () -> damageAssessor.assess(claim.description(), photos));
+        Policy policy = policies.findPolicy(claim.policyNumber())
+                .orElseThrow(() -> new StepFailure(STEP_COVERAGE, "Unknown policy: " + claim.policyNumber()));
+        CoverageResult coverage = run(STEP_COVERAGE, () -> coverageChecker.check(policy, claim.incidentDate(),
+                claim.incidentType(), estimate.total()));
+        return new ProposalResponse(toStep(estimate), toStep(damage),
+                new CoverageStep(coverage.covered(), coverage.payableAmount(), coverage.deductible(),
+                        coverage.rationale()));
+    }
+
+    private interface Step<T> {
+        T run();
+    }
+
+    /**
+     * Runs one step. Any runtime failure of an agent or of the checker fails the assessment, so it is caught here
+     * and stored with the step name.
+     */
+    private static <T> T run(String step, Step<T> action) throws StepFailure {
+        try {
+            return action.run();
+        } catch (RuntimeException e) {
+            throw new StepFailure(step, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+        }
+    }
+
+    private static EstimateStep toStep(ExtractedEstimate estimate) {
+        List<EstimateStep.LineItem> items = estimate.lineItems().stream()
+                .map(item -> new EstimateStep.LineItem(item.description(), item.amount())).toList();
+        String rationale = "Extracted " + items.size() + " line items from the garage estimate, total "
+                + estimate.total() + " " + estimate.currency() + ", "
+                + (estimate.consistent() ? "consistent" : "not consistent") + " with the sum of the lines.";
+        return new EstimateStep(estimate.garageName(), estimate.vehiclePlate(), items, estimate.total(),
+                estimate.currency(), estimate.consistent(), rationale);
+    }
+
+    private static DamageStep toStep(DamageAssessment damage) {
+        return new DamageStep(String.valueOf(damage.damageType()), String.valueOf(damage.severity()),
+                damage.affectedParts(), damage.consistentWithDescription(), damage.rationale());
+    }
+}
