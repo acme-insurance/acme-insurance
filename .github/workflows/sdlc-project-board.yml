@@ -8,8 +8,9 @@ name: SDLC project board
 on:
   issues:
     types: [opened, reopened, closed, labeled, unlabeled]
-  # pull_request_target so the secret is available; this workflow checks out the base branch only, never PR code.
-  pull_request_target:
+  # pull_request, not pull_request_target (blocked by default on public repos): secrets reach same-repo PRs only,
+  # which is where pipeline PRs come from. Fork PRs are skipped below.
+  pull_request:
     types: [opened, reopened, closed, labeled, unlabeled]
   # Run by hand to set Status on every open issue and PR, for example after changing the mapping.
   workflow_dispatch:
@@ -23,7 +24,9 @@ concurrency:
 
 jobs:
   sync:
-    if: github.event_name != 'workflow_dispatch'
+    if: >-
+      github.event_name == 'issues' ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
