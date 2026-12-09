@@ -1,5 +1,9 @@
 package org.acme.claims.llm;
 
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Function;
+
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
@@ -21,8 +25,39 @@ public class StubChatModel implements ChatModel {
      */
     public static final String ANSWER = "stubbed answer";
 
+    private final List<ChatRequest> requests = new CopyOnWriteArrayList<>();
+
+    private volatile Function<ChatRequest, String> answer = request -> ANSWER;
+
+    /**
+     * Sets how the stub answers the following requests.
+     *
+     * @param answer computes the text of the answer from the request
+     */
+    public void answerWith(Function<ChatRequest, String> answer) {
+        this.answer = answer;
+    }
+
+    /**
+     * Returns the requests received since the last reset.
+     *
+     * @return the requests, in arrival order
+     */
+    public List<ChatRequest> requests() {
+        return requests;
+    }
+
+    /**
+     * Restores the canned answer and forgets the received requests.
+     */
+    public void reset() {
+        answer = request -> ANSWER;
+        requests.clear();
+    }
+
     @Override
     public ChatResponse doChat(ChatRequest request) {
-        return ChatResponse.builder().aiMessage(AiMessage.from(ANSWER)).build();
+        requests.add(request);
+        return ChatResponse.builder().aiMessage(AiMessage.from(answer.apply(request))).build();
     }
 }

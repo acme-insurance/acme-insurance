@@ -1,26 +1,40 @@
 package org.acme.claims.damage;
 
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.Map;
 import java.util.function.Supplier;
 
-import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ImageContent;
 import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.UserMessage;
-import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
-import dev.langchain4j.model.chat.response.ChatResponse;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.QuarkusTestProfile;
+import io.quarkus.test.junit.TestProfile;
+import jakarta.inject.Inject;
 import org.acme.claims.documents.Document;
-import org.acme.claims.llm.LlmConfig;
+import org.acme.claims.llm.StubChatModel;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+@QuarkusTest
+@TestProfile(LlmDamageAssessorTest.ShortTimeout.class)
 class LlmDamageAssessorTest {
+
+    /**
+     * Shortens the model timeout so that the timeout test stays fast.
+     */
+    public static class ShortTimeout implements QuarkusTestProfile {
+
+        @Override
+        public Map<String, String> getConfigOverrides() {
+            return Map.of("acme.llm.timeout", "300ms");
+        }
+    }
 
     private static final String DESCRIPTION = "Hail storm on 12 June damaged the roof, the hood and the windscreen.";
 
@@ -30,18 +44,20 @@ class LlmDamageAssessorTest {
              "rationale":"Many small round dents on horizontal surfaces and a cracked windscreen."}
             """;
 
-    private final List<ChatRequest> requests = new CopyOnWriteArrayList<>();
+    @Inject
+    DamageAssessor assessor;
+
+    @Inject
+    StubChatModel model;
+
+    @AfterEach
+    void resetModel() {
+        model.reset();
+    }
 
     private DamageAssessor assessor(Supplier<String> answer) {
-        ChatModel model = new ChatModel() {
-            @Override
-            public ChatResponse doChat(ChatRequest request) {
-                requests.add(request);
-                return ChatResponse.builder().aiMessage(AiMessage.from(answer.get())).build();
-            }
-        };
-        LlmConfig config = () -> Duration.ofMillis(300);
-        return new LlmDamageAssessor(model, config);
+        model.answerWith(request -> answer.get());
+        return assessor;
     }
 
     private static List<Document> photos(int count) {
@@ -67,9 +83,10 @@ class LlmDamageAssessorTest {
     void sendsTheDescriptionAndTheThreeImagesInOneRequest() {
         assessor(() -> HAIL).assess(DESCRIPTION, photos(3));
 
-        assertThat(requests).hasSize(1);
-        assertThat(requests.getFirst().messages()).filteredOn(UserMessage.class::isInstance).hasSize(1);
-        UserMessage message = (UserMessage) requests.getFirst().messages().stream()
+        assertThat(model.requests()).hasSize(1);
+        ChatRequest request = model.requests().getFirst();
+        assertThat(request.messages()).filteredOn(UserMessage.class::isInstance).hasSize(1);
+        UserMessage message = (UserMessage) request.messages().stream()
                 .filter(UserMessage.class::isInstance).findFirst().orElseThrow();
         assertThat(message.contents()).filteredOn(ImageContent.class::isInstance).hasSize(3);
         assertThat(message.contents()).filteredOn(TextContent.class::isInstance)
@@ -77,11 +94,21 @@ class LlmDamageAssessorTest {
     }
 
     @Test
+    void doesNotCarryOneClaimIntoTheNextRequest() {
+        DamageAssessor assessor = assessor(() -> HAIL);
+        assessor.assess(DESCRIPTION, photos(3));
+        assessor.assess(DESCRIPTION, photos(3));
+
+        assertThat(model.requests()).hasSize(2);
+        assertThat(model.requests().getLast().messages()).filteredOn(UserMessage.class::isInstance).hasSize(1);
+    }
+
+    @Test
     void rejectsMoreThanFivePhotosWithoutCallingTheModel() {
         DamageAssessor assessor = assessor(() -> HAIL);
 
         assertThatThrownBy(() -> assessor.assess(DESCRIPTION, photos(6))).isInstanceOf(IllegalArgumentException.class);
-        assertThat(requests).isEmpty();
+        assertThat(model.requests()).isEmpty();
     }
 
     @Test
@@ -96,7 +123,7 @@ class LlmDamageAssessorTest {
         photos.add(new Document("DOC-EST-1001", "text/plain", "estimate".getBytes()));
 
         assertThatThrownBy(() -> assessor.assess(DESCRIPTION, photos)).isInstanceOf(IllegalArgumentException.class);
-        assertThat(requests).isEmpty();
+        assertThat(model.requests()).isEmpty();
     }
 
     @Test
