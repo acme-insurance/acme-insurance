@@ -1,7 +1,11 @@
 package org.acme.claims.llm;
 
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.BiFunction;
 
 /**
@@ -36,6 +40,18 @@ public final class LlmCalls {
      * @throws E when the call times out, fails or is interrupted
      */
     public <T, E extends RuntimeException> T call(Callable<T> call, BiFunction<String, Throwable, E> failure) {
-        throw new UnsupportedOperationException();
+        Future<T> future = executor.submit(call);
+        try {
+            return future.get(config.timeout().toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            future.cancel(true);
+            throw failure.apply("The model did not answer within " + config.timeout(), e);
+        } catch (ExecutionException e) {
+            throw failure.apply("The model call failed or its answer cannot be mapped", e.getCause());
+        } catch (InterruptedException e) {
+            future.cancel(true);
+            Thread.currentThread().interrupt();
+            throw failure.apply("Interrupted while waiting for the model", e);
+        }
     }
 }
