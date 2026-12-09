@@ -1,4 +1,4 @@
-package org.acme.claims.customerview;
+package org.acme.claims.time;
 
 import java.time.Clock;
 
