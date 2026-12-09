@@ -53,18 +53,18 @@ public class SdlcCommand {
     @Command(name = "next", description = "What would run next, and why. Runs nothing.")
     static class Next implements Runnable {
 
-        private final GitHub github;
         private final Pipeline pipeline;
+        private final Planner planner;
 
         Next(GitHub github, SdlcConfig config) {
-            this.github = github;
             this.pipeline = new Pipeline(config.maintainers(), config.mention());
+            this.planner = planner(github, pipeline, config);
         }
 
         @Override
         public void run() {
             var runnable = new ArrayList<Decision>();
-            for (var decision : plan(github, pipeline)) {
+            for (var decision : planner.plan()) {
                 var item = decision.item();
                 pipeline.invalidHumanLabels(item).forEach(label ->
                         System.out.printf("%s: %s was not added by a maintainer; run would remove it%n", name(item), label));
@@ -194,18 +194,18 @@ public class SdlcCommand {
     static class Drain implements Runnable {
 
         private final GitHub github;
-        private final Pipeline pipeline;
+        private final Planner planner;
         private final Run run;
 
         Drain(GitHub github, SdlcConfig config, Run run) {
             this.github = github;
-            this.pipeline = new Pipeline(config.maintainers(), config.mention());
+            this.planner = planner(github, new Pipeline(config.maintainers(), config.mention()), config);
             this.run = run;
         }
 
         @Override
         public void run() {
-            var report = Loop.drain(() -> plan(github, pipeline), d -> {
+            var report = Loop.drain(planner::plan, d -> {
                 var result = run.execute(d.item().number(), d.stage());
                 return result == null ? "not run" : result;
             });
@@ -214,10 +214,11 @@ public class SdlcCommand {
     }
 
     /**
-     * The decision for every item in the pipeline, from what GitHub reports now.
+     * Plans from what GitHub reports now; finished merged PRs are remembered next to the run log.
      */
-    private static List<Decision> plan(GitHub github, Pipeline pipeline) {
-        return github.list(true).stream().map(listed -> pipeline.decide(github.load(listed.number()))).toList();
+    private static Planner planner(GitHub github, Pipeline pipeline, SdlcConfig config) {
+        return new Planner(() -> github.list(true), github::load, pipeline,
+                new Planner.Finished(config.runLog().resolveSibling("finished-prs.txt")));
     }
 
     private static String name(Item item) {

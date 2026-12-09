@@ -94,6 +94,8 @@ From the repository root, `just status`, `just next`, `just run <number> <stage>
 
 `loop` runs the first item `next` lists, reloads, and repeats until nothing is runnable. It then prints what ran (item, stage, result) and every pending item with its link and what a human must do: review the proposal, review and merge the PR, decide on a `sdlc:needs-human` item (with the escalation reason), or nothing while CI runs. A stage that leaves its item's labels and counters unchanged is not run again in the same loop; the report lists the item as stuck.
 
+`next` and `loop` load items in parallel (8 `gh` processes at once). Between passes, `loop` reloads only the items whose `updatedAt` changed, plus every open PR, because CI results do not change `updatedAt`. Merged PRs on which nothing will run again are remembered in `~/.sdlc/finished-prs.txt` with their `updatedAt` and are skipped until they change. Delete the file to plan them all again. A stale plan cannot run the wrong stage, because `run` reloads its item and refuses a stage that is no longer eligible.
+
 `just loop` keeps the last report in `~/.sdlc/last-loop.txt`. To get it on your phone, install the [ntfy](https://ntfy.sh) app, subscribe to a topic and set `SDLC_NTFY_TOPIC` to its name. Anyone who knows the topic name can read it on ntfy.sh, so pick a hard-to-guess one.
 
 Build and install (needs Mandrel or GraalVM for Java 25):
