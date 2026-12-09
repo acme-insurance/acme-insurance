@@ -36,6 +36,6 @@ public class PersistentClaimService implements ClaimService {
 
     private static ClaimResponse toResponse(ClaimEntity claim) {
         return new ClaimResponse(claim.id, claim.policyNumber, claim.incidentDate, claim.incidentType,
-                claim.description, List.copyOf(claim.documentIds), claim.status);
+                claim.description, List.copyOf(claim.documentIds), claim.status, null, null);
     }
 }
