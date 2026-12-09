@@ -1,6 +1,7 @@
 package org.acme.claims.documents;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Objects;
 
 /**
@@ -16,6 +17,30 @@ public record Document(String id, String contentType, byte[] content) {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(contentType, "contentType");
         Objects.requireNonNull(content, "content");
+        content = content.clone();
+    }
+
+    /**
+     * Returns a copy of the content bytes.
+     *
+     * @return a copy of the raw bytes
+     */
+    @Override
+    public byte[] content() {
+        return content.clone();
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof Document document
+                && id.equals(document.id)
+                && contentType.equals(document.contentType)
+                && Arrays.equals(content, document.content);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(id, contentType, Arrays.hashCode(content));
     }
 
     /**
