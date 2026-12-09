@@ -1,0 +1,121 @@
+package org.acme.claims.fraud;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+import java.util.Map;
+
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.QuarkusTestProfile;
+import io.quarkus.test.junit.TestProfile;
+import jakarta.inject.Inject;
+import org.acme.api.claims.IncidentType;
+import org.acme.claims.llm.StubChatModel;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@QuarkusTest
+@TestProfile(LlmFraudScorerTest.ShortTimeout.class)
+class LlmFraudScorerTest {
+
+    private static final String SIGNAL = "comprehensive cover added 21 days before the incident";
+
+    private static final String MEDIUM = """
+            {"level":"MEDIUM","signals":["comprehensive cover added 21 days before the incident"],
+             "rationale":"Recent cover change, everything else is consistent."}
+            """;
+
+    private static final FraudCase MARIE = new FraudCase(IncidentType.HAIL, LocalDate.of(2026, 6, 14),
+            new BigDecimal("5100.00"), 21, true, true, 0);
+
+    /**
+     * Shortens the model timeout so the timeout test does not wait for the default.
+     */
+    public static class ShortTimeout implements QuarkusTestProfile {
+
+        @Override
+        public Map<String, String> getConfigOverrides() {
+            return Map.of("acme.llm.timeout", "300ms");
+        }
+    }
+
+    @Inject
+    FraudScorer scorer;
+
+    @Inject
+    FraudAgent agent;
+
+    @Inject
+    StubChatModel model;
+
+    @BeforeEach
+    void resetModel() {
+        model.reset();
+    }
+
+    @Test
+    void theAgentIsAnAiServiceCalledThroughTheScorer() {
+        model.answerWith(() -> MEDIUM);
+
+        FraudAssessment direct = agent.assess(MARIE);
+
+        assertThat(direct).isEqualTo(scorer.score(MARIE));
+    }
+
+    private FraudScorer answering(String answer) {
+        model.answerWith(() -> answer);
+        return scorer;
+    }
+
+    @Test
+    void returnsTheLevelSignalsAndRationaleOfTheModel() {
+        FraudAssessment result = answering(MEDIUM).score(MARIE);
+
+        assertThat(result.level()).isEqualTo(FraudLevel.MEDIUM);
+        assertThat(result.signals()).containsExactly(SIGNAL);
+        assertThat(result.rationale()).isNotBlank();
+    }
+
+    @Test
+    void sendsOnlyTheFraudCaseFieldsToTheModel() {
+        answering(MEDIUM).score(MARIE);
+
+        String prompt = String.join("\n", model.messages());
+        assertThat(prompt).contains("HAIL", "2026-06-14", "5100.00", "21");
+        assertThat(prompt).doesNotContainIgnoringCase("marie")
+                .doesNotContainIgnoringCase("address")
+                .doesNotContainIgnoringCase("policy number");
+    }
+
+    @Test
+    void failsWhenTheModelDoesNotAnswerWithinTheTimeout() {
+        model.answerWith(() -> {
+            try {
+                Thread.sleep(5_000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return MEDIUM;
+        });
+        FraudScorer slow = scorer;
+
+        assertThatThrownBy(() -> slow.score(MARIE)).isInstanceOf(FraudScoringException.class);
+    }
+
+    @Test
+    void failsWhenTheModelAnswersAnUnknownLevel() {
+        String unknown = """
+                {"level":"CRITICAL","signals":[],"rationale":"x"}
+                """;
+
+        assertThatThrownBy(() -> answering(unknown).score(MARIE)).isInstanceOf(FraudScoringException.class);
+    }
+
+    @Test
+    void failsWhenTheAnswerIsNotJson() {
+        assertThatThrownBy(() -> answering("looks fine").score(MARIE)).isInstanceOf(FraudScoringException.class);
+    }
+}
