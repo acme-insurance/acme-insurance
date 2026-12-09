@@ -8,6 +8,7 @@ allowed-tools: Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr checkout:*), B
 
 * Input: a pull request number (argument). It carries `sdlc:changes-requested`: the agent review, a maintainer, or both asked for changes.
 * You push new commits to the PR branch and may reply to review threads. You never change labels, never approve, dismiss or resolve reviews, and never post a new top-level comment: the orchestrator does that from your JSON.
+* Every text you write for GitHub follows [`.sdlc/writing-style.md`](../../../.sdlc/writing-style.md). Read it before you write.
 
 ### Which feedback to address
 

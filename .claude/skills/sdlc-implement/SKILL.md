@@ -8,6 +8,7 @@ allowed-tools: Bash(gh issue view:*), Bash(gh pr create:*), Bash(gh pr view:*), 
 
 * Input: an issue number (argument). Triage passed it (`sdlc:ready`): it is small, has one reading, and fits the spec.
 * You run headless, in a throwaway sandbox, with no one to answer questions. You push a branch and open a PR. You never comment on the issue and never add or remove labels: the orchestrator does that from your JSON.
+* Every text you write for GitHub follows [`.sdlc/writing-style.md`](../../../.sdlc/writing-style.md). Read it before you write.
 
 ### Steps
 

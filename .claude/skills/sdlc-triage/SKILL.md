@@ -8,6 +8,7 @@ allowed-tools: Bash(gh issue view:*), Read, Grep, Glob
 
 * Input: an issue number (argument).
 * Read-only: you never edit files, comment, or change labels. The orchestrator does that from your JSON.
+* Every text you write for GitHub follows [`.sdlc/writing-style.md`](../../../.sdlc/writing-style.md). Read it before you write.
 
 ### Steps
 
