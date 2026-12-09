@@ -14,9 +14,11 @@ next:
 run number stage:
     {{sdlc}} run {{number}} {{stage}}
 
-# Run what `next` picks until only items waiting on a human or CI are left, then report
+# Run what `next` picks until only items waiting on a human or CI are left, then report.
+# With SDLC_NTFY_TOPIC set, the report is also pushed to ntfy.sh/<topic> (the ntfy phone app).
 loop:
-    {{sdlc}} loop
+    mkdir -p ~/.sdlc && {{sdlc}} loop 2>&1 | tee ~/.sdlc/last-loop.txt
+    if [ -n "${SDLC_NTFY_TOPIC:-}" ]; then curl -fsS -o /dev/null -H "Title: SDLC loop done" --data-binary @"$HOME/.sdlc/last-loop.txt" "https://ntfy.sh/$SDLC_NTFY_TOPIC"; fi
 
 # Build the orchestrator as a native binary (needs GRAALVM_HOME pointing to Mandrel or GraalVM for Java 25)
 build:
