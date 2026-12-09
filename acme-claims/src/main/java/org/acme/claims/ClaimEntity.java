@@ -51,4 +51,16 @@ public class ClaimEntity extends PanacheEntityBase {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     public ClaimStatus status;
+
+    /**
+     * The proposal of the assessment as JSON, {@code null} until the claim is proposed.
+     */
+    @Column(length = 20000)
+    public String proposalJson;
+
+    @Column(length = 100)
+    public String failureStep;
+
+    @Column(length = 1000)
+    public String failureReason;
 }

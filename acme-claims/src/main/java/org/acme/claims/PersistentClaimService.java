@@ -1,10 +1,14 @@
 package org.acme.claims;
 
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.quarkus.signals.Signal;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.transaction.Transactional;
+import org.acme.api.claims.AssessmentFailure;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
+import org.acme.api.claims.ProposalResponse;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,9 +18,32 @@ import java.util.UUID;
 @ApplicationScoped
 public class PersistentClaimService implements ClaimService {
 
+    private final Signal<ClaimRegistered> registered;
+    private final ObjectMapper mapper;
+
+    public PersistentClaimService(Signal<ClaimRegistered> registered, ObjectMapper mapper) {
+        this.registered = registered;
+        this.mapper = mapper;
+    }
+
+    /**
+     * Stores the claim, then emits {@link ClaimRegistered} once the transaction is committed. The assessment runs
+     * on the receiver's virtual thread, so this method does not wait for it.
+     */
     @Override
-    @Transactional
     public ClaimResponse register(ClaimRegistrationRequest request) {
+        ClaimResponse created = QuarkusTransaction.requiringNew().call(() -> store(request));
+        registered.publish(new ClaimRegistered(created.id()));
+        return created;
+    }
+
+    @Override
+    public Optional<ClaimResponse> find(UUID id) {
+        return QuarkusTransaction.requiringNew().call(
+                () -> Optional.ofNullable(ClaimEntity.<ClaimEntity>findById(id)).map(this::toResponse));
+    }
+
+    private ClaimResponse store(ClaimRegistrationRequest request) {
         ClaimEntity claim = new ClaimEntity();
         claim.policyNumber = request.policyNumber();
         claim.incidentDate = request.incidentDate();
@@ -28,14 +55,12 @@ public class PersistentClaimService implements ClaimService {
         return toResponse(claim);
     }
 
-    @Override
-    @Transactional
-    public Optional<ClaimResponse> find(UUID id) {
-        return Optional.ofNullable(ClaimEntity.<ClaimEntity>findById(id)).map(PersistentClaimService::toResponse);
-    }
-
-    private static ClaimResponse toResponse(ClaimEntity claim) {
+    private ClaimResponse toResponse(ClaimEntity claim) {
+        ProposalResponse proposal = claim.proposalJson == null ? null
+                : mapper.readValue(claim.proposalJson, ProposalResponse.class);
+        AssessmentFailure failure = claim.failureStep == null ? null
+                : new AssessmentFailure(claim.failureStep, claim.failureReason);
         return new ClaimResponse(claim.id, claim.policyNumber, claim.incidentDate, claim.incidentType,
-                claim.description, List.copyOf(claim.documentIds), claim.status);
+                claim.description, List.copyOf(claim.documentIds), claim.status, proposal, failure);
     }
 }

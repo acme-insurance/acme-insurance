@@ -6,6 +6,9 @@ import java.util.UUID;
 
 /**
  * A registered claim as exposed by the Claims REST API.
+ *
+ * @param proposal the proposal of the assessment, {@code null} until the claim is {@code PROPOSED}
+ * @param failure why the assessment failed, {@code null} unless the claim is {@code ASSESSMENT_FAILED}
  */
 public record ClaimResponse(
         UUID id,
@@ -14,5 +17,7 @@ public record ClaimResponse(
         IncidentType incidentType,
         String description,
         List<String> documentIds,
-        ClaimStatus status) {
+        ClaimStatus status,
+        ProposalResponse proposal,
+        AssessmentFailure failure) {
 }
