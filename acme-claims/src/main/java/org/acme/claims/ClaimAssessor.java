@@ -149,7 +149,7 @@ public class ClaimAssessor {
                 claim.incidentType(), estimate.total()));
         return new ProposalResponse(toStep(estimate), toStep(damage),
                 new CoverageStep(coverage.covered(), coverage.payableAmount(), coverage.deductible(),
-                        coverage.rationale()));
+                        coverage.rationale()), null, null);
     }
 
     private interface Step<T> {
