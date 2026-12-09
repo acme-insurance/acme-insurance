@@ -6,6 +6,9 @@ package org.acme.api.claims;
  * @param estimate the extracted estimate
  * @param damage the damage assessment
  * @param coverage the coverage result
+ * @param fraud the fraud assessment
+ * @param customer the customer view
  */
-public record ProposalResponse(EstimateStep estimate, DamageStep damage, CoverageStep coverage) {
+public record ProposalResponse(EstimateStep estimate, DamageStep damage, CoverageStep coverage, FraudStep fraud,
+        CustomerStep customer) {
 }

@@ -4,6 +4,8 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.CoverageStep;
+import org.acme.api.claims.CustomerStep;
+import org.acme.api.claims.FraudStep;
 import org.acme.api.claims.DamageStep;
 import org.acme.api.claims.EstimateStep;
 import org.acme.api.claims.IncidentType;
@@ -12,10 +14,16 @@ import org.acme.claims.coverage.CoverageChecker;
 import org.acme.claims.coverage.CoverageResult;
 import org.acme.claims.damage.DamageAssessment;
 import org.acme.claims.damage.DamageAssessor;
+import org.acme.claims.customerview.CustomerView;
+import org.acme.claims.customerview.CustomerViewAgent;
 import org.acme.claims.documents.Document;
 import org.acme.claims.documents.DocumentService;
 import org.acme.claims.estimate.EstimateExtractor;
 import org.acme.claims.estimate.ExtractedEstimate;
+import org.acme.claims.fraud.FraudAssessment;
+import org.acme.claims.fraud.FraudCase;
+import org.acme.claims.fraud.FraudCaseBuilder;
+import org.acme.claims.fraud.FraudScorer;
 import org.acme.claims.policy.Policy;
 import org.acme.claims.policy.PolicyService;
 import org.jboss.logging.Logger;
@@ -29,7 +37,7 @@ import java.util.UUID;
 
 /**
  * Assesses a registered claim without a person: reads the documents, extracts the estimate, assesses the photos,
- * checks the coverage and stores the result as a proposal. Plain code that calls the agent interfaces, so the order
+ * checks the coverage, scores the fraud risk, describes the customer and stores the result as a proposal. Plain code that calls the agent interfaces, so the order
  * of the steps is deterministic.
  */
 @ApplicationScoped
@@ -41,15 +49,19 @@ public class ClaimAssessor {
     private static final String STEP_ESTIMATE = "estimate";
     private static final String STEP_DAMAGE = "damage";
     private static final String STEP_COVERAGE = "coverage";
+    private static final String STEP_FRAUD = "fraud";
+    private static final String STEP_CUSTOMER = "customer";
     private static final String STEP_PROPOSAL = "proposal";
 
     private static final Map<String, String> REASONS = Map.of(
             STEP_DOCUMENTS, "The documents could not be read",
             STEP_ESTIMATE, "The estimate could not be extracted",
             STEP_DAMAGE, "The photos could not be assessed",
-            STEP_COVERAGE, "The coverage could not be checked");
+            STEP_COVERAGE, "The coverage could not be checked",
+            STEP_FRAUD, "The fraud score could not be computed",
+            STEP_CUSTOMER, "The customer view could not be built");
 
-    private record Snapshot(String policyNumber, LocalDate incidentDate, IncidentType incidentType,
+    private record Snapshot(UUID id, String policyNumber, LocalDate incidentDate, IncidentType incidentType,
             String description, List<String> documentIds) {
     }
 
@@ -67,15 +79,20 @@ public class ClaimAssessor {
     private final EstimateExtractor extractor;
     private final DamageAssessor damageAssessor;
     private final CoverageChecker coverageChecker;
+    private final FraudScorer fraudScorer;
+    private final CustomerViewAgent customerViewAgent;
     private final ObjectMapper mapper;
 
     public ClaimAssessor(DocumentService documents, PolicyService policies, EstimateExtractor extractor,
-            DamageAssessor damageAssessor, CoverageChecker coverageChecker, ObjectMapper mapper) {
+            DamageAssessor damageAssessor, CoverageChecker coverageChecker, FraudScorer fraudScorer,
+            CustomerViewAgent customerViewAgent, ObjectMapper mapper) {
         this.documents = documents;
         this.policies = policies;
         this.extractor = extractor;
         this.damageAssessor = damageAssessor;
         this.coverageChecker = coverageChecker;
+        this.fraudScorer = fraudScorer;
+        this.customerViewAgent = customerViewAgent;
         this.mapper = mapper;
     }
 
@@ -115,7 +132,7 @@ public class ClaimAssessor {
             return null;
         }
         claim.status = ClaimStatus.ASSESSING;
-        return new Snapshot(claim.policyNumber, claim.incidentDate, claim.incidentType, claim.description,
+        return new Snapshot(claim.id, claim.policyNumber, claim.incidentDate, claim.incidentType, claim.description,
                 List.copyOf(claim.documentIds));
     }
 
@@ -147,9 +164,17 @@ public class ClaimAssessor {
                 .orElseThrow(() -> new StepFailure(STEP_COVERAGE, "Unknown policy: " + claim.policyNumber()));
         CoverageResult coverage = run(STEP_COVERAGE, () -> coverageChecker.check(policy, claim.incidentDate(),
                 claim.incidentType(), estimate.total()));
+        int previousClaims = run(STEP_FRAUD, () -> QuarkusTransaction.requiringNew().call(() ->
+                ClaimEntity.countOthersOnPolicies(claim.id(), policies.policiesOf(policy.customerId()).stream()
+                        .map(Policy::number).toList())));
+        FraudCase fraudCase = FraudCaseBuilder.build(claim.incidentType(), claim.incidentDate(), policy, damage,
+                estimate, previousClaims);
+        FraudAssessment fraud = run(STEP_FRAUD, () -> fraudScorer.score(fraudCase));
+        CustomerView customer = run(STEP_CUSTOMER, () -> customerViewAgent.describe(policy.customerId()))
+                .orElseThrow(() -> new StepFailure(STEP_CUSTOMER, REASONS.get(STEP_CUSTOMER)));
         return new ProposalResponse(toStep(estimate), toStep(damage),
                 new CoverageStep(coverage.covered(), coverage.payableAmount(), coverage.deductible(),
-                        coverage.rationale()));
+                        coverage.rationale()), toStep(fraud), toStep(customer));
     }
 
     private interface Step<T> {
@@ -183,5 +208,15 @@ public class ClaimAssessor {
     private static DamageStep toStep(DamageAssessment damage) {
         return new DamageStep(String.valueOf(damage.damageType()), String.valueOf(damage.severity()),
                 damage.affectedParts(), damage.consistentWithDescription(), damage.rationale());
+    }
+
+    private static FraudStep toStep(FraudAssessment fraud) {
+        return new FraudStep(String.valueOf(fraud.level()), fraud.signals(), fraud.rationale());
+    }
+
+    private static CustomerStep toStep(CustomerView customer) {
+        return new CustomerStep(customer.productsHeld().stream().map(String::valueOf).toList(),
+                customer.tenureYears(), String.valueOf(customer.valueTier()),
+                String.valueOf(customer.retentionRisk()), customer.summary());
     }
 }

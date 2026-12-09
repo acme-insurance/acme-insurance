@@ -7,6 +7,7 @@ import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
+import org.acme.claims.fraud.FraudCase;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -31,16 +32,24 @@ class ClaimAssessmentTest {
     @Inject
     StubDamageAssessor damages;
 
+    @Inject
+    StubFraudScorer frauds;
+
+    @Inject
+    StubCustomerViewAgent customers;
+
     @AfterEach
     void resetStubs() {
         estimates.reset();
         damages.reset();
+        frauds.reset();
+        customers.reset();
     }
 
     private static Map<String, Object> marie(List<String> documentIds) {
         return Map.of(
                 "policyNumber", "CAR-2024-0042",
-                "incidentDate", "2026-11-15",
+                "incidentDate", "2026-11-20",
                 "incidentType", "HAIL",
                 "description", "Hail damaged the roof, the hood and the windscreen",
                 "documentIds", documentIds);
@@ -157,5 +166,84 @@ class ClaimAssessmentTest {
         } finally {
             gate.countDown();
         }
+    }
+
+    @Test
+    void marieClaimStoresTheFraudAssessmentAndTheCustomerView() {
+        UUID id = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
+
+        ClaimResponse claim = awaitEnd(id);
+
+        assertThat(claim.status()).isEqualTo(ClaimStatus.PROPOSED);
+        assertThat(claim.proposal().fraud().level()).isEqualTo("MEDIUM");
+        assertThat(claim.proposal().fraud().signals()).isEqualTo(StubFraudScorer.MEDIUM.signals());
+        assertThat(claim.proposal().fraud().rationale()).isEqualTo(StubFraudScorer.MEDIUM.rationale());
+        assertThat(claim.proposal().customer().valueTier()).isEqualTo("HIGH");
+        assertThat(claim.proposal().customer().retentionRisk()).isEqualTo("MEDIUM");
+        assertThat(claim.proposal().customer().productsHeld()).containsExactly("CAR", "HOME", "LIFE");
+        assertThat(claim.proposal().customer().summary()).isNotBlank();
+    }
+
+    @Test
+    void theFraudAgentReceivesTheDerivedFactsOfMarieClaim() {
+        UUID id = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
+        awaitEnd(id);
+
+        assertThat(frauds.cases()).hasSize(1);
+        FraudCase fraudCase = frauds.cases().getFirst();
+        assertThat(fraudCase.daysSinceLastCoverChange()).isEqualTo(21);
+        assertThat(fraudCase.damageConsistentWithDescription()).isTrue();
+        assertThat(fraudCase.estimateConsistent()).isTrue();
+        assertThat(fraudCase.claimedAmount()).isEqualByComparingTo("5100.00");
+    }
+
+    @Test
+    void thePreviousClaimsCountCountsTheEarlierClaimsWithoutTheAssessedOne() {
+        UUID first = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
+        awaitEnd(first);
+        UUID second = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
+        awaitEnd(second);
+
+        assertThat(frauds.cases()).hasSize(2);
+        assertThat(frauds.cases().get(1).previousClaimsCount())
+                .isEqualTo(frauds.cases().get(0).previousClaimsCount() + 1);
+    }
+
+    @Test
+    void aFraudAgentThatThrowsNamesTheFraudStep() {
+        frauds.failWith(new IllegalStateException("model timed out"));
+        UUID id = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
+
+        ClaimResponse claim = awaitEnd(id);
+
+        assertThat(claim.status()).isEqualTo(ClaimStatus.ASSESSMENT_FAILED);
+        assertThat(claim.failure().step()).isEqualTo("fraud");
+        assertThat(claim.failure().reason()).isEqualTo("The fraud score could not be computed");
+        assertThat(claim.proposal()).isNull();
+    }
+
+    @Test
+    void aCustomerViewAgentThatThrowsNamesTheCustomerStep() {
+        customers.failWith(new IllegalStateException("model timed out"));
+        UUID id = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
+
+        ClaimResponse claim = awaitEnd(id);
+
+        assertThat(claim.status()).isEqualTo(ClaimStatus.ASSESSMENT_FAILED);
+        assertThat(claim.failure().step()).isEqualTo("customer");
+        assertThat(claim.failure().reason()).isEqualTo("The customer view could not be built");
+        assertThat(claim.proposal()).isNull();
+    }
+
+    @Test
+    void anUnknownCustomerNamesTheCustomerStep() {
+        customers.unknownCustomer();
+        UUID id = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
+
+        ClaimResponse claim = awaitEnd(id);
+
+        assertThat(claim.status()).isEqualTo(ClaimStatus.ASSESSMENT_FAILED);
+        assertThat(claim.failure().step()).isEqualTo("customer");
+        assertThat(claim.proposal()).isNull();
     }
 }
