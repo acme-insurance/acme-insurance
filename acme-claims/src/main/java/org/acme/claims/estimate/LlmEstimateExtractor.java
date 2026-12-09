@@ -70,7 +70,7 @@ public class LlmEstimateExtractor implements EstimateExtractor {
      */
     @PreDestroy
     void close() {
-        throw new UnsupportedOperationException();
+        executor.close();
     }
 
     @Override
