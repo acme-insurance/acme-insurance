@@ -6,16 +6,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.langchain4j.model.chat.ChatModel;
-import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import io.quarkus.virtual.threads.VirtualThreads;
 import org.acme.claims.llm.LlmConfig;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -46,31 +45,13 @@ public class LlmEstimateExtractor implements EstimateExtractor {
      *
      * @param chatModel the model to call
      * @param config LLM configuration, including the timeout
+     * @param executor the Quarkus virtual-thread executor running the model calls
      */
     @Inject
-    public LlmEstimateExtractor(ChatModel chatModel, LlmConfig config) {
-        this(chatModel, config, Executors.newVirtualThreadPerTaskExecutor());
-    }
-
-    /**
-     * Creates the agent with an explicit executor, which this bean owns and closes.
-     *
-     * @param chatModel the model to call
-     * @param config LLM configuration, including the timeout
-     * @param executor the executor running the model calls
-     */
-    LlmEstimateExtractor(ChatModel chatModel, LlmConfig config, ExecutorService executor) {
+    public LlmEstimateExtractor(ChatModel chatModel, LlmConfig config, @VirtualThreads ExecutorService executor) {
         this.chatModel = chatModel;
         this.config = config;
         this.executor = executor;
-    }
-
-    /**
-     * Closes the executor when the bean is destroyed.
-     */
-    @PreDestroy
-    void close() {
-        executor.close();
     }
 
     @Override

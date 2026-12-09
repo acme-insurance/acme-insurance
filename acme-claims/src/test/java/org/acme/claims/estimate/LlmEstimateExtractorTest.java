@@ -2,6 +2,8 @@ package org.acme.claims.estimate;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
@@ -36,6 +38,8 @@ class LlmEstimateExtractorTest {
                           {"description":"Windscreen","amount":1300.00},{"description":"Labour","amount":1200.00}]}
             """;
 
+    private static final ExecutorService EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
+
     private static final Duration GENEROUS_TIMEOUT = Duration.ofSeconds(5);
 
     private static final Duration SHORT_TIMEOUT = Duration.ofMillis(300);
@@ -56,7 +60,7 @@ class LlmEstimateExtractorTest {
             }
         };
         LlmConfig config = () -> timeout;
-        return new LlmEstimateExtractor(model, config);
+        return new LlmEstimateExtractor(model, config, EXECUTOR);
     }
 
     @Test
