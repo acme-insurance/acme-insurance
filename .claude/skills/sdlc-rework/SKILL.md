@@ -18,7 +18,7 @@ allowed-tools: Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr checkout:*), B
 ### Steps
 
 1. **Gather.** `gh pr view <pr> --json title,body,headRefName,commits,reviews,comments`, the inline comments above, and the linked issue (`Closes #<n>`): `gh issue view <n> --json title,body`. Read `AGENTS.md`, `wiki/spec/architecture.md`, `wiki/spec/adr/` and `.sdlc/code-review-rules.md`.
-2. **Check out.** `gh pr checkout <pr>`. List each piece of feedback to address, with where it applies.
+2. **Check out.** `gh pr checkout <pr>`. List each piece of feedback to address, with where it applies. If `gh pr view <pr> --json mergeable` says `CONFLICTING`, first run `git merge origin/main`, resolve the conflicts keeping both sides' intent, and commit the merge: GitHub runs no CI on a conflicting PR. Merge, never rebase.
 3. **Fix.** One commit per piece of feedback, or per group of closely related ones, on top of the branch: `Address review: <what changed> (#<issue>)`. When the feedback changes behaviour, change or add the test first in the same commit. Never rewrite, squash or force-push the existing commits: the first commit must stay the failing tests.
 4. **Verify.** `mvn -B clean verify` passes from the repository root. Then apply the same pre-push checks as `sdlc-implement`: about 500 functional lines in the whole PR, no maintainer-owned paths (`.github/`, `.sdlc/`, `.claude/`, `wiki/spec/`, `AGENTS.md`, `CLAUDE.md`), and no real model calls in tests.
 5. **Push.** `git push` (no `--force`).
