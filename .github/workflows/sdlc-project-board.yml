@@ -1,0 +1,66 @@
+name: SDLC project board
+
+# Keeps the Status field of the SDLC board (org project) in step with the sdlc: state labels.
+# See .sdlc/README.md, "Project board". The script is .sdlc/project-board/sync-status.sh.
+# The default GITHUB_TOKEN cannot write organization projects: SDLC_PROJECT_TOKEN is a fine-grained
+# token of neuromancer-mind with Organization > Projects: Read and write on acme-insurance.
+
+on:
+  issues:
+    types: [opened, reopened, closed, labeled, unlabeled]
+  # pull_request_target so the secret is available; this workflow checks out the base branch only, never PR code.
+  pull_request_target:
+    types: [opened, reopened, closed, labeled, unlabeled]
+  # Run by hand to set Status on every open issue and PR, for example after changing the mapping.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: project-status-${{ github.event.issue.number || github.event.pull_request.number || 'all' }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          sparse-checkout: .sdlc/project-board
+      - name: Set Status from labels
+        env:
+          GH_TOKEN: ${{ secrets.SDLC_PROJECT_TOKEN }}
+          PROJECT_OWNER: acme-insurance
+          PROJECT_NUMBER: 1
+          NODE_ID: ${{ github.event.issue.node_id || github.event.pull_request.node_id }}
+          STATE: ${{ github.event.issue.state || github.event.pull_request.state }}
+          ISSUE_LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: bash .sdlc/project-board/sync-status.sh "$NODE_ID" "$STATE" "${ISSUE_LABELS:-$PR_LABELS}"
+
+  sync-all:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          sparse-checkout: .sdlc/project-board
+      - name: Set Status on every open issue and PR
+        env:
+          GH_TOKEN: ${{ secrets.SDLC_PROJECT_TOKEN }}
+          PROJECT_OWNER: acme-insurance
+          PROJECT_NUMBER: 1
+        run: |
+          page=1
+          while :; do
+            items=$(gh api "repos/${{ github.repository }}/issues?state=open&per_page=100&page=$page" \
+              --jq '.[] | [.node_id, .state, ([.labels[].name] | join(",")), .number] | @tsv')
+            [[ -z "$items" ]] && break
+            while IFS=$'\t' read -r node state labels number; do
+              echo -n "#$number: "
+              bash .sdlc/project-board/sync-status.sh "$node" "$state" "$labels" </dev/null
+            done <<<"$items"
+            page=$((page + 1))
+          done
