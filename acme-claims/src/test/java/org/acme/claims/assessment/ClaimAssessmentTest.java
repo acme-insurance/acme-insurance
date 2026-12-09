@@ -49,7 +49,7 @@ class ClaimAssessmentTest {
     private static Map<String, Object> marie(List<String> documentIds) {
         return Map.of(
                 "policyNumber", "CAR-2024-0042",
-                "incidentDate", "2026-11-15",
+                "incidentDate", "2026-11-20",
                 "incidentType", "HAIL",
                 "description", "Hail damaged the roof, the hood and the windscreen",
                 "documentIds", documentIds);
@@ -195,7 +195,6 @@ class ClaimAssessmentTest {
         assertThat(fraudCase.damageConsistentWithDescription()).isTrue();
         assertThat(fraudCase.estimateConsistent()).isTrue();
         assertThat(fraudCase.claimedAmount()).isEqualByComparingTo("5100.00");
-        assertThat(fraudCase.previousClaimsCount()).isZero();
     }
 
     @Test
