@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -14,6 +13,8 @@ import java.util.concurrent.TimeoutException;
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.langchain4j.model.chat.ChatModel;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import io.quarkus.virtual.threads.VirtualThreads;
 import org.acme.claims.llm.LlmConfig;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -26,8 +27,7 @@ public class LlmEstimateExtractor implements EstimateExtractor {
 
     private final ChatModel chatModel;
     private final LlmConfig config;
-    private static final ExecutorService EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
-
+    private final ExecutorService executor;
     private static final BigDecimal TOLERANCE = BigDecimal.ONE;
 
     private static final String INSTRUCTIONS = """
@@ -45,10 +45,13 @@ public class LlmEstimateExtractor implements EstimateExtractor {
      *
      * @param chatModel the model to call
      * @param config LLM configuration, including the timeout
+     * @param executor the Quarkus virtual-thread executor running the model calls
      */
-    public LlmEstimateExtractor(ChatModel chatModel, LlmConfig config) {
+    @Inject
+    public LlmEstimateExtractor(ChatModel chatModel, LlmConfig config, @VirtualThreads ExecutorService executor) {
         this.chatModel = chatModel;
         this.config = config;
+        this.executor = executor;
     }
 
     @Override
@@ -65,7 +68,7 @@ public class LlmEstimateExtractor implements EstimateExtractor {
     }
 
     private String callModel(String prompt) {
-        Future<String> future = EXECUTOR.submit(() -> chatModel.chat(prompt));
+        Future<String> future = executor.submit(() -> chatModel.chat(prompt));
         try {
             return future.get(config.timeout().toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {

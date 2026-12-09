@@ -2,6 +2,10 @@ package org.acme.claims.estimate;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
@@ -10,6 +14,7 @@ import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import org.acme.claims.llm.LlmConfig;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -36,6 +41,31 @@ class LlmEstimateExtractorTest {
                           {"description":"Windscreen","amount":1300.00},{"description":"Labour","amount":1200.00}]}
             """;
 
+    /**
+     * Executor double that counts the tasks it runs.
+     */
+    private static final class CountingExecutor extends ThreadPoolExecutor {
+
+        private final AtomicInteger tasks = new AtomicInteger();
+
+        CountingExecutor() {
+            super(0, Integer.MAX_VALUE, 1, TimeUnit.SECONDS, new SynchronousQueue<>());
+        }
+
+        @Override
+        public void execute(Runnable command) {
+            tasks.incrementAndGet();
+            super.execute(command);
+        }
+    }
+
+    private static final CountingExecutor EXECUTOR = new CountingExecutor();
+
+    @AfterAll
+    static void closeExecutor() {
+        EXECUTOR.shutdownNow();
+    }
+
     private static final Duration GENEROUS_TIMEOUT = Duration.ofSeconds(5);
 
     private static final Duration SHORT_TIMEOUT = Duration.ofMillis(300);
@@ -56,7 +86,28 @@ class LlmEstimateExtractorTest {
             }
         };
         LlmConfig config = () -> timeout;
-        return new LlmEstimateExtractor(model, config);
+        return new LlmEstimateExtractor(model, config, EXECUTOR);
+    }
+
+    @Test
+    void runsTheModelCallOnTheInjectedExecutorAndDoesNotCloseIt() {
+        CountingExecutor injected = new CountingExecutor();
+        try {
+            ChatModel model = new ChatModel() {
+                @Override
+                public ChatResponse doChat(ChatRequest request) {
+                    return ChatResponse.builder().aiMessage(AiMessage.from(MARIE)).build();
+                }
+            };
+            LlmConfig config = () -> GENEROUS_TIMEOUT;
+
+            new LlmEstimateExtractor(model, config, injected).extract(ESTIMATE);
+
+            assertThat(injected.tasks).hasValue(1);
+            assertThat(injected.isShutdown()).isFalse();
+        } finally {
+            injected.shutdownNow();
+        }
     }
 
     @Test
