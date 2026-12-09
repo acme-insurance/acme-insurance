@@ -26,9 +26,10 @@ public class GitHub {
     private static final String REPO = "repos/{owner}/{repo}";
 
     /**
-     * An item as listed: enough for status, not for a decision.
+     * An item as listed: enough for status, not for a decision. updatedAt changes with labels, comments and pushes,
+     * not with CI results.
      */
-    public record Listed(int number, boolean pr, boolean merged, String title, Set<String> labels) {
+    public record Listed(int number, boolean pr, boolean merged, String title, Set<String> labels, String updatedAt) {
     }
 
     private final Shell shell;
@@ -50,10 +51,11 @@ public class GitHub {
     public List<Listed> list(boolean merged) {
         var items = new ArrayList<Listed>();
         for (var i : json(gh("issue", "list", "--state", "open", "--limit", "500",
-                "--json", "number,title,labels"))) {
+                "--json", "number,title,labels,updatedAt"))) {
             var labels = labels(i.path("labels"));
             if (labels.stream().anyMatch(l -> l.startsWith("sdlc:"))) {
-                items.add(new Listed(i.path("number").asInt(), false, false, i.path("title").asString(), labels));
+                items.add(new Listed(i.path("number").asInt(), false, false, i.path("title").asString(), labels,
+                        i.path("updatedAt").asString()));
             }
         }
         var states = new ArrayList<>(List.of("open"));
@@ -63,10 +65,10 @@ public class GitHub {
         for (var state : states) {
             // shortcut: only the 50 latest merged PRs are checked for follow-ups; raise if merges outpace the runs.
             for (var p : json(gh("pr", "list", "--state", state, "--limit", state.equals("open") ? "200" : "50",
-                    "--json", "number,title,labels,headRefName"))) {
+                    "--json", "number,title,labels,headRefName,updatedAt"))) {
                 if (p.path("headRefName").asString().startsWith("sdlc/")) {
                     items.add(new Listed(p.path("number").asInt(), true, state.equals("merged"),
-                            p.path("title").asString(), labels(p.path("labels"))));
+                            p.path("title").asString(), labels(p.path("labels")), p.path("updatedAt").asString()));
                 }
             }
         }
