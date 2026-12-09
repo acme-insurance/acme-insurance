@@ -13,8 +13,17 @@ import java.util.Objects;
  */
 public record CoverageResult(boolean covered, BigDecimal payableAmount, BigDecimal deductible, String rationale) {
 
+    /**
+     * Validates the components.
+     *
+     * @throws NullPointerException     if the amounts or the rationale are null
+     * @throws IllegalArgumentException if the payable amount is below zero
+     */
     public CoverageResult {
         Objects.requireNonNull(payableAmount, "payableAmount");
+        if (payableAmount.signum() < 0) {
+            throw new IllegalArgumentException("payableAmount must not be negative: " + payableAmount);
+        }
         Objects.requireNonNull(deductible, "deductible");
         Objects.requireNonNull(rationale, "rationale");
     }
