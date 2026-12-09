@@ -1,6 +1,7 @@
 package org.acme.sdlc;
 
 import io.quarkus.picocli.runtime.annotations.TopCommand;
+import io.quarkus.virtual.threads.VirtualThreads;
 import org.acme.sdlc.Pipeline.Decision;
 import org.acme.sdlc.Pipeline.Outcome;
 import picocli.CommandLine.Command;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.TreeMap;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
 
 @TopCommand
 @Command(name = "sdlc", mixinStandardHelpOptions = true,
@@ -56,9 +58,9 @@ public class SdlcCommand {
         private final Pipeline pipeline;
         private final Planner planner;
 
-        Next(GitHub github, SdlcConfig config) {
+        Next(GitHub github, SdlcConfig config, @VirtualThreads ExecutorService executor) {
             this.pipeline = new Pipeline(config.maintainers(), config.mention());
-            this.planner = planner(github, pipeline, config);
+            this.planner = planner(github, pipeline, config, executor);
         }
 
         @Override
@@ -197,9 +199,9 @@ public class SdlcCommand {
         private final Planner planner;
         private final Run run;
 
-        Drain(GitHub github, SdlcConfig config, Run run) {
+        Drain(GitHub github, SdlcConfig config, Run run, @VirtualThreads ExecutorService executor) {
             this.github = github;
-            this.planner = planner(github, new Pipeline(config.maintainers(), config.mention()), config);
+            this.planner = planner(github, new Pipeline(config.maintainers(), config.mention()), config, executor);
             this.run = run;
         }
 
@@ -216,9 +218,9 @@ public class SdlcCommand {
     /**
      * Plans from what GitHub reports now; finished merged PRs are remembered next to the run log.
      */
-    private static Planner planner(GitHub github, Pipeline pipeline, SdlcConfig config) {
+    private static Planner planner(GitHub github, Pipeline pipeline, SdlcConfig config, ExecutorService executor) {
         return new Planner(() -> github.list(true), github::load, pipeline,
-                new Planner.Finished(config.runLog().resolveSibling("finished-prs.txt")));
+                new Planner.Finished(config.runLog().resolveSibling("finished-prs.txt")), executor);
     }
 
     private static String name(Item item) {

@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.Semaphore;
 import java.util.function.IntFunction;
@@ -36,16 +36,20 @@ final class Planner {
     private final IntFunction<Item> load;
     private final Pipeline pipeline;
     private final Finished finished;
+    private final ExecutorService executor;
     private final Map<Integer, Loaded> loaded = new HashMap<>();
 
     private record Loaded(String updatedAt, Item item) {
     }
 
-    Planner(Supplier<List<Listed>> list, IntFunction<Item> load, Pipeline pipeline, Finished finished) {
+    /** executor runs the loads: the Quarkus virtual-thread executor; the planner does not shut it down. */
+    Planner(Supplier<List<Listed>> list, IntFunction<Item> load, Pipeline pipeline, Finished finished,
+            ExecutorService executor) {
         this.list = list;
         this.load = load;
         this.pipeline = pipeline;
         this.finished = finished;
+        this.executor = executor;
     }
 
     List<Decision> plan() {
@@ -67,29 +71,27 @@ final class Planner {
     private List<Item> loadAll(List<Listed> listed) {
         var items = new ArrayList<Item>();
         var semaphore = new Semaphore(PARALLELISM);
-        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            var futures = new ArrayList<Future<Item>>();
-            for (var l : listed) {
-                var cached = loaded.get(l.number());
-                // CI results do not change updatedAt: an open PR is always loaded again.
-                if (cached != null && cached.updatedAt().equals(l.updatedAt()) && !(l.pr() && !l.merged())) {
-                    futures.add(CompletableFuture.completedFuture(cached.item()));
-                } else {
-                    futures.add(executor.submit(() -> {
-                        semaphore.acquire();
-                        try {
-                            return load.apply(l.number());
-                        } finally {
-                            semaphore.release();
-                        }
-                    }));
-                }
+        var futures = new ArrayList<Future<Item>>();
+        for (var l : listed) {
+            var cached = loaded.get(l.number());
+            // CI results do not change updatedAt: an open PR is always loaded again.
+            if (cached != null && cached.updatedAt().equals(l.updatedAt()) && !(l.pr() && !l.merged())) {
+                futures.add(CompletableFuture.completedFuture(cached.item()));
+            } else {
+                futures.add(executor.submit(() -> {
+                    semaphore.acquire();
+                    try {
+                        return load.apply(l.number());
+                    } finally {
+                        semaphore.release();
+                    }
+                }));
             }
-            for (int i = 0; i < futures.size(); i++) {
-                var item = join(futures.get(i));
-                loaded.put(listed.get(i).number(), new Loaded(listed.get(i).updatedAt(), item));
-                items.add(item);
-            }
+        }
+        for (int i = 0; i < futures.size(); i++) {
+            var item = join(futures.get(i));
+            loaded.put(listed.get(i).number(), new Loaded(listed.get(i).updatedAt(), item));
+            items.add(item);
         }
         return items;
     }

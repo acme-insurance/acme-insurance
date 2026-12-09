@@ -2,6 +2,7 @@ package org.acme.sdlc;
 
 import org.acme.sdlc.GitHub.Listed;
 import org.acme.sdlc.Item.Ci;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -13,6 +14,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.acme.sdlc.LoopTest.issue;
@@ -25,10 +28,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class PlannerTest {
 
     final Pipeline pipeline = new Pipeline(Set.of(MAINTAINER), MAINTAINER);
+    /** Stands in for the Quarkus virtual-thread executor that the commands inject. */
+    final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     /** The fake repository: items and the updatedAt GitHub lists them with. */
     final Map<Integer, Item> items = new TreeMap<>();
     final Map<Integer, String> updatedAt = new TreeMap<>();
     final List<Integer> loads = Collections.synchronizedList(new ArrayList<>());
+
+    @AfterEach
+    void close() {
+        executor.close();
+    }
 
     List<Listed> list() {
         return items.values().stream().map(i -> new Listed(i.number(), i.pr(), i.merged(), i.title(), i.labels(),
@@ -41,7 +51,7 @@ class PlannerTest {
     }
 
     Planner planner(Path file) {
-        return new Planner(this::list, this::load, pipeline, new Planner.Finished(file));
+        return new Planner(this::list, this::load, pipeline, new Planner.Finished(file), executor);
     }
 
     void put(Item item, String at) {
@@ -133,7 +143,7 @@ class PlannerTest {
             seen.add(n);
             running.decrementAndGet();
             return items.get(n);
-        }, pipeline, new Planner.Finished(null));
+        }, pipeline, new Planner.Finished(null), executor);
 
         var decisions = planner.plan();
 
@@ -147,7 +157,7 @@ class PlannerTest {
         put(issue(3, "sdlc:ready"), "t1");
         var planner = new Planner(this::list, n -> {
             throw new Shell.Failed("gh api exited with 1");
-        }, pipeline, new Planner.Finished(null));
+        }, pipeline, new Planner.Finished(null), executor);
 
         assertThatThrownBy(planner::plan).isInstanceOf(Shell.Failed.class).hasMessageContaining("gh api");
     }
