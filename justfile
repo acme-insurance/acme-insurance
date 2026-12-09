@@ -14,6 +14,10 @@ next:
 run number stage:
     {{sdlc}} run {{number}} {{stage}}
 
+# Run what `next` picks until only items waiting on a human or CI are left, then report
+loop:
+    {{sdlc}} loop
+
 # Build the orchestrator as a native binary (needs GRAALVM_HOME pointing to Mandrel or GraalVM for Java 25)
 build:
     cd .sdlc/orchestrator && mvn -B package -Dnative

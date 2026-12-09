@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashSet;
@@ -51,6 +52,10 @@ public final class Pipeline {
     /** Stages in the order they run: finish work in flight before starting new work. */
     static final List<String> STAGES = List.of("escalate", "ci", "review", "rework", "ci-fix", "followups",
             "doc-update", "apply-proposal", "implement", "triage");
+    /** Which runnable decision goes first: stage order, then item number. */
+    static final Comparator<Decision> ORDER = Comparator
+            .<Decision>comparingInt(d -> STAGES.indexOf(d.stage()))
+            .thenComparingInt(d -> d.item().number());
     /** Stages that are plain code, not an agent. */
     static final Set<String> PLAIN_STAGES = Set.of("escalate", "ci");
     /** Stages counted in the PR's marker comment: caps for the first two, run-once for the others. */

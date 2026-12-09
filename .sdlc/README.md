@@ -85,9 +85,12 @@ Agents of these stages do their own Git and GitHub work (push, open the PR, crea
 sdlc status                 # every issue and PR in the pipeline, by state
 sdlc next                   # what would run next, and why; runs nothing
 sdlc run <number> <stage>   # run one stage for one item, then stop
+sdlc loop                   # run what next picks until only items waiting on a human or CI are left, then report
 ```
 
-From the repository root, `just status`, `just next` and `just run <number> <stage>` call the binary in `.sdlc/orchestrator/target/`; `next` ends with the command for the first item. Run it from the repository: it uses `gh` with the repository's default remote. `run` refuses a stage that `next` would not pick for that item.
+From the repository root, `just status`, `just next`, `just run <number> <stage>` and `just loop` call the binary in `.sdlc/orchestrator/target/`; `next` ends with the command for the first item. Run it from the repository: it uses `gh` with the repository's default remote. `run` refuses a stage that `next` would not pick for that item.
+
+`loop` runs the first item `next` lists, reloads, and repeats until nothing is runnable. It then prints what ran (item, stage, result) and every pending item with its link and what a human must do: review the proposal, review and merge the PR, decide on a `sdlc:needs-human` item (with the escalation reason), or nothing while CI runs. A stage that leaves its item's labels and counters unchanged is not run again in the same loop; the report lists the item as stuck.
 
 Build and install (needs Mandrel or GraalVM for Java 25):
 
