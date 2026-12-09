@@ -1,20 +1,14 @@
 package org.acme.claims.customerview;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Supplier;
+import java.util.function.Function;
 
-import dev.langchain4j.data.message.AiMessage;
-import dev.langchain4j.model.chat.ChatModel;
-import dev.langchain4j.model.chat.request.ChatRequest;
-import dev.langchain4j.model.chat.response.ChatResponse;
-import org.acme.claims.llm.LlmConfig;
 import org.acme.claims.policy.Customer;
 import org.acme.claims.policy.Policy;
 import org.acme.claims.policy.PolicyService;
@@ -25,10 +19,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class LlmCustomerViewAgentTest {
-
-    private static final String ANSWER = """
-            {"valueTier":"HIGH","retentionRisk":"MEDIUM","summary":"Long-standing customer with three contracts."}
-            """;
 
     private static final String MEDICAL_NOTES = "TEST DATA: treated hypertension, non-smoker";
 
@@ -63,21 +53,20 @@ class LlmCustomerViewAgentTest {
         }
     };
 
-    private CustomerViewAgent agent(Supplier<String> answer) {
-        ChatModel model = new ChatModel() {
-            @Override
-            public ChatResponse doChat(ChatRequest request) {
-                prompts.add(request.messages().toString());
-                return ChatResponse.builder().aiMessage(AiMessage.from(answer.get())).build();
-            }
+    private static final CustomerAssessment ASSESSMENT = new CustomerAssessment(ValueTier.HIGH,
+            RetentionRisk.MEDIUM, "Long-standing customer with three contracts.");
+
+    private CustomerViewAgent agent(Function<String, CustomerAssessment> answer) {
+        CustomerViewAiService aiService = facts -> {
+            prompts.add(facts);
+            return answer.apply(facts);
         };
-        LlmConfig config = () -> Duration.ofMillis(300);
-        return new LlmCustomerViewAgent(POLICIES, model, config, CLOCK);
+        return new LlmCustomerViewAgent(POLICIES, aiService, CLOCK);
     }
 
     @Test
     void describesMarieFromHerPolicies() {
-        CustomerView view = agent(() -> ANSWER).describe("C-1001").orElseThrow();
+        CustomerView view = agent(facts -> ASSESSMENT).describe("C-1001").orElseThrow();
 
         assertThat(view.customerId()).isEqualTo("C-1001");
         assertThat(view.productsHeld()).containsExactlyInAnyOrder(PolicyType.CAR, PolicyType.HOME, PolicyType.LIFE);
@@ -89,7 +78,7 @@ class LlmCustomerViewAgentTest {
 
     @Test
     void promptHoldsNoMedicalNotesNorOtherPolicyFieldsOfTheLifePolicy() {
-        agent(() -> ANSWER).describe("C-1001");
+        agent(facts -> ASSESSMENT).describe("C-1001");
 
         assertThat(prompts).hasSize(1);
         String prompt = prompts.getFirst();
@@ -100,29 +89,23 @@ class LlmCustomerViewAgentTest {
 
     @Test
     void returnsEmptyAndDoesNotCallTheModelForAnUnknownCustomer() {
-        assertThat(agent(() -> ANSWER).describe("C-9999")).isEmpty();
+        assertThat(agent(facts -> ASSESSMENT).describe("C-9999")).isEmpty();
         assertThat(prompts).isEmpty();
     }
 
     @Test
-    void failsWhenTheModelDoesNotAnswerWithinTheTimeout() {
-        CustomerViewAgent slow = agent(() -> {
-            try {
-                Thread.sleep(5_000);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-            return ANSWER;
+    void failsWhenTheModelCallFailsOrTimesOut() {
+        CustomerViewAgent failing = agent(facts -> {
+            throw new IllegalStateException("timed out");
         });
 
-        assertThatThrownBy(() -> slow.describe("C-1001")).isInstanceOf(CustomerViewException.class);
+        assertThatThrownBy(() -> failing.describe("C-1001")).isInstanceOf(CustomerViewException.class);
     }
 
     @Test
-    void failsWhenTheAnswerCannotBeMapped() {
-        assertThatThrownBy(() -> agent(() -> "no idea").describe("C-1001"))
-                .isInstanceOf(CustomerViewException.class);
-        assertThatThrownBy(() -> agent(() -> "{\"valueTier\":\"GOLD\",\"retentionRisk\":\"LOW\",\"summary\":\"x\"}")
+    void failsWhenTheAnswerIsIncomplete() {
+        assertThatThrownBy(() -> agent(facts -> null).describe("C-1001")).isInstanceOf(CustomerViewException.class);
+        assertThatThrownBy(() -> agent(facts -> new CustomerAssessment(ValueTier.LOW, RetentionRisk.LOW, " "))
                 .describe("C-1001")).isInstanceOf(CustomerViewException.class);
     }
 }
