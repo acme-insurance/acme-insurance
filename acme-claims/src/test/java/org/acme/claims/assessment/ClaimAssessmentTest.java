@@ -101,7 +101,7 @@ class ClaimAssessmentTest {
 
         assertThat(claim.status()).isEqualTo(ClaimStatus.ASSESSMENT_FAILED);
         assertThat(claim.failure().step()).isEqualTo("estimate");
-        assertThat(claim.failure().reason()).contains("model timed out");
+        assertThat(claim.failure().reason()).isEqualTo("The estimate could not be extracted");
         assertThat(claim.proposal()).isNull();
     }
 
@@ -114,7 +114,19 @@ class ClaimAssessmentTest {
 
         assertThat(claim.status()).isEqualTo(ClaimStatus.ASSESSMENT_FAILED);
         assertThat(claim.failure().step()).isEqualTo("damage");
-        assertThat(claim.failure().reason()).contains("unreadable photo");
+        assertThat(claim.failure().reason()).isEqualTo("The photos could not be assessed");
+        assertThat(claim.proposal()).isNull();
+    }
+
+    @Test
+    void anUnexpectedExceptionStillEndsInAssessmentFailedWithoutLeakingItsMessage() {
+        UUID id = register(List.of("DOC-EST-1001", StubDocumentService.BROKEN)).as(ClaimResponse.class).id();
+
+        ClaimResponse claim = awaitEnd(id);
+
+        assertThat(claim.status()).isEqualTo(ClaimStatus.ASSESSMENT_FAILED);
+        assertThat(claim.failure().step()).isEqualTo("documents");
+        assertThat(claim.failure().reason()).doesNotContain("Marie");
         assertThat(claim.proposal()).isNull();
     }
 

@@ -24,6 +24,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -40,6 +41,13 @@ public class ClaimAssessor {
     private static final String STEP_ESTIMATE = "estimate";
     private static final String STEP_DAMAGE = "damage";
     private static final String STEP_COVERAGE = "coverage";
+    private static final String STEP_PROPOSAL = "proposal";
+
+    private static final Map<String, String> REASONS = Map.of(
+            STEP_DOCUMENTS, "The documents could not be read",
+            STEP_ESTIMATE, "The estimate could not be extracted",
+            STEP_DAMAGE, "The photos could not be assessed",
+            STEP_COVERAGE, "The coverage could not be checked");
 
     private record Snapshot(String policyNumber, LocalDate incidentDate, IncidentType incidentType,
             String description, List<String> documentIds) {
@@ -88,10 +96,17 @@ public class ClaimAssessor {
             QuarkusTransaction.requiringNew().run(() -> finish(claimId, ClaimStatus.PROPOSED, json, null, null));
             LOG.infof("Claim %s proposed", claimId);
         } catch (StepFailure failure) {
-            QuarkusTransaction.requiringNew().run(() -> finish(claimId, ClaimStatus.ASSESSMENT_FAILED, null,
-                    failure.step, failure.getMessage()));
-            LOG.warnf("Claim %s assessment failed at step %s", claimId, failure.step);
+            fail(claimId, failure);
+        } catch (Exception e) {
+            LOG.errorf("Claim %s assessment failed unexpectedly: %s", claimId, e.getClass().getName());
+            fail(claimId, new StepFailure(STEP_PROPOSAL, "The proposal could not be built"));
         }
+    }
+
+    private static void fail(UUID claimId, StepFailure failure) {
+        QuarkusTransaction.requiringNew().run(() -> finish(claimId, ClaimStatus.ASSESSMENT_FAILED, null,
+                failure.step, failure.getMessage()));
+        LOG.warnf("Claim %s assessment failed at step %s", claimId, failure.step);
     }
 
     private static Snapshot start(UUID claimId) {
@@ -116,7 +131,7 @@ public class ClaimAssessor {
         List<Document> estimates = new ArrayList<>();
         List<Document> photos = new ArrayList<>();
         for (String id : claim.documentIds()) {
-            Document document = documents.find(id)
+            Document document = run(STEP_DOCUMENTS, () -> documents.find(id))
                     .orElseThrow(() -> new StepFailure(STEP_DOCUMENTS, "Unknown document: " + id));
             (document.contentType().startsWith("image/") ? photos : estimates).add(document);
         }
@@ -142,14 +157,16 @@ public class ClaimAssessor {
     }
 
     /**
-     * Runs one step. Any runtime failure of an agent or of the checker fails the assessment, so it is caught here
-     * and stored with the step name.
+     * Runs one step. Any runtime failure of an agent or of the checker fails the assessment, so it is caught here.
+     * The claim gets a fixed reason for the step, because the exception message can echo the prompt or the model
+     * output. The exception class is logged, never its message.
      */
     private static <T> T run(String step, Step<T> action) throws StepFailure {
         try {
             return action.run();
         } catch (RuntimeException e) {
-            throw new StepFailure(step, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+            LOG.warnf("Step %s failed: %s", step, e.getClass().getName());
+            throw new StepFailure(step, REASONS.get(step));
         }
     }
 
