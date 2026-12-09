@@ -293,14 +293,19 @@ class PipelineTest {
         var item = mergedPr(Set.of("sdlc:review-approved"), List.of(), List.of());
         var outcomes = pipeline.after(item, "followups", json("{\"stage\":\"followups\",\"pr\":45,\"issues\":[101,102]}"));
         assertThat(outcomes).extracting(Pipeline.Outcome::number, Pipeline.Outcome::pr, Pipeline.Outcome::state, Pipeline.Outcome::add)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple(101, false, null, Set.of("sdlc:agent-proposed")),
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(45, true, null, Set.of()),
+                        org.assertj.core.groups.Tuple.tuple(12, false, null, Set.of()),
+                        org.assertj.core.groups.Tuple.tuple(101, false, null, Set.of("sdlc:agent-proposed")),
                         org.assertj.core.groups.Tuple.tuple(102, false, null, Set.of("sdlc:agent-proposed")));
     }
 
     @Test
-    void followupsWithNothingToFileChangeNothing() {
-        var item = mergedPr(Set.of("sdlc:review-approved"), List.of(), List.of());
-        assertThat(pipeline.after(item, "followups", json("{\"stage\":\"followups\",\"pr\":45,\"issues\":[]}"))).isEmpty();
+    void followupsClearTheStateLabelsOfThePrAndItsIssue() {
+        var item = mergedPr(Set.of("sdlc:review-approved", "sdlc:arch-change"), List.of(), List.of());
+        assertThat(pipeline.after(item, "followups", json("{\"stage\":\"followups\",\"pr\":45,\"issues\":[]}")))
+                .extracting(Pipeline.Outcome::number, Pipeline.Outcome::pr, Pipeline.Outcome::state, Pipeline.Outcome::remove)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(45, true, null, Set.of("sdlc:review-approved")),
+                        org.assertj.core.groups.Tuple.tuple(12, false, null, Set.of("sdlc:in-progress")));
     }
 
     @Test
