@@ -1,5 +1,9 @@
 package org.acme.claims.llm;
 
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Supplier;
+
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
@@ -9,7 +13,8 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
 
 /**
- * Test double that replaces the OpenAI chat model: it never leaves the JVM.
+ * Test double that replaces the OpenAI chat model: it never leaves the JVM. Tests can program the answer and read
+ * the messages it received.
  */
 @Alternative
 @Priority(1)
@@ -17,12 +22,43 @@ import jakarta.enterprise.inject.Alternative;
 public class StubChatModel implements ChatModel {
 
     /**
-     * Canned answer returned for every request.
+     * Canned answer returned for every request unless a test programs another one.
      */
     public static final String ANSWER = "stubbed answer";
 
+    private final List<String> messages = new CopyOnWriteArrayList<>();
+
+    private volatile Supplier<String> answer = () -> ANSWER;
+
+    /**
+     * Programs the answer of the next requests.
+     *
+     * @param answer supplies the text of each answer
+     */
+    public void answerWith(Supplier<String> answer) {
+        this.answer = answer;
+    }
+
+    /**
+     * Returns the text of every message received since the last reset.
+     *
+     * @return the received messages
+     */
+    public List<String> messages() {
+        return List.copyOf(messages);
+    }
+
+    /**
+     * Restores the canned answer and forgets the received messages.
+     */
+    public void reset() {
+        answer = () -> ANSWER;
+        messages.clear();
+    }
+
     @Override
     public ChatResponse doChat(ChatRequest request) {
-        return ChatResponse.builder().aiMessage(AiMessage.from(ANSWER)).build();
+        request.messages().forEach(m -> messages.add(m.toString()));
+        return ChatResponse.builder().aiMessage(AiMessage.from(answer.get())).build();
     }
 }

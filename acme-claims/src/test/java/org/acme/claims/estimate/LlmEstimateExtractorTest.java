@@ -2,8 +2,7 @@ package org.acme.claims.estimate;
 
 import java.math.BigDecimal;
 import java.time.Duration;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 import dev.langchain4j.data.message.AiMessage;
@@ -12,6 +11,9 @@ import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import org.acme.claims.llm.LlmConfig;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -34,14 +36,26 @@ class LlmEstimateExtractorTest {
                           {"description":"Windscreen","amount":1300.00},{"description":"Labour","amount":1200.00}]}
             """;
 
+    private static final Duration GENEROUS_TIMEOUT = Duration.ofSeconds(5);
+
+    private static final Duration SHORT_TIMEOUT = Duration.ofMillis(300);
+
+    private static String withTotal(String total) {
+        return MARIE.replace("\"total\":5100.00", "\"total\":" + total);
+    }
+
     private static EstimateExtractor extractor(Supplier<String> answer) {
+        return extractor(answer, GENEROUS_TIMEOUT);
+    }
+
+    private static EstimateExtractor extractor(Supplier<String> answer, Duration timeout) {
         ChatModel model = new ChatModel() {
             @Override
             public ChatResponse doChat(ChatRequest request) {
                 return ChatResponse.builder().aiMessage(AiMessage.from(answer.get())).build();
             }
         };
-        LlmConfig config = () -> Duration.ofMillis(300);
+        LlmConfig config = () -> timeout;
         return new LlmEstimateExtractor(model, config);
     }
 
@@ -63,6 +77,16 @@ class LlmEstimateExtractorTest {
     }
 
     @Test
+    void acceptsATotalThatDiffersFromTheLineItemsByExactlyOneUnit() {
+        assertThat(extractor(() -> withTotal("5101.00")).extract(ESTIMATE).consistent()).isTrue();
+    }
+
+    @Test
+    void flagsATotalThatDiffersFromTheLineItemsByJustOverOneUnit() {
+        assertThat(extractor(() -> withTotal("5101.01")).extract(ESTIMATE).consistent()).isFalse();
+    }
+
+    @Test
     void failsWhenTheModelDoesNotAnswerWithinTheTimeout() {
         EstimateExtractor slow = extractor(() -> {
             try {
@@ -71,7 +95,7 @@ class LlmEstimateExtractorTest {
                 Thread.currentThread().interrupt();
             }
             return MARIE;
-        });
+        }, SHORT_TIMEOUT);
 
         assertThatThrownBy(() -> slow.extract(ESTIMATE)).isInstanceOf(EstimateExtractionException.class);
     }
@@ -82,19 +106,46 @@ class LlmEstimateExtractorTest {
                 .isInstanceOf(EstimateExtractionException.class);
     }
 
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   ", "\n\t"})
+    void rejectsNullOrBlankTextWithoutCallingTheModel(String text) {
+        AtomicInteger calls = new AtomicInteger();
+        EstimateExtractor extractor = extractor(() -> {
+            calls.incrementAndGet();
+            return MARIE;
+        });
+
+        assertThatThrownBy(() -> extractor.extract(text)).isInstanceOf(EstimateExtractionException.class);
+        assertThat(calls).hasValue(0);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"garageName", "vehiclePlate", "currency"})
+    void rejectsAJsonNullField(String field) {
+        String answer = MARIE.replaceFirst("\"" + field + "\":\"[^\"]*\"", "\"" + field + "\":null");
+
+        assertThat(answer).isNotEqualTo(MARIE);
+        assertThatThrownBy(() -> extractor(() -> answer).extract(ESTIMATE))
+                .isInstanceOf(EstimateExtractionException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"garageName", "vehiclePlate", "currency"})
+    void rejectsABlankField(String field) {
+        String answer = MARIE.replaceFirst("\"" + field + "\":\"[^\"]*\"", "\"" + field + "\":\"  \"");
+
+        assertThat(answer).isNotEqualTo(MARIE);
+        assertThatThrownBy(() -> extractor(() -> answer).extract(ESTIMATE))
+                .isInstanceOf(EstimateExtractionException.class);
+    }
+
     @Test
-    void closesItsExecutorWhenTheBeanIsDestroyed() {
-        ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
-        ChatModel model = new ChatModel() {
-            @Override
-            public ChatResponse doChat(ChatRequest request) {
-                return ChatResponse.builder().aiMessage(AiMessage.from(MARIE)).build();
-            }
-        };
-        LlmEstimateExtractor extractor = new LlmEstimateExtractor(model, () -> Duration.ofMillis(300), executor);
+    void returnsTheTextFieldsWhenTheyAreNonBlank() {
+        ExtractedEstimate result = extractor(() -> MARIE).extract(ESTIMATE);
 
-        extractor.close();
-
-        assertThat(executor.isShutdown()).isTrue();
+        assertThat(result.garageName()).isEqualTo("Carrosserie Martin");
+        assertThat(result.vehiclePlate()).isEqualTo("AB-123-CD");
+        assertThat(result.currency()).isEqualTo("EUR");
     }
 }

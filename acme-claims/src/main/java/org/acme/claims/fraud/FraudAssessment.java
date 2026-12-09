@@ -1,0 +1,20 @@
+package org.acme.claims.fraud;
+
+import java.util.List;
+
+/**
+ * Outcome of the fraud scoring.
+ *
+ * @param level how suspicious the claim looks
+ * @param signals the facts that raised suspicion, empty if none
+ * @param rationale why the level was chosen, persisted with the decision
+ */
+public record FraudAssessment(FraudLevel level, List<String> signals, String rationale) {
+
+    /**
+     * Copies the signals so the record is immutable and never holds {@code null}.
+     */
+    public FraudAssessment {
+        signals = signals == null ? List.of() : List.copyOf(signals);
+    }
+}
