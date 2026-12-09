@@ -2,6 +2,8 @@ package org.acme.claims.estimate;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.function.Supplier;
 
 import dev.langchain4j.data.message.AiMessage;
@@ -78,5 +80,21 @@ class LlmEstimateExtractorTest {
     void failsWhenTheAnswerCannotBeMapped() {
         assertThatThrownBy(() -> extractor(() -> "I could not read this estimate").extract(ESTIMATE))
                 .isInstanceOf(EstimateExtractionException.class);
+    }
+
+    @Test
+    void closesItsExecutorWhenTheBeanIsDestroyed() {
+        ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+        ChatModel model = new ChatModel() {
+            @Override
+            public ChatResponse doChat(ChatRequest request) {
+                return ChatResponse.builder().aiMessage(AiMessage.from(MARIE)).build();
+            }
+        };
+        LlmEstimateExtractor extractor = new LlmEstimateExtractor(model, () -> Duration.ofMillis(300), executor);
+
+        extractor.close();
+
+        assertThat(executor.isShutdown()).isTrue();
     }
 }
