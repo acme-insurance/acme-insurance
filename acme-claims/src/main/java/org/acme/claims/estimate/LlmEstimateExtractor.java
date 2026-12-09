@@ -3,15 +3,12 @@ package org.acme.claims.estimate;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 import io.quarkus.virtual.threads.VirtualThreads;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import org.acme.claims.llm.LlmCalls;
 import org.acme.claims.llm.LlmConfig;
 
 /**
@@ -24,8 +21,7 @@ public class LlmEstimateExtractor implements EstimateExtractor {
     private static final BigDecimal TOLERANCE = BigDecimal.ONE;
 
     private final EstimateAgent agent;
-    private final LlmConfig config;
-    private final ExecutorService executor;
+    private final LlmCalls calls;
 
     /**
      * Creates the extractor.
@@ -37,8 +33,7 @@ public class LlmEstimateExtractor implements EstimateExtractor {
     @Inject
     public LlmEstimateExtractor(EstimateAgent agent, LlmConfig config, @VirtualThreads ExecutorService executor) {
         this.agent = agent;
-        this.config = config;
-        this.executor = executor;
+        this.calls = new LlmCalls(config, executor);
     }
 
     @Override
@@ -55,20 +50,7 @@ public class LlmEstimateExtractor implements EstimateExtractor {
     }
 
     private EstimateAnswer callAgent(String estimateText) {
-        Future<EstimateAnswer> future = executor.submit(() -> agent.extract(estimateText));
-        try {
-            return future.get(config.timeout().toMillis(), TimeUnit.MILLISECONDS);
-        } catch (TimeoutException e) {
-            future.cancel(true);
-            throw new EstimateExtractionException("The model did not answer within " + config.timeout(), e);
-        } catch (ExecutionException e) {
-            throw new EstimateExtractionException("The model call failed or its answer cannot be mapped",
-                    e.getCause());
-        } catch (InterruptedException e) {
-            future.cancel(true);
-            Thread.currentThread().interrupt();
-            throw new EstimateExtractionException("Interrupted while waiting for the model", e);
-        }
+        return calls.call(() -> agent.extract(estimateText), EstimateExtractionException::new);
     }
 
     private static ExtractedEstimate map(EstimateAnswer answer) {

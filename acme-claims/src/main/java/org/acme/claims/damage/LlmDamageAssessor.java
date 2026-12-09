@@ -5,16 +5,13 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 import dev.langchain4j.data.message.ImageContent;
 import io.quarkus.virtual.threads.VirtualThreads;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.acme.claims.documents.Document;
+import org.acme.claims.llm.LlmCalls;
 import org.acme.claims.llm.LlmConfig;
 
 /**
@@ -28,8 +25,7 @@ public class LlmDamageAssessor implements DamageAssessor {
     private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png");
 
     private final DamageAiService service;
-    private final ExecutorService executor;
-    private final LlmConfig config;
+    private final LlmCalls calls;
 
     /**
      * Creates the agent.
@@ -40,8 +36,7 @@ public class LlmDamageAssessor implements DamageAssessor {
      */
     public LlmDamageAssessor(DamageAiService service, @VirtualThreads ExecutorService executor, LlmConfig config) {
         this.service = service;
-        this.executor = executor;
-        this.config = config;
+        this.calls = new LlmCalls(config, executor);
     }
 
     @Override
@@ -69,18 +64,6 @@ public class LlmDamageAssessor implements DamageAssessor {
     }
 
     private DamageAssessment callModel(String claimDescription, List<ImageContent> images) {
-        Future<DamageAssessment> future = executor.submit(() -> service.assess(claimDescription, images));
-        try {
-            return future.get(config.timeout().toMillis(), TimeUnit.MILLISECONDS);
-        } catch (TimeoutException e) {
-            future.cancel(true);
-            throw new DamageAssessmentException("The model did not answer within " + config.timeout(), e);
-        } catch (ExecutionException e) {
-            throw new DamageAssessmentException("The model call failed or its answer cannot be mapped", e.getCause());
-        } catch (InterruptedException e) {
-            future.cancel(true);
-            Thread.currentThread().interrupt();
-            throw new DamageAssessmentException("Interrupted while waiting for the model", e);
-        }
+        return calls.call(() -> service.assess(claimDescription, images), DamageAssessmentException::new);
     }
 }

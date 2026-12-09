@@ -1,14 +1,11 @@
 package org.acme.claims.fraud;
 
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 import io.quarkus.virtual.threads.VirtualThreads;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import org.acme.claims.llm.LlmCalls;
 import org.acme.claims.llm.LlmConfig;
 
 /**
@@ -19,8 +16,7 @@ import org.acme.claims.llm.LlmConfig;
 public class LlmFraudScorer implements FraudScorer {
 
     private final FraudAgent agent;
-    private final LlmConfig config;
-    private final ExecutorService executor;
+    private final LlmCalls calls;
 
     /**
      * Creates the scorer.
@@ -32,26 +28,12 @@ public class LlmFraudScorer implements FraudScorer {
     @Inject
     public LlmFraudScorer(FraudAgent agent, LlmConfig config, @VirtualThreads ExecutorService executor) {
         this.agent = agent;
-        this.config = config;
-        this.executor = executor;
+        this.calls = new LlmCalls(config, executor);
     }
 
     @Override
     public FraudAssessment score(FraudCase fraudCase) {
-        Future<FraudAssessment> future = executor.submit(() -> agent.assess(fraudCase));
-        FraudAssessment assessment;
-        try {
-            assessment = future.get(config.timeout().toMillis(), TimeUnit.MILLISECONDS);
-        } catch (TimeoutException e) {
-            future.cancel(true);
-            throw new FraudScoringException("The model did not answer within " + config.timeout(), e);
-        } catch (ExecutionException e) {
-            throw new FraudScoringException("The model call failed or its answer cannot be mapped", e.getCause());
-        } catch (InterruptedException e) {
-            future.cancel(true);
-            Thread.currentThread().interrupt();
-            throw new FraudScoringException("Interrupted while waiting for the model", e);
-        }
+        FraudAssessment assessment = calls.call(() -> agent.assess(fraudCase), FraudScoringException::new);
         if (assessment == null || assessment.level() == null || assessment.rationale() == null
                 || assessment.rationale().isBlank()) {
             throw new FraudScoringException("The model answer has no level or no rationale");
