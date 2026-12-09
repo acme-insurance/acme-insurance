@@ -2,6 +2,7 @@ package org.acme.claims.estimate;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 import dev.langchain4j.data.message.AiMessage;
@@ -10,6 +11,9 @@ import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import org.acme.claims.llm.LlmConfig;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -78,5 +82,48 @@ class LlmEstimateExtractorTest {
     void failsWhenTheAnswerCannotBeMapped() {
         assertThatThrownBy(() -> extractor(() -> "I could not read this estimate").extract(ESTIMATE))
                 .isInstanceOf(EstimateExtractionException.class);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   ", "\n\t"})
+    void rejectsNullOrBlankTextWithoutCallingTheModel(String text) {
+        AtomicInteger calls = new AtomicInteger();
+        EstimateExtractor extractor = extractor(() -> {
+            calls.incrementAndGet();
+            return MARIE;
+        });
+
+        assertThatThrownBy(() -> extractor.extract(text)).isInstanceOf(EstimateExtractionException.class);
+        assertThat(calls).hasValue(0);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"garageName", "vehiclePlate", "currency"})
+    void rejectsAJsonNullField(String field) {
+        String answer = MARIE.replaceFirst("\"" + field + "\":\"[^\"]*\"", "\"" + field + "\":null");
+
+        assertThat(answer).isNotEqualTo(MARIE);
+        assertThatThrownBy(() -> extractor(() -> answer).extract(ESTIMATE))
+                .isInstanceOf(EstimateExtractionException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"garageName", "vehiclePlate", "currency"})
+    void rejectsABlankField(String field) {
+        String answer = MARIE.replaceFirst("\"" + field + "\":\"[^\"]*\"", "\"" + field + "\":\"  \"");
+
+        assertThat(answer).isNotEqualTo(MARIE);
+        assertThatThrownBy(() -> extractor(() -> answer).extract(ESTIMATE))
+                .isInstanceOf(EstimateExtractionException.class);
+    }
+
+    @Test
+    void returnsTheTextFieldsWhenTheyAreNonBlank() {
+        ExtractedEstimate result = extractor(() -> MARIE).extract(ESTIMATE);
+
+        assertThat(result.garageName()).isEqualTo("Carrosserie Martin");
+        assertThat(result.vehiclePlate()).isEqualTo("AB-123-CD");
+        assertThat(result.currency()).isEqualTo("EUR");
     }
 }
