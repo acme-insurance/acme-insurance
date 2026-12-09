@@ -68,6 +68,21 @@ class FakePolicyServiceTest {
     }
 
     @Test
+    void findPolicyWithNullReturnsEmptyOptional() {
+        assertThat(policyService.findPolicy(null)).isEmpty();
+    }
+
+    @Test
+    void findCustomerWithNullReturnsEmptyOptional() {
+        assertThat(policyService.findCustomer(null)).isEmpty();
+    }
+
+    @Test
+    void policiesOfWithNullReturnsEmptyListNotNull() {
+        assertThat(policyService.policiesOf(null)).isNotNull().isEmpty();
+    }
+
+    @Test
     void findCustomerReturnsMarieWithCustomerSinceDate() {
         Customer marie = policyService.findCustomer("C-1001").orElseThrow();
 
