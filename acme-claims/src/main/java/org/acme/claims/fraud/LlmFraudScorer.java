@@ -2,12 +2,13 @@ package org.acme.claims.fraud;
 
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+import io.quarkus.virtual.threads.VirtualThreads;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import org.acme.claims.llm.LlmConfig;
 
 /**
@@ -17,25 +18,27 @@ import org.acme.claims.llm.LlmConfig;
 @ApplicationScoped
 public class LlmFraudScorer implements FraudScorer {
 
-    private static final ExecutorService EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
-
     private final FraudAgent agent;
     private final LlmConfig config;
+    private final ExecutorService executor;
 
     /**
      * Creates the scorer.
      *
      * @param agent the AI Service to call
      * @param config LLM configuration, including the timeout
+     * @param executor the Quarkus virtual-thread executor running the agent calls
      */
-    public LlmFraudScorer(FraudAgent agent, LlmConfig config) {
+    @Inject
+    public LlmFraudScorer(FraudAgent agent, LlmConfig config, @VirtualThreads ExecutorService executor) {
         this.agent = agent;
         this.config = config;
+        this.executor = executor;
     }
 
     @Override
     public FraudAssessment score(FraudCase fraudCase) {
-        Future<FraudAssessment> future = EXECUTOR.submit(() -> agent.assess(fraudCase));
+        Future<FraudAssessment> future = executor.submit(() -> agent.assess(fraudCase));
         FraudAssessment assessment;
         try {
             assessment = future.get(config.timeout().toMillis(), TimeUnit.MILLISECONDS);
