@@ -24,6 +24,7 @@ Read [README.md](README.md) first: it describes Acme, its applications, the end-
 ## Code style
 
 - Imperative code on virtual threads (`@RunOnVirtualThread`). No Mutiny/reactive pipelines in application code. Never block the event loop.
+- To run work on a virtual thread yourself, inject the Quarkus virtual-thread executor (`@VirtualThreads ExecutorService`, see https://quarkus.io/guides/virtual-threads/#inject-the-virtual-thread-executor). Never use `Thread.ofVirtual()`, `Thread.startVirtualThread()` or `Executors.newVirtualThreadPerTaskExecutor()`.
 - CDI: constructor injection, `@ApplicationScoped` rather than `@Singleton`, never `new` a CDI bean.
 - Configuration through `@ConfigMapping` under an `acme.*` prefix. No hard-coded URLs, ports or credentials.
 - Javadoc comments always use the multi-line form (`/**`, then ` * text`, then ` */`), even for one line.
@@ -49,6 +50,7 @@ Read [README.md](README.md) first: it describes Acme, its applications, the end-
 - Isolate application logic from middleware components (they may later be extracted into an AI-infused middleware layer). The application logic must be testable without the middleware components.
 - Each middleware component is defined by an interface, and the application depends on the interface, not the implementation. Middleware components live in separate packages.
 - Use agents to encapsulate AI-infused logic. Agents must be testable without the AI model.
+- Agents call the LLM through Quarkus LangChain4j AI Services (`@RegisterAiService` interfaces), never by calling `ChatModel` (or `ChatLanguageModel`) directly.
 - Only agent implementations call the LLM, never application logic. Every LLM call has a timeout.
 - For in-process event communication:
   - between application components, use [Quarkus Signals](https://quarkus.io/guides/signals/);

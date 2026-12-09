@@ -19,6 +19,8 @@ The labels, and what each one means, are defined in [create-labels.sh](create-la
 
 When a cap is reached, the item goes to `sdlc:needs-human`.
 
+All text the stages write on GitHub (issues, proposals, PR descriptions, comments) follows [writing-style.md](writing-style.md).
+
 ## Triage rubric
 
 1. **Concrete:** one reading only; names the behaviour, not a solution category.
@@ -85,9 +87,14 @@ Agents of these stages do their own Git and GitHub work (push, open the PR, crea
 sdlc status                 # every issue and PR in the pipeline, by state
 sdlc next                   # what would run next, and why; runs nothing
 sdlc run <number> <stage>   # run one stage for one item, then stop
+sdlc loop                   # run what next picks until only items waiting on a human or CI are left, then report
 ```
 
-From the repository root, `just status`, `just next` and `just run <number> <stage>` call the binary in `.sdlc/orchestrator/target/`; `next` ends with the command for the first item. Run it from the repository: it uses `gh` with the repository's default remote. `run` refuses a stage that `next` would not pick for that item.
+From the repository root, `just status`, `just next`, `just run <number> <stage>` and `just loop` call the binary in `.sdlc/orchestrator/target/`; `next` ends with the command for the first item. Run it from the repository: it uses `gh` with the repository's default remote. `run` refuses a stage that `next` would not pick for that item.
+
+`loop` runs the first item `next` lists, reloads, and repeats until nothing is runnable. It then prints what ran (item, stage, result) and every pending item with its link and what a human must do: review the proposal, review and merge the PR, decide on a `sdlc:needs-human` item (with the escalation reason), or nothing while CI runs. A stage that leaves its item's labels and counters unchanged is not run again in the same loop; the report lists the item as stuck.
+
+`just loop` keeps the last report in `~/.sdlc/last-loop.txt`. To get it on your phone, install the [ntfy](https://ntfy.sh) app, subscribe to a topic and set `SDLC_NTFY_TOPIC` to its name. Anyone who knows the topic name can read it on ntfy.sh, so pick a hard-to-guess one.
 
 Build and install (needs Mandrel or GraalVM for Java 25):
 
@@ -113,3 +120,25 @@ How it works:
 - `run` refuses an agent stage whose `.claude/skills/sdlc-<stage>/SKILL.md` is missing on the default branch, before starting any instance.
 
 Settings are in [`application.properties`](orchestrator/src/main/resources/application.properties) (`sdlc.maintainers`, `sdlc.mention`, `sdlc.template`, `sdlc.stage-timeout`, `sdlc.run-log`); override them with environment variables such as `SDLC_MAINTAINERS`.
+
+## Project board
+
+The [Acme Kanban](https://github.com/orgs/acme-insurance/projects/1) project shows the pipeline. Its Status column follows the state label; the labels stay the source of truth, so moving a card by hand changes nothing in the pipeline.
+
+| Status | Label |
+|--------|-------|
+| Backlog | no state label (including `sdlc:agent-proposed`) |
+| Triage | `sdlc:needs-triage` |
+| Proposal pending 👤 | `sdlc:proposal-pending` |
+| Ready | `sdlc:ready` |
+| In progress | `sdlc:in-progress` |
+| CI failed | `sdlc:ci-failed` |
+| Agent review | `sdlc:in-review` |
+| Rework | `sdlc:changes-requested` |
+| Maintainer review 👤 | `sdlc:review-approved` |
+| Needs human 👤 | `sdlc:needs-human` |
+| Done | closed or merged |
+
+The [`SDLC project board`](../.github/workflows/sdlc-project-board.yml) workflow runs [`project-board/sync-status.sh`](project-board/sync-status.sh) on every label, open, close and merge event, adding the item to the project if needed. Run it by hand (workflow_dispatch) to resync every open issue and PR. It needs the repository secret `SDLC_PROJECT_TOKEN`: a fine-grained token of neuromancer-mind with *Organization → Projects: Read and write* on acme-insurance. The mapping lives in the script; keep it in step with [create-labels.sh](create-labels.sh) and the option names of the Status field.
+
+The project's own workflows add open issues and PRs and set Done on close and merge. "Item added to project" and "Pull request linked to issue" are off, because they would overwrite the Status set from the labels. The "Needs me" view lists the 👤 columns.

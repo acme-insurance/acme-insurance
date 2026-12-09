@@ -2,6 +2,11 @@ package org.acme.claims.estimate;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 import dev.langchain4j.data.message.AiMessage;
@@ -9,7 +14,11 @@ import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import org.acme.claims.llm.LlmConfig;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -32,15 +41,73 @@ class LlmEstimateExtractorTest {
                           {"description":"Windscreen","amount":1300.00},{"description":"Labour","amount":1200.00}]}
             """;
 
+    /**
+     * Executor double that counts the tasks it runs.
+     */
+    private static final class CountingExecutor extends ThreadPoolExecutor {
+
+        private final AtomicInteger tasks = new AtomicInteger();
+
+        CountingExecutor() {
+            super(0, Integer.MAX_VALUE, 1, TimeUnit.SECONDS, new SynchronousQueue<>());
+        }
+
+        @Override
+        public void execute(Runnable command) {
+            tasks.incrementAndGet();
+            super.execute(command);
+        }
+    }
+
+    private static final CountingExecutor EXECUTOR = new CountingExecutor();
+
+    @AfterAll
+    static void closeExecutor() {
+        EXECUTOR.shutdownNow();
+    }
+
+    private static final Duration GENEROUS_TIMEOUT = Duration.ofSeconds(5);
+
+    private static final Duration SHORT_TIMEOUT = Duration.ofMillis(300);
+
+    private static String withTotal(String total) {
+        return MARIE.replace("\"total\":5100.00", "\"total\":" + total);
+    }
+
     private static EstimateExtractor extractor(Supplier<String> answer) {
+        return extractor(answer, GENEROUS_TIMEOUT);
+    }
+
+    private static EstimateExtractor extractor(Supplier<String> answer, Duration timeout) {
         ChatModel model = new ChatModel() {
             @Override
             public ChatResponse doChat(ChatRequest request) {
                 return ChatResponse.builder().aiMessage(AiMessage.from(answer.get())).build();
             }
         };
-        LlmConfig config = () -> Duration.ofMillis(300);
-        return new LlmEstimateExtractor(model, config);
+        LlmConfig config = () -> timeout;
+        return new LlmEstimateExtractor(model, config, EXECUTOR);
+    }
+
+    @Test
+    void runsTheModelCallOnTheInjectedExecutorAndDoesNotCloseIt() {
+        CountingExecutor injected = new CountingExecutor();
+        try {
+            ChatModel model = new ChatModel() {
+                @Override
+                public ChatResponse doChat(ChatRequest request) {
+                    return ChatResponse.builder().aiMessage(AiMessage.from(MARIE)).build();
+                }
+            };
+            LlmConfig config = () -> GENEROUS_TIMEOUT;
+
+            new LlmEstimateExtractor(model, config, injected).extract(ESTIMATE);
+
+            assertThat(injected.tasks).hasValue(1);
+            assertThat(injected.isShutdown()).isFalse();
+        } finally {
+            injected.shutdownNow();
+        }
     }
 
     @Test
@@ -61,6 +128,16 @@ class LlmEstimateExtractorTest {
     }
 
     @Test
+    void acceptsATotalThatDiffersFromTheLineItemsByExactlyOneUnit() {
+        assertThat(extractor(() -> withTotal("5101.00")).extract(ESTIMATE).consistent()).isTrue();
+    }
+
+    @Test
+    void flagsATotalThatDiffersFromTheLineItemsByJustOverOneUnit() {
+        assertThat(extractor(() -> withTotal("5101.01")).extract(ESTIMATE).consistent()).isFalse();
+    }
+
+    @Test
     void failsWhenTheModelDoesNotAnswerWithinTheTimeout() {
         EstimateExtractor slow = extractor(() -> {
             try {
@@ -69,7 +146,7 @@ class LlmEstimateExtractorTest {
                 Thread.currentThread().interrupt();
             }
             return MARIE;
-        });
+        }, SHORT_TIMEOUT);
 
         assertThatThrownBy(() -> slow.extract(ESTIMATE)).isInstanceOf(EstimateExtractionException.class);
     }
@@ -78,5 +155,48 @@ class LlmEstimateExtractorTest {
     void failsWhenTheAnswerCannotBeMapped() {
         assertThatThrownBy(() -> extractor(() -> "I could not read this estimate").extract(ESTIMATE))
                 .isInstanceOf(EstimateExtractionException.class);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   ", "\n\t"})
+    void rejectsNullOrBlankTextWithoutCallingTheModel(String text) {
+        AtomicInteger calls = new AtomicInteger();
+        EstimateExtractor extractor = extractor(() -> {
+            calls.incrementAndGet();
+            return MARIE;
+        });
+
+        assertThatThrownBy(() -> extractor.extract(text)).isInstanceOf(EstimateExtractionException.class);
+        assertThat(calls).hasValue(0);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"garageName", "vehiclePlate", "currency"})
+    void rejectsAJsonNullField(String field) {
+        String answer = MARIE.replaceFirst("\"" + field + "\":\"[^\"]*\"", "\"" + field + "\":null");
+
+        assertThat(answer).isNotEqualTo(MARIE);
+        assertThatThrownBy(() -> extractor(() -> answer).extract(ESTIMATE))
+                .isInstanceOf(EstimateExtractionException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"garageName", "vehiclePlate", "currency"})
+    void rejectsABlankField(String field) {
+        String answer = MARIE.replaceFirst("\"" + field + "\":\"[^\"]*\"", "\"" + field + "\":\"  \"");
+
+        assertThat(answer).isNotEqualTo(MARIE);
+        assertThatThrownBy(() -> extractor(() -> answer).extract(ESTIMATE))
+                .isInstanceOf(EstimateExtractionException.class);
+    }
+
+    @Test
+    void returnsTheTextFieldsWhenTheyAreNonBlank() {
+        ExtractedEstimate result = extractor(() -> MARIE).extract(ESTIMATE);
+
+        assertThat(result.garageName()).isEqualTo("Carrosserie Martin");
+        assertThat(result.vehiclePlate()).isEqualTo("AB-123-CD");
+        assertThat(result.currency()).isEqualTo("EUR");
     }
 }
