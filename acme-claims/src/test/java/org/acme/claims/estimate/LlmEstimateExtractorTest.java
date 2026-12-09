@@ -1,22 +1,24 @@
 package org.acme.claims.estimate;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
-import java.util.concurrent.ExecutorService;
+import java.util.List;
 import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
-import dev.langchain4j.data.message.AiMessage;
-import dev.langchain4j.model.chat.ChatModel;
-import dev.langchain4j.model.chat.request.ChatRequest;
-import dev.langchain4j.model.chat.response.ChatResponse;
 import org.acme.claims.llm.LlmConfig;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -27,19 +29,15 @@ class LlmEstimateExtractorTest {
 
     private static final String ESTIMATE = "CARROSSERIE MARTIN - Lyon\nTOTAL: 5,100.00 EUR";
 
-    private static final String MARIE = """
-            {"garageName":"Carrosserie Martin","vehiclePlate":"AB-123-CD","currency":"EUR","total":5100.00,
-             "lineItems":[{"description":"Paintless dent repair, roof","amount":1450.00},
-                          {"description":"Paintless dent repair, hood","amount":1150.00},
-                          {"description":"Windscreen replacement","amount":1300.00},
-                          {"description":"Labour (14 h)","amount":1200.00}]}
-            """;
+    private static EstimateAnswer answer(String total) {
+        return new EstimateAnswer("Carrosserie Martin", "AB-123-CD", "EUR", new BigDecimal(total),
+                List.of(new EstimateLineItem("Paintless dent repair, roof", new BigDecimal("1450.00")),
+                        new EstimateLineItem("Paintless dent repair, hood", new BigDecimal("1150.00")),
+                        new EstimateLineItem("Windscreen replacement", new BigDecimal("1300.00")),
+                        new EstimateLineItem("Labour (14 h)", new BigDecimal("1200.00"))));
+    }
 
-    private static final String INCONSISTENT = """
-            {"garageName":"Carrosserie Martin","vehiclePlate":"AB-123-CD","currency":"EUR","total":5102.50,
-             "lineItems":[{"description":"Roof","amount":1450.00},{"description":"Hood","amount":1150.00},
-                          {"description":"Windscreen","amount":1300.00},{"description":"Labour","amount":1200.00}]}
-            """;
+    private static final EstimateAnswer MARIE = answer("5100.00");
 
     /**
      * Executor double that counts the tasks it runs.
@@ -70,38 +68,24 @@ class LlmEstimateExtractorTest {
 
     private static final Duration SHORT_TIMEOUT = Duration.ofMillis(300);
 
-    private static String withTotal(String total) {
-        return MARIE.replace("\"total\":5100.00", "\"total\":" + total);
-    }
-
-    private static EstimateExtractor extractor(Supplier<String> answer) {
+    private static EstimateExtractor extractor(Supplier<EstimateAnswer> answer) {
         return extractor(answer, GENEROUS_TIMEOUT);
     }
 
-    private static EstimateExtractor extractor(Supplier<String> answer, Duration timeout) {
-        ChatModel model = new ChatModel() {
-            @Override
-            public ChatResponse doChat(ChatRequest request) {
-                return ChatResponse.builder().aiMessage(AiMessage.from(answer.get())).build();
-            }
-        };
+    private static EstimateExtractor extractor(Supplier<EstimateAnswer> answer, Duration timeout) {
+        EstimateAgent agent = text -> answer.get();
         LlmConfig config = () -> timeout;
-        return new LlmEstimateExtractor(model, config, EXECUTOR);
+        return new LlmEstimateExtractor(agent, config, EXECUTOR);
     }
 
     @Test
-    void runsTheModelCallOnTheInjectedExecutorAndDoesNotCloseIt() {
+    void runsTheAgentCallOnTheInjectedExecutorAndDoesNotCloseIt() {
         CountingExecutor injected = new CountingExecutor();
         try {
-            ChatModel model = new ChatModel() {
-                @Override
-                public ChatResponse doChat(ChatRequest request) {
-                    return ChatResponse.builder().aiMessage(AiMessage.from(MARIE)).build();
-                }
-            };
+            EstimateAgent agent = text -> MARIE;
             LlmConfig config = () -> GENEROUS_TIMEOUT;
 
-            new LlmEstimateExtractor(model, config, injected).extract(ESTIMATE);
+            new LlmEstimateExtractor(agent, config, injected).extract(ESTIMATE);
 
             assertThat(injected.tasks).hasValue(1);
             assertThat(injected.isShutdown()).isFalse();
@@ -111,34 +95,51 @@ class LlmEstimateExtractorTest {
     }
 
     @Test
+    void mainSourcesNeverReferenceTheChatModel() throws IOException {
+        try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
+            List<Path> offenders = files.filter(f -> f.toString().endsWith(".java"))
+                    .filter(f -> {
+                        try {
+                            String code = Files.readString(f);
+                            return code.contains("ChatModel") || code.contains("ChatLanguageModel");
+                        } catch (IOException e) {
+                            throw new UncheckedIOException(e);
+                        }
+                    }).toList();
+
+            assertThat(offenders).isEmpty();
+        }
+    }
+
+    @Test
     void extractsMariesEstimate() {
         ExtractedEstimate result = extractor(() -> MARIE).extract(ESTIMATE);
 
-        assertThat(result.lineItems()).hasSizeGreaterThanOrEqualTo(3);
-        assertThat(result.total()).isEqualByComparingTo(new BigDecimal("5100.00"));
+        assertThat(result.garageName()).isEqualTo("Carrosserie Martin");
+        assertThat(result.vehiclePlate()).isEqualTo("AB-123-CD");
         assertThat(result.currency()).isEqualTo("EUR");
+        assertThat(result.total()).isEqualByComparingTo(new BigDecimal("5100.00"));
+        assertThat(result.lineItems()).isEqualTo(MARIE.lineItems());
         assertThat(result.consistent()).isTrue();
     }
 
     @Test
     void flagsATotalThatDiffersFromTheLineItemsByMoreThanOneUnit() {
-        ExtractedEstimate result = extractor(() -> INCONSISTENT).extract(ESTIMATE);
-
-        assertThat(result.consistent()).isFalse();
+        assertThat(extractor(() -> answer("5102.50")).extract(ESTIMATE).consistent()).isFalse();
     }
 
     @Test
     void acceptsATotalThatDiffersFromTheLineItemsByExactlyOneUnit() {
-        assertThat(extractor(() -> withTotal("5101.00")).extract(ESTIMATE).consistent()).isTrue();
+        assertThat(extractor(() -> answer("5101.00")).extract(ESTIMATE).consistent()).isTrue();
     }
 
     @Test
     void flagsATotalThatDiffersFromTheLineItemsByJustOverOneUnit() {
-        assertThat(extractor(() -> withTotal("5101.01")).extract(ESTIMATE).consistent()).isFalse();
+        assertThat(extractor(() -> answer("5101.01")).extract(ESTIMATE).consistent()).isFalse();
     }
 
     @Test
-    void failsWhenTheModelDoesNotAnswerWithinTheTimeout() {
+    void failsWhenTheAgentDoesNotAnswerWithinTheTimeout() {
         EstimateExtractor slow = extractor(() -> {
             try {
                 Thread.sleep(5_000);
@@ -148,19 +149,28 @@ class LlmEstimateExtractorTest {
             return MARIE;
         }, SHORT_TIMEOUT);
 
+        long start = System.nanoTime();
         assertThatThrownBy(() -> slow.extract(ESTIMATE)).isInstanceOf(EstimateExtractionException.class);
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(3));
     }
 
     @Test
-    void failsWhenTheAnswerCannotBeMapped() {
-        assertThatThrownBy(() -> extractor(() -> "I could not read this estimate").extract(ESTIMATE))
+    void failsWhenTheAgentCallFails() {
+        assertThatThrownBy(() -> extractor(() -> {
+            throw new IllegalStateException("boom");
+        }).extract(ESTIMATE)).isInstanceOf(EstimateExtractionException.class);
+    }
+
+    @Test
+    void failsWhenTheAgentAnswersNothing() {
+        assertThatThrownBy(() -> extractor(() -> null).extract(ESTIMATE))
                 .isInstanceOf(EstimateExtractionException.class);
     }
 
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"   ", "\n\t"})
-    void rejectsNullOrBlankTextWithoutCallingTheModel(String text) {
+    void rejectsNullOrBlankTextWithoutCallingTheAgent(String text) {
         AtomicInteger calls = new AtomicInteger();
         EstimateExtractor extractor = extractor(() -> {
             calls.incrementAndGet();
@@ -171,32 +181,29 @@ class LlmEstimateExtractorTest {
         assertThat(calls).hasValue(0);
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"garageName", "vehiclePlate", "currency"})
-    void rejectsAJsonNullField(String field) {
-        String answer = MARIE.replaceFirst("\"" + field + "\":\"[^\"]*\"", "\"" + field + "\":null");
-
-        assertThat(answer).isNotEqualTo(MARIE);
-        assertThatThrownBy(() -> extractor(() -> answer).extract(ESTIMATE))
-                .isInstanceOf(EstimateExtractionException.class);
+    private static Stream<EstimateAnswer> answersMissingAField() {
+        EstimateAnswer m = MARIE;
+        return Stream.of(
+                new EstimateAnswer(null, m.vehiclePlate(), m.currency(), m.total(), m.lineItems()),
+                new EstimateAnswer("  ", m.vehiclePlate(), m.currency(), m.total(), m.lineItems()),
+                new EstimateAnswer(m.garageName(), null, m.currency(), m.total(), m.lineItems()),
+                new EstimateAnswer(m.garageName(), "  ", m.currency(), m.total(), m.lineItems()),
+                new EstimateAnswer(m.garageName(), m.vehiclePlate(), null, m.total(), m.lineItems()),
+                new EstimateAnswer(m.garageName(), m.vehiclePlate(), " ", m.total(), m.lineItems()),
+                new EstimateAnswer(m.garageName(), m.vehiclePlate(), m.currency(), null, m.lineItems()),
+                new EstimateAnswer(m.garageName(), m.vehiclePlate(), m.currency(), m.total(), null),
+                new EstimateAnswer(m.garageName(), m.vehiclePlate(), m.currency(), m.total(),
+                        java.util.Arrays.asList(new EstimateLineItem("x", null))),
+                new EstimateAnswer(m.garageName(), m.vehiclePlate(), m.currency(), m.total(),
+                        java.util.Arrays.asList(new EstimateLineItem(" ", BigDecimal.ONE))),
+                new EstimateAnswer(m.garageName(), m.vehiclePlate(), m.currency(), m.total(),
+                        java.util.Arrays.asList((EstimateLineItem) null)));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"garageName", "vehiclePlate", "currency"})
-    void rejectsABlankField(String field) {
-        String answer = MARIE.replaceFirst("\"" + field + "\":\"[^\"]*\"", "\"" + field + "\":\"  \"");
-
-        assertThat(answer).isNotEqualTo(MARIE);
-        assertThatThrownBy(() -> extractor(() -> answer).extract(ESTIMATE))
+    @MethodSource("answersMissingAField")
+    void rejectsAnAnswerThatMissesARequiredField(EstimateAnswer incomplete) {
+        assertThatThrownBy(() -> extractor(() -> incomplete).extract(ESTIMATE))
                 .isInstanceOf(EstimateExtractionException.class);
-    }
-
-    @Test
-    void returnsTheTextFieldsWhenTheyAreNonBlank() {
-        ExtractedEstimate result = extractor(() -> MARIE).extract(ESTIMATE);
-
-        assertThat(result.garageName()).isEqualTo("Carrosserie Martin");
-        assertThat(result.vehiclePlate()).isEqualTo("AB-123-CD");
-        assertThat(result.currency()).isEqualTo("EUR");
     }
 }
