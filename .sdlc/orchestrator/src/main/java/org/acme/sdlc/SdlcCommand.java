@@ -13,7 +13,6 @@ import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.TreeMap;
@@ -22,7 +21,7 @@ import java.util.concurrent.Callable;
 @TopCommand
 @Command(name = "sdlc", mixinStandardHelpOptions = true,
         description = "Routes issues and pull requests through the sdlc: label pipeline. Run it in the repository.",
-        subcommands = {SdlcCommand.Status.class, SdlcCommand.Next.class, SdlcCommand.Run.class})
+        subcommands = {SdlcCommand.Status.class, SdlcCommand.Next.class, SdlcCommand.Run.class, SdlcCommand.Drain.class})
 public class SdlcCommand {
 
     @Command(name = "status", description = "Every issue and PR in the pipeline, by state.")
@@ -65,18 +64,17 @@ public class SdlcCommand {
         @Override
         public void run() {
             var runnable = new ArrayList<Decision>();
-            for (var listed : github.list(true)) {
-                var item = github.load(listed.number());
+            for (var decision : plan(github, pipeline)) {
+                var item = decision.item();
                 pipeline.invalidHumanLabels(item).forEach(label ->
                         System.out.printf("%s: %s was not added by a maintainer; run would remove it%n", name(item), label));
-                var decision = pipeline.decide(item);
                 if (decision.stage() != null) {
                     runnable.add(decision);
                 } else if (!decision.finished()) {
                     System.out.printf("waits  %-6s %s%n", name(item), decision.reason());
                 }
             }
-            runnable.sort(ORDER);
+            runnable.sort(Pipeline.ORDER);
             if (runnable.isEmpty()) {
                 System.out.println("Nothing to run.");
             }
@@ -114,6 +112,14 @@ public class SdlcCommand {
 
         @Override
         public Integer call() {
+            var result = execute(number, stage);
+            return result == null ? 1 : result.equals(Pipeline.NEEDS_HUMAN) ? 2 : 0;
+        }
+
+        /**
+         * Runs the stage and returns the item's new state, "done" when it kept its state, or null when nothing ran.
+         */
+        String execute(int number, String stage) {
             var item = github.load(number);
             var invalid = pipeline.invalidHumanLabels(item);
             for (var label : invalid) {
@@ -128,12 +134,12 @@ public class SdlcCommand {
             if (!stage.equals(decision.stage())) {
                 System.err.printf("%s: %s is not eligible; %s%n", name(item),
                         stage, decision.stage() == null ? decision.reason() : "next is " + decision.stage() + " (" + decision.reason() + ")");
-                return 1;
+                return null;
             }
             if (!Pipeline.PLAIN_STAGES.contains(stage)
                     && !github.hasFile(".claude/skills/sdlc-" + stage + "/SKILL.md")) {
                 System.err.printf("%s: no .claude/skills/sdlc-%s/SKILL.md on the default branch; nothing run%n", name(item), stage);
-                return 1;
+                return null;
             }
             var start = Instant.now();
             double cost = 0;
@@ -160,12 +166,12 @@ public class SdlcCommand {
             outcomes.forEach(github::apply);
             // Follow-ups label other items and leave this one's state alone.
             var result = outcomes.isEmpty() || outcomes.getFirst().state() == null ? "done" : outcomes.getFirst().state();
-            log(name(item), Duration.between(start, Instant.now()), cost, result);
+            log(name(item), stage, Duration.between(start, Instant.now()), cost, result);
             System.out.printf("%s: %s -> %s%n", name(item), stage, result);
-            return result.equals(Pipeline.NEEDS_HUMAN) ? 2 : 0;
+            return result;
         }
 
-        private void log(String item, Duration duration, double cost, String outcome) {
+        private void log(String item, String stage, Duration duration, double cost, String outcome) {
             var line = String.format(Locale.ROOT, "%s\t%s\t%s\t%ds\t$%.2f\t%s%n",
                     Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS), item, stage, duration.toSeconds(), cost, outcome);
             try {
@@ -183,11 +189,38 @@ public class SdlcCommand {
         }
     }
 
-    private static final Comparator<Decision> ORDER = Comparator
-            .<Decision>comparingInt(d -> Pipeline.STAGES.indexOf(d.stage()))
-            .thenComparingInt(d -> d.item().number());
+    @Command(name = "loop", description = "Run what next picks, again and again, until only items waiting on a human"
+            + " or on CI are left; then report what ran and what each pending item needs.")
+    static class Drain implements Runnable {
+
+        private final GitHub github;
+        private final Pipeline pipeline;
+        private final Run run;
+
+        Drain(GitHub github, SdlcConfig config, Run run) {
+            this.github = github;
+            this.pipeline = new Pipeline(config.maintainers(), config.mention());
+            this.run = run;
+        }
+
+        @Override
+        public void run() {
+            var report = Loop.drain(() -> plan(github, pipeline), d -> {
+                var result = run.execute(d.item().number(), d.stage());
+                return result == null ? "not run" : result;
+            });
+            System.out.printf("%n%s", report.format(github.repoUrl()));
+        }
+    }
+
+    /**
+     * The decision for every item in the pipeline, from what GitHub reports now.
+     */
+    private static List<Decision> plan(GitHub github, Pipeline pipeline) {
+        return github.list(true).stream().map(listed -> pipeline.decide(github.load(listed.number()))).toList();
+    }
 
     private static String name(Item item) {
-        return (item.pr() ? "PR " : "#") + item.number();
+        return Loop.name(item);
     }
 }

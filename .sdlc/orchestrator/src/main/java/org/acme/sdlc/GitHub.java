@@ -73,6 +73,13 @@ public class GitHub {
         return items;
     }
 
+    /**
+     * The repository's web address, such as https://github.com/acme-insurance/acme-insurance.
+     */
+    public String repoUrl() {
+        return gh("repo", "view", "--json", "url", "--jq", ".url").strip();
+    }
+
     public Item load(int number) {
         var issue = json(gh("api", REPO + "/issues/" + number));
         boolean pr = issue.has("pull_request");
