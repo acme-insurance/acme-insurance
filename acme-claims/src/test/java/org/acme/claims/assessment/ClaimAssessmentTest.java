@@ -68,7 +68,8 @@ class ClaimAssessmentTest {
 
     private static ClaimResponse awaitEnd(UUID id) {
         await().atMost(Duration.ofSeconds(15)).pollInterval(Duration.ofMillis(50)).untilAsserted(() ->
-                assertThat(read(id).status()).isIn(ClaimStatus.PROPOSED, ClaimStatus.ASSESSMENT_FAILED));
+                assertThat(read(id).status()).isIn(ClaimStatus.AWAITING_ADJUSTER, ClaimStatus.READY_FOR_AUTO_DECISION,
+                        ClaimStatus.ASSESSMENT_FAILED));
         return read(id);
     }
 
@@ -78,7 +79,7 @@ class ClaimAssessmentTest {
 
         ClaimResponse claim = awaitEnd(id);
 
-        assertThat(claim.status()).isEqualTo(ClaimStatus.PROPOSED);
+        assertThat(claim.status()).isEqualTo(ClaimStatus.AWAITING_ADJUSTER);
         assertThat(claim.failure()).isNull();
         assertThat(claim.proposal().estimate().total()).isEqualByComparingTo("5100.00");
         assertThat(claim.proposal().estimate().garageName()).isEqualTo("Carrosserie Martin");
@@ -162,7 +163,7 @@ class ClaimAssessmentTest {
             assertThat(read(id).status()).isIn(ClaimStatus.REGISTERED, ClaimStatus.ASSESSING);
 
             gate.countDown();
-            assertThat(awaitEnd(id).status()).isEqualTo(ClaimStatus.PROPOSED);
+            assertThat(awaitEnd(id).status()).isEqualTo(ClaimStatus.AWAITING_ADJUSTER);
         } finally {
             gate.countDown();
         }
@@ -174,7 +175,7 @@ class ClaimAssessmentTest {
 
         ClaimResponse claim = awaitEnd(id);
 
-        assertThat(claim.status()).isEqualTo(ClaimStatus.PROPOSED);
+        assertThat(claim.status()).isEqualTo(ClaimStatus.AWAITING_ADJUSTER);
         assertThat(claim.proposal().fraud().level()).isEqualTo("MEDIUM");
         assertThat(claim.proposal().fraud().signals()).isEqualTo(StubFraudScorer.MEDIUM.signals());
         assertThat(claim.proposal().fraud().rationale()).isEqualTo(StubFraudScorer.MEDIUM.rationale());

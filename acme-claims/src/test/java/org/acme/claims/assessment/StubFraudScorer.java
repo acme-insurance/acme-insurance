@@ -25,6 +25,7 @@ public class StubFraudScorer implements FraudScorer {
 
     private final List<FraudCase> cases = new CopyOnWriteArrayList<>();
     private volatile RuntimeException failure;
+    private volatile FraudAssessment answer = MEDIUM;
 
     /**
      * Makes every following call throw.
@@ -33,6 +34,15 @@ public class StubFraudScorer implements FraudScorer {
      */
     public void failWith(RuntimeException failure) {
         this.failure = failure;
+    }
+
+    /**
+     * Makes every following call answer the given assessment.
+     *
+     * @param answer what to answer
+     */
+    public void respondWith(FraudAssessment answer) {
+        this.answer = answer;
     }
 
     /**
@@ -49,6 +59,7 @@ public class StubFraudScorer implements FraudScorer {
      */
     public void reset() {
         failure = null;
+        answer = MEDIUM;
         cases.clear();
     }
 
@@ -58,6 +69,6 @@ public class StubFraudScorer implements FraudScorer {
         if (failure != null) {
             throw failure;
         }
-        return MEDIUM;
+        return answer;
     }
 }

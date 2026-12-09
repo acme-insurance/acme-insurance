@@ -1,0 +1,66 @@
+package org.acme.claims.routing;
+
+import org.acme.api.claims.CoverageStep;
+import org.acme.api.claims.CustomerStep;
+import org.acme.api.claims.FraudStep;
+import org.acme.api.claims.ProposalResponse;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class ClaimRouterTest {
+
+    private final ClaimRouter router = new ClaimRouter(() -> new BigDecimal("2000.00"));
+
+    private static ProposalResponse proposal(String fraud, String payable, boolean covered, String tier) {
+        return new ProposalResponse(null, null,
+                new CoverageStep(covered, new BigDecimal(payable), new BigDecimal("300.00"), "rationale"),
+                new FraudStep(fraud, List.of(), "rationale"),
+                new CustomerStep(List.of(), 3, tier, "LOW", "summary"));
+    }
+
+    @Test
+    void mediumFraudAndAmountAboveThresholdGoToTheAdjusterWithBothReasons() {
+        RoutingDecision decision = router.route(proposal("MEDIUM", "4800.00", true, "HIGH"));
+
+        assertThat(decision.toAdjuster()).isTrue();
+        assertThat(decision.reasons()).containsExactly("fraud level MEDIUM", "amount above 2,000.00 EUR");
+    }
+
+    @Test
+    void lowFraudSmallAmountAndGrantedCoverageIsReadyForAutoDecision() {
+        RoutingDecision decision = router.route(proposal("LOW", "900.00", true, "HIGH"));
+
+        assertThat(decision.toAdjuster()).isFalse();
+        assertThat(decision.reasons()).isEmpty();
+    }
+
+    @Test
+    void highFraudGoesToTheAdjuster() {
+        RoutingDecision decision = router.route(proposal("HIGH", "100.00", true, "LOW"));
+
+        assertThat(decision.reasons()).containsExactly("fraud level HIGH");
+    }
+
+    @Test
+    void anAmountExactlyAtTheThresholdStaysAutomatic() {
+        assertThat(router.route(proposal("LOW", "2000.00", true, "LOW")).toAdjuster()).isFalse();
+        assertThat(router.route(proposal("LOW", "2000.01", true, "LOW")).toAdjuster()).isTrue();
+    }
+
+    @Test
+    void aHighValueCustomerWithDeniedCoverageGoesToTheAdjuster() {
+        RoutingDecision decision = router.route(proposal("LOW", "0.00", false, "HIGH"));
+
+        assertThat(decision.toAdjuster()).isTrue();
+        assertThat(decision.reasons()).containsExactly("high value customer and coverage denied");
+    }
+
+    @Test
+    void aMediumValueCustomerWithDeniedCoverageIsReadyForAutoDecision() {
+        assertThat(router.route(proposal("LOW", "0.00", false, "MEDIUM")).toAdjuster()).isFalse();
+    }
+}

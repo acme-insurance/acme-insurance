@@ -1,0 +1,25 @@
+package org.acme.api.claims;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * A claim in the adjuster queue, with what the adjuster needs to pick it up.
+ *
+ * @param id the claim id
+ * @param payableAmount the amount Acme would pay, in euros
+ * @param fraudLevel the fraud level: {@code LOW}, {@code MEDIUM} or {@code HIGH}
+ * @param valueTier the customer value tier: {@code LOW}, {@code MEDIUM} or {@code HIGH}
+ * @param routingReasons why the claim needs an adjuster, empty if none
+ */
+public record AdjusterClaimResponse(UUID id, BigDecimal payableAmount, String fraudLevel, String valueTier,
+        List<String> routingReasons) {
+
+    /**
+     * Makes the reasons immutable and never null.
+     */
+    public AdjusterClaimResponse {
+        routingReasons = routingReasons == null ? List.of() : List.copyOf(routingReasons);
+    }
+}

@@ -58,6 +58,15 @@ public class ClaimEntity extends PanacheEntityBase {
     @Column(length = 20000)
     public String proposalJson;
 
+    /**
+     * Why the claim goes to an adjuster, in the order of the routing rules. Empty for an automatic decision.
+     */
+    @ElementCollection
+    @CollectionTable(name = "claim_routing_reason", joinColumns = @jakarta.persistence.JoinColumn(name = "claim_id"))
+    @jakarta.persistence.OrderColumn(name = "position")
+    @Column(name = "reason", nullable = false, length = 200)
+    public List<String> routingReasons = new ArrayList<>();
+
     @Column(length = 100)
     public String failureStep;
 

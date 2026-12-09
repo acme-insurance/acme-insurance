@@ -7,5 +7,7 @@ public enum ClaimStatus {
     REGISTERED,
     ASSESSING,
     PROPOSED,
+    AWAITING_ADJUSTER,
+    READY_FOR_AUTO_DECISION,
     ASSESSMENT_FAILED
 }
