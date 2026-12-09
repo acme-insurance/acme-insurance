@@ -23,7 +23,7 @@ When a cap is reached, the item goes to `sdlc:needs-human`.
 
 1. **Concrete:** one reading only; names the behaviour, not a solution category.
 2. **Small:** proxies, because agents estimate lines of code badly. At most about 5 acceptance criteria, about 3 modules touched, and one new public API element. The 500-line limit on functional code is checked afterwards on the real diff.
-3. **Testable definition of done:** every acceptance criterion can become a test.
+3. **Testable definition of done:** every acceptance criterion can become a test. No criterion may require a change to a maintainer-owned path (`wiki/spec/` including ADRs, `.github/`, `.sdlc/`, `.claude/`, `AGENTS.md`, `CLAUDE.md`): the implement stage cannot touch them. A proposal (rewrite or split) moves such work to Out of Scope as maintainer work instead of making it a criterion.
 4. **Fits the architecture:** does not contradict `wiki/spec/`. A conflict goes to a maintainer (`sdlc:needs-human`), never to a rewrite.
 
 A failed criterion gives the matching verdict and `sdlc:triage/*` label: 1 → `ambiguous`, 2 → `too-big`, 3 → `no-dod`, 4 → `conflicts-architecture`.
