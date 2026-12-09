@@ -19,4 +19,13 @@ public record Customer(String id, String firstName, String lastName, LocalDate c
         Objects.requireNonNull(lastName, "lastName");
         Objects.requireNonNull(customerSince, "customerSince");
     }
+
+    /**
+     * Redacts the first and last names, which are personal data.
+     */
+    @Override
+    public String toString() {
+        return "Customer[id=" + id + ", firstName=[REDACTED], lastName=[REDACTED], customerSince=" + customerSince
+                + "]";
+    }
 }
