@@ -3,6 +3,7 @@ package org.acme.claims;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.signals.Signal;
 import jakarta.enterprise.context.ApplicationScoped;
+import org.acme.api.claims.AdjusterClaimResponse;
 import org.acme.api.claims.AssessmentFailure;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
@@ -41,6 +42,18 @@ public class PersistentClaimService implements ClaimService {
     public Optional<ClaimResponse> find(UUID id) {
         return QuarkusTransaction.requiringNew().call(
                 () -> Optional.ofNullable(ClaimEntity.<ClaimEntity>findById(id)).map(this::toResponse));
+    }
+
+    @Override
+    public List<AdjusterClaimResponse> awaitingAdjuster() {
+        return QuarkusTransaction.requiringNew().call(() -> ClaimEntity.awaitingAdjuster().stream()
+                .map(this::toAdjusterResponse).toList());
+    }
+
+    private AdjusterClaimResponse toAdjusterResponse(ClaimEntity claim) {
+        ProposalResponse proposal = mapper.readValue(claim.proposalJson, ProposalResponse.class);
+        return new AdjusterClaimResponse(claim.id, proposal.coverage().payableAmount(), proposal.fraud().level(),
+                proposal.customer().valueTier(), List.copyOf(claim.routingReasons));
     }
 
     private ClaimResponse store(ClaimRegistrationRequest request) {

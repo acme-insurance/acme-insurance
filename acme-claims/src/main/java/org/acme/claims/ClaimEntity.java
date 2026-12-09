@@ -86,4 +86,13 @@ public class ClaimEntity extends PanacheEntityBase {
         }
         return (int) count("policyNumber in ?1 and id <> ?2", policyNumbers, excludedId);
     }
+
+    /**
+     * Lists the claims that wait for an adjuster, in no particular order.
+     *
+     * @return the claims, empty when there are none
+     */
+    public static List<ClaimEntity> awaitingAdjuster() {
+        return list("status", ClaimStatus.AWAITING_ADJUSTER);
+    }
 }
