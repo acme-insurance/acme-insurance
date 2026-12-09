@@ -242,10 +242,11 @@ public final class Pipeline {
             case "review" -> List.of(review(item, out));
             case "followups" -> {
                 check(out, stage, "pr", item);
+                // Merged and done: the PR and its issue keep no state label.
+                var outcomes = new ArrayList<>(cleanup(item));
                 // Agents never set labels: the orchestrator marks the issues the agent filed.
-                yield StreamSupport.stream(out.path("issues").spliterator(), false)
-                        .map(n -> new Outcome(n.asInt(), false, null, Set.of(AGENT_PROPOSED), Set.of(), List.of()))
-                        .toList();
+                out.path("issues").forEach(n -> outcomes.add(new Outcome(n.asInt(), false, null, Set.of(AGENT_PROPOSED), Set.of(), List.of())));
+                yield List.copyOf(outcomes);
             }
             case "doc-update" -> {
                 check(out, stage, "pr", item);
@@ -254,6 +255,24 @@ public final class Pipeline {
             default -> throw new IllegalArgumentException("Unknown stage: " + stage);
         };
     }
+
+    /** Removes the state labels of a merged PR and of the issue named in its sdlc/<issue>-<slug> branch. */
+    private static List<Outcome> cleanup(Item pr) {
+        var outcomes = new ArrayList<Outcome>();
+        var states = new LinkedHashSet<>(pr.labels());
+        states.retainAll(STATES);
+        if (!states.isEmpty()) {
+            outcomes.add(new Outcome(pr.number(), true, null, Set.of(), states, List.of()));
+        }
+        var issue = ISSUE_BRANCH.matcher(pr.branch());
+        if (issue.find()) {
+            // The issue stays in-progress from implement until the merge; later states live on the PR.
+            outcomes.add(new Outcome(Integer.parseInt(issue.group(1)), false, null, Set.of(), Set.of(IN_PROGRESS), List.of()));
+        }
+        return outcomes;
+    }
+
+    private static final Pattern ISSUE_BRANCH = Pattern.compile("^sdlc/(\\d+)-");
 
     /** Stop and hand the item to a maintainer. */
     public Outcome escalate(Item item, String why) {
