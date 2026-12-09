@@ -1,0 +1,163 @@
+package org.acme.claims.damage;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+
+import dev.langchain4j.data.message.ImageContent;
+import dev.langchain4j.data.message.TextContent;
+import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.QuarkusTestProfile;
+import io.quarkus.test.junit.TestProfile;
+import jakarta.inject.Inject;
+import org.acme.claims.documents.Document;
+import org.acme.claims.llm.StubChatModel;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@QuarkusTest
+@TestProfile(LlmDamageAssessorTest.ShortTimeout.class)
+class LlmDamageAssessorTest {
+
+    /**
+     * Shortens the model timeout so that the timeout test stays fast.
+     */
+    public static class ShortTimeout implements QuarkusTestProfile {
+
+        @Override
+        public Map<String, String> getConfigOverrides() {
+            return Map.of("acme.llm.timeout", "300ms");
+        }
+    }
+
+    private static final String DESCRIPTION = "Hail storm on 12 June damaged the roof, the hood and the windscreen.";
+
+    private static final String HAIL = """
+            {"damageType":"HAIL","severity":"MODERATE","affectedParts":["roof","hood","windscreen"],
+             "consistentWithDescription":true,
+             "rationale":"Many small round dents on horizontal surfaces and a cracked windscreen."}
+            """;
+
+    @Inject
+    DamageAssessor assessor;
+
+    @Inject
+    StubChatModel model;
+
+    @AfterEach
+    void resetModel() {
+        model.reset();
+    }
+
+    private DamageAssessor assessor(Supplier<String> answer) {
+        model.answerWith(request -> answer.get());
+        return assessor;
+    }
+
+    private static List<Document> photos(int count) {
+        List<Document> photos = new ArrayList<>();
+        for (int i = 1; i <= count; i++) {
+            photos.add(new Document("DOC-IMG-" + i, "image/jpeg", new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) i}));
+        }
+        return photos;
+    }
+
+    @Test
+    void assessesMariesHailDamage() {
+        DamageAssessment result = assessor(() -> HAIL).assess(DESCRIPTION, photos(3));
+
+        assertThat(result.damageType()).isEqualTo(DamageType.HAIL);
+        assertThat(result.severity()).isEqualTo(Severity.MODERATE);
+        assertThat(result.affectedParts()).containsExactly("roof", "hood", "windscreen");
+        assertThat(result.consistentWithDescription()).isTrue();
+        assertThat(result.rationale()).isNotBlank();
+    }
+
+    @Test
+    void sendsTheDescriptionAndTheThreeImagesInOneRequest() {
+        assessor(() -> HAIL).assess(DESCRIPTION, photos(3));
+
+        assertThat(model.requests()).hasSize(1);
+        ChatRequest request = model.requests().getFirst();
+        assertThat(request.messages()).filteredOn(UserMessage.class::isInstance).hasSize(1);
+        UserMessage message = (UserMessage) request.messages().stream()
+                .filter(UserMessage.class::isInstance).findFirst().orElseThrow();
+        assertThat(message.contents()).filteredOn(ImageContent.class::isInstance).hasSize(3);
+        assertThat(message.contents()).filteredOn(TextContent.class::isInstance)
+                .anyMatch(content -> ((TextContent) content).text().contains(DESCRIPTION));
+    }
+
+    @Test
+    void doesNotCarryOneClaimIntoTheNextRequest() {
+        DamageAssessor assessor = assessor(() -> HAIL);
+        assessor.assess(DESCRIPTION, photos(3));
+        assessor.assess(DESCRIPTION, photos(3));
+
+        assertThat(model.requests()).hasSize(2);
+        assertThat(model.requests().getLast().messages()).filteredOn(UserMessage.class::isInstance).hasSize(1);
+    }
+
+    @Test
+    void rejectsMoreThanFivePhotosWithoutCallingTheModel() {
+        DamageAssessor assessor = assessor(() -> HAIL);
+
+        assertThatThrownBy(() -> assessor.assess(DESCRIPTION, photos(6))).isInstanceOf(IllegalArgumentException.class);
+        assertThat(model.requests()).isEmpty();
+    }
+
+    @Test
+    void acceptsFivePhotos() {
+        assertThat(assessor(() -> HAIL).assess(DESCRIPTION, photos(5)).damageType()).isEqualTo(DamageType.HAIL);
+    }
+
+    @Test
+    void rejectsADocumentThatIsNotAJpegOrPngImageWithoutCallingTheModel() {
+        DamageAssessor assessor = assessor(() -> HAIL);
+        List<Document> photos = photos(2);
+        photos.add(new Document("DOC-EST-1001", "text/plain", "estimate".getBytes()));
+
+        assertThatThrownBy(() -> assessor.assess(DESCRIPTION, photos)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(model.requests()).isEmpty();
+    }
+
+    @Test
+    void acceptsPngPhotos() {
+        List<Document> photos = List.of(new Document("DOC-IMG-9", "image/png", new byte[] {1, 2, 3}));
+
+        assertThat(assessor(() -> HAIL).assess(DESCRIPTION, photos).damageType()).isEqualTo(DamageType.HAIL);
+    }
+
+    @Test
+    void failsWhenTheModelDoesNotAnswerWithinTheTimeout() {
+        DamageAssessor slow = assessor(() -> {
+            try {
+                Thread.sleep(5_000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return HAIL;
+        });
+
+        assertThatThrownBy(() -> slow.assess(DESCRIPTION, photos(3))).isInstanceOf(DamageAssessmentException.class);
+    }
+
+    @Test
+    void failsWhenTheAnswerCannotBeMapped() {
+        assertThatThrownBy(() -> assessor(() -> "I cannot see these photos").assess(DESCRIPTION, photos(3)))
+                .isInstanceOf(DamageAssessmentException.class);
+    }
+
+    @Test
+    void failsWhenTheDamageTypeIsNotOneOfTheKnownValues() {
+        String answer = HAIL.replace("HAIL", "METEORITE");
+
+        assertThatThrownBy(() -> assessor(() -> answer).assess(DESCRIPTION, photos(3)))
+                .isInstanceOf(DamageAssessmentException.class);
+    }
+}

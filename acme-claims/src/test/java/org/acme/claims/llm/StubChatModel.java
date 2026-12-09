@@ -2,6 +2,7 @@ package org.acme.claims.llm;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import dev.langchain4j.data.message.AiMessage;
@@ -14,7 +15,7 @@ import jakarta.enterprise.inject.Alternative;
 
 /**
  * Test double that replaces the OpenAI chat model: it never leaves the JVM. Tests can program the answer and read
- * the messages it received.
+ * the requests it received.
  */
 @Alternative
 @Priority(1)
@@ -26,9 +27,18 @@ public class StubChatModel implements ChatModel {
      */
     public static final String ANSWER = "stubbed answer";
 
-    private final List<String> messages = new CopyOnWriteArrayList<>();
+    private final List<ChatRequest> requests = new CopyOnWriteArrayList<>();
 
-    private volatile Supplier<String> answer = () -> ANSWER;
+    private volatile Function<ChatRequest, String> answer = request -> ANSWER;
+
+    /**
+     * Sets how the stub answers the following requests.
+     *
+     * @param answer computes the text of the answer from the request
+     */
+    public void answerWith(Function<ChatRequest, String> answer) {
+        this.answer = answer;
+    }
 
     /**
      * Programs the answer of the next requests.
@@ -36,7 +46,16 @@ public class StubChatModel implements ChatModel {
      * @param answer supplies the text of each answer
      */
     public void answerWith(Supplier<String> answer) {
-        this.answer = answer;
+        this.answer = request -> answer.get();
+    }
+
+    /**
+     * Returns the requests received since the last reset.
+     *
+     * @return the requests, in arrival order
+     */
+    public List<ChatRequest> requests() {
+        return requests;
     }
 
     /**
@@ -45,20 +64,20 @@ public class StubChatModel implements ChatModel {
      * @return the received messages
      */
     public List<String> messages() {
-        return List.copyOf(messages);
+        return requests.stream().flatMap(request -> request.messages().stream()).map(Object::toString).toList();
     }
 
     /**
-     * Restores the canned answer and forgets the received messages.
+     * Restores the canned answer and forgets the received requests.
      */
     public void reset() {
-        answer = () -> ANSWER;
-        messages.clear();
+        answer = request -> ANSWER;
+        requests.clear();
     }
 
     @Override
     public ChatResponse doChat(ChatRequest request) {
-        request.messages().forEach(m -> messages.add(m.toString()));
-        return ChatResponse.builder().aiMessage(AiMessage.from(answer.get())).build();
+        requests.add(request);
+        return ChatResponse.builder().aiMessage(AiMessage.from(answer.apply(request))).build();
     }
 }
