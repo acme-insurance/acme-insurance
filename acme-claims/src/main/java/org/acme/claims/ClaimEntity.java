@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.IncidentType;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +33,12 @@ public class ClaimEntity extends PanacheEntityBase {
 
     @Column(nullable = false, length = 50)
     public String policyNumber;
+
+    /**
+     * When the claim was registered. Orders the claims of a customer.
+     */
+    @Column(nullable = false)
+    public Instant registeredAt;
 
     @Column(nullable = false)
     public LocalDate incidentDate;
@@ -65,16 +72,17 @@ public class ClaimEntity extends PanacheEntityBase {
     public String failureReason;
 
     /**
-     * Counts the claims on the given policies, without one claim.
+     * Counts the claims on the given policies that were registered before one claim.
      *
-     * @param excludedId the claim to leave out
+     * @param claimId the claim to compare with
      * @param policyNumbers the policy numbers to look at
-     * @return the number of other claims
+     * @return the number of earlier claims
      */
-    public static int countOthersOnPolicies(UUID excludedId, List<String> policyNumbers) {
-        if (policyNumbers.isEmpty()) {
+    public static int countEarlierOnPolicies(UUID claimId, List<String> policyNumbers) {
+        ClaimEntity claim = findById(claimId);
+        if (claim == null || policyNumbers.isEmpty()) {
             return 0;
         }
-        return (int) count("policyNumber in ?1 and id <> ?2", policyNumbers, excludedId);
+        return (int) count("policyNumber in ?1 and registeredAt < ?2", policyNumbers, claim.registeredAt);
     }
 }

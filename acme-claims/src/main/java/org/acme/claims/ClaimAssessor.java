@@ -165,7 +165,7 @@ public class ClaimAssessor {
         CoverageResult coverage = run(STEP_COVERAGE, () -> coverageChecker.check(policy, claim.incidentDate(),
                 claim.incidentType(), estimate.total()));
         int previousClaims = run(STEP_FRAUD, () -> QuarkusTransaction.requiringNew().call(() ->
-                ClaimEntity.countOthersOnPolicies(claim.id(), policies.policiesOf(policy.customerId()).stream()
+                ClaimEntity.countEarlierOnPolicies(claim.id(), policies.policiesOf(policy.customerId()).stream()
                         .map(Policy::number).toList())));
         FraudCase fraudCase = FraudCaseBuilder.build(claim.incidentType(), claim.incidentDate(), policy, damage,
                 estimate, previousClaims);

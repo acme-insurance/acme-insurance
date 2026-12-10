@@ -1,0 +1,64 @@
+package org.acme.claims;
+
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.quarkus.test.junit.QuarkusTest;
+import org.acme.api.claims.ClaimStatus;
+import org.acme.api.claims.IncidentType;
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@QuarkusTest
+class ClaimEntityTest {
+
+    private static final Instant T0 = Instant.parse("2026-12-01T10:00:00Z");
+
+    private static UUID store(String policyNumber, Instant registeredAt) {
+        return QuarkusTransaction.requiringNew().call(() -> {
+            ClaimEntity claim = new ClaimEntity();
+            claim.policyNumber = policyNumber;
+            claim.registeredAt = registeredAt;
+            claim.incidentDate = LocalDate.of(2026, 11, 20);
+            claim.incidentType = IncidentType.HAIL;
+            claim.description = "Hail damage";
+            claim.status = ClaimStatus.REGISTERED;
+            claim.persist();
+            return claim.id;
+        });
+    }
+
+    private static int countEarlier(UUID claimId, List<String> policies) {
+        return QuarkusTransaction.requiringNew().call(() -> ClaimEntity.countEarlierOnPolicies(claimId, policies));
+    }
+
+    @Test
+    void theFirstClaimHasNoEarlierClaim() {
+        UUID a = store("EARLIER-1", T0);
+        store("EARLIER-1", T0.plusSeconds(10));
+
+        assertThat(countEarlier(a, List.of("EARLIER-1"))).isZero();
+    }
+
+    @Test
+    void theSecondClaimHasOneEarlierClaim() {
+        store("EARLIER-2", T0);
+        UUID b = store("EARLIER-2", T0.plusSeconds(10));
+
+        assertThat(countEarlier(b, List.of("EARLIER-2"))).isEqualTo(1);
+    }
+
+    @Test
+    void earlierClaimsOnSeveralPoliciesAreAllCounted() {
+        store("EARLIER-3A", T0);
+        store("EARLIER-3B", T0.plusSeconds(5));
+        store("EARLIER-3C", T0.plusSeconds(6));
+        UUID later = store("EARLIER-3A", T0.plusSeconds(10));
+
+        assertThat(countEarlier(later, List.of("EARLIER-3A", "EARLIER-3B"))).isEqualTo(2);
+    }
+}
