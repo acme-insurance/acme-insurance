@@ -3,6 +3,8 @@ package org.acme.claims.estimate;
 import java.math.BigDecimal;
 import java.util.List;
 
+import tools.jackson.databind.annotation.JsonDeserialize;
+
 /**
  * Raw answer of the {@link EstimateAgent}. Any field can be missing: {@link LlmEstimateExtractor} checks it.
  *
@@ -12,6 +14,9 @@ import java.util.List;
  * @param total the total stated by the garage
  * @param lineItems the lines of the estimate
  */
-public record EstimateAnswer(String garageName, String vehiclePlate, String currency, BigDecimal total,
+public record EstimateAnswer(
+        @JsonDeserialize(using = StrictStringDeserializer.class) String garageName,
+        @JsonDeserialize(using = StrictStringDeserializer.class) String vehiclePlate,
+        @JsonDeserialize(using = StrictStringDeserializer.class) String currency, BigDecimal total,
         List<EstimateLineItem> lineItems) {
 }
