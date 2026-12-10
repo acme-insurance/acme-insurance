@@ -10,6 +10,7 @@ import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.ProposalResponse;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -20,10 +21,12 @@ public class PersistentClaimService implements ClaimService {
 
     private final Signal<ClaimRegistered> registered;
     private final ObjectMapper mapper;
+    private final Clock clock;
 
-    public PersistentClaimService(Signal<ClaimRegistered> registered, ObjectMapper mapper) {
+    public PersistentClaimService(Signal<ClaimRegistered> registered, ObjectMapper mapper, Clock clock) {
         this.registered = registered;
         this.mapper = mapper;
+        this.clock = clock;
     }
 
     /**
@@ -46,6 +49,7 @@ public class PersistentClaimService implements ClaimService {
     private ClaimResponse store(ClaimRegistrationRequest request) {
         ClaimEntity claim = new ClaimEntity();
         claim.policyNumber = request.policyNumber();
+        claim.registeredAt = clock.instant();
         claim.incidentDate = request.incidentDate();
         claim.incidentType = request.incidentType();
         claim.description = request.description();

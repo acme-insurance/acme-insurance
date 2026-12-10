@@ -72,20 +72,6 @@ public class ClaimEntity extends PanacheEntityBase {
     public String failureReason;
 
     /**
-     * Counts the claims on the given policies, without one claim.
-     *
-     * @param excludedId the claim to leave out
-     * @param policyNumbers the policy numbers to look at
-     * @return the number of other claims
-     */
-    public static int countOthersOnPolicies(UUID excludedId, List<String> policyNumbers) {
-        if (policyNumbers.isEmpty()) {
-            return 0;
-        }
-        return (int) count("policyNumber in ?1 and id <> ?2", policyNumbers, excludedId);
-    }
-
-    /**
      * Counts the claims on the given policies that were registered before one claim.
      *
      * @param claimId the claim to compare with
@@ -93,6 +79,10 @@ public class ClaimEntity extends PanacheEntityBase {
      * @return the number of earlier claims
      */
     public static int countEarlierOnPolicies(UUID claimId, List<String> policyNumbers) {
-        throw new UnsupportedOperationException();
+        ClaimEntity claim = findById(claimId);
+        if (claim == null || policyNumbers.isEmpty()) {
+            return 0;
+        }
+        return (int) count("policyNumber in ?1 and registeredAt < ?2", policyNumbers, claim.registeredAt);
     }
 }
