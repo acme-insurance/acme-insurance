@@ -99,6 +99,22 @@ class ClaimEntityTest {
         assertThat(countEarlier(later, List.of("TIE-3"))).isEqualTo(1);
     }
 
+    @Test
+    void aMissingClaimFailsWithItsIdInTheMessage() {
+        UUID missing = UUID.randomUUID();
+
+        assertThatThrownBy(() -> countEarlier(missing, List.of("EARLIER-4")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(missing.toString());
+    }
+
+    @Test
+    void anExistingClaimWithoutPoliciesHasNoEarlierClaim() {
+        UUID id = store("EARLIER-5", T0);
+
+        assertThat(countEarlier(id, List.of())).isZero();
+    }
+
     private static ClaimStatus statusOf(UUID id) {
         return QuarkusTransaction.requiringNew().call(() -> ((ClaimEntity) ClaimEntity.findById(id)).status);
     }
