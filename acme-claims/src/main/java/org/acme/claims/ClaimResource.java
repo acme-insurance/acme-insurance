@@ -11,6 +11,7 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.core.UriBuilder;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
+import org.acme.api.claims.DecisionRequest;
 import org.jboss.resteasy.reactive.RestResponse;
 
 import java.net.URI;
@@ -37,5 +38,18 @@ public class ClaimResource {
     @Path("{id}")
     public ClaimResponse get(@PathParam("id") UUID id) {
         return claims.find(id).orElseThrow(NotFoundException::new);
+    }
+
+    /**
+     * Stores the adjuster's decision. Only {@code APPROVED} is handled for now.
+     *
+     * @param id the claim id
+     * @param request the decision
+     * @return the decided claim
+     */
+    @POST
+    @Path("{id}/decision")
+    public ClaimResponse decide(@PathParam("id") UUID id, @Valid @NotNull DecisionRequest request) {
+        throw new UnsupportedOperationException();
     }
 }

@@ -8,6 +8,7 @@ import org.acme.api.claims.AssessmentFailure;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
+import org.acme.api.claims.DecisionRequest;
 import org.acme.api.claims.ProposalResponse;
 import tools.jackson.databind.ObjectMapper;
 
@@ -53,6 +54,11 @@ public class PersistentClaimService implements ClaimService {
                 .map(this::toAdjusterResponse).toList());
     }
 
+    @Override
+    public ClaimResponse decide(UUID id, DecisionRequest request) {
+        throw new UnsupportedOperationException();
+    }
+
     private AdjusterClaimResponse toAdjusterResponse(ClaimEntity claim) {
         ProposalResponse proposal = mapper.readValue(claim.proposalJson, ProposalResponse.class);
         return new AdjusterClaimResponse(claim.id, proposal.coverage().payableAmount(), proposal.fraud().level(),
@@ -78,6 +84,6 @@ public class PersistentClaimService implements ClaimService {
         AssessmentFailure failure = claim.failureStep == null ? null
                 : new AssessmentFailure(claim.failureStep, claim.failureReason);
         return new ClaimResponse(claim.id, claim.policyNumber, claim.incidentDate, claim.incidentType,
-                claim.description, List.copyOf(claim.documentIds), claim.status, proposal, failure);
+                claim.description, List.copyOf(claim.documentIds), claim.status, proposal, failure, null);
     }
 }

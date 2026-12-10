@@ -9,6 +9,7 @@ import java.util.UUID;
  *
  * @param proposal the proposal of the assessment, {@code null} until the assessment succeeds
  * @param failure why the assessment failed, {@code null} unless the claim is {@code ASSESSMENT_FAILED}
+ * @param decision the adjuster's decision, {@code null} until the claim is decided
  */
 public record ClaimResponse(
         UUID id,
@@ -19,5 +20,6 @@ public record ClaimResponse(
         List<String> documentIds,
         ClaimStatus status,
         ProposalResponse proposal,
-        AssessmentFailure failure) {
+        AssessmentFailure failure,
+        DecisionResponse decision) {
 }

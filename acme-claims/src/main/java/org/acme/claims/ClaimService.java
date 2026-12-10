@@ -3,6 +3,7 @@ package org.acme.claims;
 import org.acme.api.claims.AdjusterClaimResponse;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
+import org.acme.api.claims.DecisionRequest;
 
 import java.util.List;
 import java.util.Optional;
@@ -16,6 +17,17 @@ public interface ClaimService {
     ClaimResponse register(ClaimRegistrationRequest request);
 
     Optional<ClaimResponse> find(UUID id);
+
+    /**
+     * Stores the adjuster's approval of a claim that awaits an adjuster.
+     *
+     * @param id the claim id
+     * @param request the decision
+     * @return the decided claim
+     * @throws jakarta.ws.rs.NotFoundException when the claim does not exist
+     * @throws jakarta.ws.rs.ClientErrorException with status 409 when the claim does not await an adjuster
+     */
+    ClaimResponse decide(UUID id, DecisionRequest request);
 
     /**
      * Lists the claims that wait for an adjuster.
