@@ -51,6 +51,7 @@ Read [README.md](README.md) first: it describes Acme, its applications, the end-
 - Each middleware component is defined by an interface, and the application depends on the interface, not the implementation. Middleware components live in separate packages.
 - Use agents to encapsulate AI-infused logic. Agents must be testable without the AI model.
 - Agents call the LLM through Quarkus LangChain4j AI Services (`@RegisterAiService` interfaces), never by calling `ChatModel` (or `ChatLanguageModel`) directly.
+- Name every AI Service interface `<Purpose>Agent` (for example `FraudAgent`), never `<Purpose>AiService`. Keep the `Agent` suffix for AI Service interfaces only: the interface the application depends on and its LLM-backed implementation take another name (for example `FraudScorer` and `LlmFraudScorer`).
 - Only agent implementations call the LLM, never application logic. Every LLM call has a timeout.
 - For in-process event communication:
   - between application components, use [Quarkus Signals](https://quarkus.io/guides/signals/);
