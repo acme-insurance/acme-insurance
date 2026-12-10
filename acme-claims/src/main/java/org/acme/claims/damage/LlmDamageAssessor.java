@@ -15,7 +15,7 @@ import org.acme.claims.llm.LlmCalls;
 import org.acme.claims.llm.LlmConfig;
 
 /**
- * {@link DamageAssessor} backed by the {@link DamageAiService} AI Service.
+ * {@link DamageAssessor} backed by the {@link DamageAgent} AI Service.
  */
 @ApplicationScoped
 public class LlmDamageAssessor implements DamageAssessor {
