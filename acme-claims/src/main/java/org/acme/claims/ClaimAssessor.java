@@ -23,6 +23,7 @@ import org.acme.claims.estimate.ExtractedEstimate;
 import org.acme.claims.fraud.FraudAssessment;
 import org.acme.claims.fraud.FraudCase;
 import org.acme.claims.fraud.FraudCaseBuilder;
+import org.acme.claims.fraud.FraudLevel;
 import org.acme.claims.fraud.FraudScorer;
 import org.acme.claims.policy.Policy;
 import org.acme.claims.policy.PolicyService;
@@ -117,7 +118,8 @@ public class ClaimAssessor {
             RoutingDecision routing = router.route(proposal);
             ClaimStatus status = routing.toAdjuster() ? ClaimStatus.AWAITING_ADJUSTER
                     : ClaimStatus.READY_FOR_AUTO_DECISION;
-            QuarkusTransaction.requiringNew().run(() -> finish(claimId, status, json, routing.reasons(), null, null));
+            QuarkusTransaction.requiringNew().run(() -> finish(claimId, status, json, routing.reasons(), null, null,
+                    proposal.estimate().garageName(), fraudLevelOf(proposal)));
             LOG.infof("Claim %s proposed and routed to %s", claimId, status);
         } catch (StepFailure failure) {
             fail(claimId, failure);
@@ -127,9 +129,17 @@ public class ClaimAssessor {
         }
     }
 
+    private static FraudLevel fraudLevelOf(ProposalResponse proposal) {
+        try {
+            return FraudLevel.valueOf(proposal.fraud().level());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
     private static void fail(UUID claimId, StepFailure failure) {
         QuarkusTransaction.requiringNew().run(() -> finish(claimId, ClaimStatus.ASSESSMENT_FAILED, null,
-                List.of(), failure.step, failure.getMessage()));
+                List.of(), failure.step, failure.getMessage(), null, null));
         LOG.warnf("Claim %s assessment failed at step %s", claimId, failure.step);
     }
 
@@ -144,13 +154,15 @@ public class ClaimAssessor {
     }
 
     private static void finish(UUID claimId, ClaimStatus status, String proposalJson,
-            List<String> routingReasons, String step, String reason) {
+            List<String> routingReasons, String step, String reason, String garageName, FraudLevel fraudLevel) {
         ClaimEntity claim = ClaimEntity.findById(claimId);
         claim.status = status;
         claim.proposalJson = proposalJson;
         claim.routingReasons = new ArrayList<>(routingReasons);
         claim.failureStep = step;
         claim.failureReason = reason;
+        claim.garageName = garageName;
+        claim.fraudLevel = fraudLevel;
     }
 
     private ProposalResponse propose(Snapshot claim) throws StepFailure {

@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -105,7 +106,13 @@ public class ClaimEntity extends PanacheEntityBase {
      * @return the number of earlier suspicious claims
      */
     public static int countSuspiciousAtGarage(UUID claimId, String garageName) {
-        throw new UnsupportedOperationException("Not implemented yet");
+        ClaimEntity claim = findById(claimId);
+        if (claim == null || garageName == null) {
+            return 0;
+        }
+        return (int) count("lower(trim(garageName)) = ?1 and fraudLevel in ?2 and registeredAt < ?3",
+                garageName.strip().toLowerCase(Locale.ROOT), List.of(FraudLevel.MEDIUM, FraudLevel.HIGH),
+                claim.registeredAt);
     }
 
     /**
