@@ -13,6 +13,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.IncidentType;
 
@@ -32,6 +33,12 @@ public class ClaimEntity extends PanacheEntityBase {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     public UUID id;
+
+    /**
+     * Optimistic lock: a write fails when someone else changed the claim since it was read.
+     */
+    @Version
+    public long version;
 
     @Column(nullable = false, length = 50)
     public String policyNumber;
