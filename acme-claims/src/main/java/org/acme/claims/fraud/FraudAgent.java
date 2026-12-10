@@ -32,6 +32,7 @@ public interface FraudAgent {
             - damageConsistentWithDescription: {fraudCase.damageConsistentWithDescription}
             - estimateConsistent: {fraudCase.estimateConsistent}
             - previousClaimsCount: {fraudCase.previousClaimsCount}
+            - suspiciousClaimsAtGarageCount: {fraudCase.suspiciousClaimsAtGarageCount}
             """)
     FraudAssessment assess(FraudCase fraudCase);
 }

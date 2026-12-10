@@ -29,7 +29,7 @@ class LlmFraudScorerTest {
             """;
 
     private static final FraudCase MARIE = new FraudCase(IncidentType.HAIL, LocalDate.of(2026, 6, 14),
-            new BigDecimal("5100.00"), 21, true, true, 0);
+            new BigDecimal("5100.00"), 21, true, true, 0, 0);
 
     /**
      * Shortens the model timeout so the timeout test does not wait for the default.
@@ -88,6 +88,18 @@ class LlmFraudScorerTest {
         assertThat(prompt).doesNotContainIgnoringCase("marie")
                 .doesNotContainIgnoringCase("address")
                 .doesNotContainIgnoringCase("policy number");
+    }
+
+    @Test
+    void theUserMessageListsTheGarageCountAndNoGarageName() {
+        FraudCase suspicious = new FraudCase(IncidentType.HAIL, LocalDate.of(2026, 6, 14),
+                new BigDecimal("5100.00"), 21, true, true, 0, 3);
+
+        answering(MEDIUM).score(suspicious);
+
+        String prompt = String.join("\n", model.messages());
+        assertThat(prompt).contains("suspiciousClaimsAtGarageCount: 3");
+        assertThat(prompt).doesNotContainIgnoringCase("Carrosserie Martin");
     }
 
     @Test

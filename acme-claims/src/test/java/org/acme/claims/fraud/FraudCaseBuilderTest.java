@@ -38,7 +38,7 @@ class FraudCaseBuilderTest {
         Policy policy = policy(LocalDate.of(2024, 5, 1), List.of(new Coverage("THIRD_PARTY", LocalDate.of(2024, 5, 1)),
                 new Coverage("COMPREHENSIVE", LocalDate.of(2026, 10, 25))));
 
-        FraudCase fraudCase = FraudCaseBuilder.build(IncidentType.HAIL, INCIDENT, policy, damage(true), estimate(true), 0);
+        FraudCase fraudCase = FraudCaseBuilder.build(IncidentType.HAIL, INCIDENT, policy, damage(true), estimate(true), 0, 0);
 
         assertThat(fraudCase.daysSinceLastCoverChange()).isEqualTo(21);
     }
@@ -48,7 +48,7 @@ class FraudCaseBuilderTest {
         Policy policy = policy(LocalDate.of(2024, 5, 1), List.of(new Coverage("COMPREHENSIVE", LocalDate.of(2026, 10, 25)),
                 new Coverage("THIRD_PARTY", LocalDate.of(2024, 5, 1))));
 
-        FraudCase fraudCase = FraudCaseBuilder.build(IncidentType.HAIL, INCIDENT, policy, damage(true), estimate(true), 0);
+        FraudCase fraudCase = FraudCaseBuilder.build(IncidentType.HAIL, INCIDENT, policy, damage(true), estimate(true), 0, 0);
 
         assertThat(fraudCase.daysSinceLastCoverChange()).isEqualTo(21);
     }
@@ -57,7 +57,7 @@ class FraudCaseBuilderTest {
     void theStartDateIsUsedWhenThereAreNoCoverages() {
         Policy policy = policy(LocalDate.of(2026, 11, 1), List.of());
 
-        FraudCase fraudCase = FraudCaseBuilder.build(IncidentType.HAIL, INCIDENT, policy, damage(true), estimate(true), 0);
+        FraudCase fraudCase = FraudCaseBuilder.build(IncidentType.HAIL, INCIDENT, policy, damage(true), estimate(true), 0, 0);
 
         assertThat(fraudCase.daysSinceLastCoverChange()).isEqualTo(14);
     }
@@ -66,7 +66,7 @@ class FraudCaseBuilderTest {
     void consistencyFlagsAndAmountComeFromTheEarlierSteps() {
         Policy policy = policy(LocalDate.of(2024, 5, 1), List.of());
 
-        FraudCase fraudCase = FraudCaseBuilder.build(IncidentType.HAIL, INCIDENT, policy, damage(false), estimate(false), 3);
+        FraudCase fraudCase = FraudCaseBuilder.build(IncidentType.HAIL, INCIDENT, policy, damage(false), estimate(false), 3, 0);
 
         assertThat(fraudCase.damageConsistentWithDescription()).isFalse();
         assertThat(fraudCase.estimateConsistent()).isFalse();
@@ -74,5 +74,14 @@ class FraudCaseBuilderTest {
         assertThat(fraudCase.incidentType()).isEqualTo(IncidentType.HAIL);
         assertThat(fraudCase.incidentDate()).isEqualTo(INCIDENT);
         assertThat(fraudCase.previousClaimsCount()).isEqualTo(3);
+    }
+
+    @Test
+    void theSuspiciousClaimsAtTheGarageCountIsCopied() {
+        Policy policy = policy(LocalDate.of(2024, 5, 1), List.of());
+
+        FraudCase fraudCase = FraudCaseBuilder.build(IncidentType.HAIL, INCIDENT, policy, damage(true), estimate(true), 0, 2);
+
+        assertThat(fraudCase.suspiciousClaimsAtGarageCount()).isEqualTo(2);
     }
 }
