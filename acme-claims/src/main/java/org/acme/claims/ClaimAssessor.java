@@ -69,6 +69,9 @@ public class ClaimAssessor {
             String description, List<String> documentIds) {
     }
 
+    private record Proposed(ProposalResponse response, FraudLevel fraudLevel) {
+    }
+
     private static final class StepFailure extends Exception {
         private final String step;
 
@@ -123,13 +126,14 @@ public class ClaimAssessor {
             return;
         }
         try {
-            ProposalResponse proposal = propose(claim);
+            Proposed proposed = propose(claim);
+            ProposalResponse proposal = proposed.response();
             String json = mapper.writeValueAsString(proposal);
             RoutingDecision routing = router.route(proposal);
             ClaimStatus status = routing.toAdjuster() ? ClaimStatus.AWAITING_ADJUSTER
                     : ClaimStatus.READY_FOR_AUTO_DECISION;
             QuarkusTransaction.requiringNew().run(() -> finish(claimId, status, json, routing.reasons(), null, null,
-                    proposal.estimate().garageName(), fraudLevelOf(proposal)));
+                    proposal.estimate().garageName(), proposed.fraudLevel()));
             LOG.infof("Claim %s proposed and routed to %s", claimId, status);
         } catch (StepFailure failure) {
             fail(claimId, failure);
@@ -146,14 +150,6 @@ public class ClaimAssessor {
             }
         }
         return false;
-    }
-
-    private static FraudLevel fraudLevelOf(ProposalResponse proposal) {
-        try {
-            return FraudLevel.valueOf(proposal.fraud().level());
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
     }
 
     private static void fail(UUID claimId, StepFailure failure) {
@@ -184,7 +180,7 @@ public class ClaimAssessor {
         claim.fraudLevel = fraudLevel;
     }
 
-    private ProposalResponse propose(Snapshot claim) throws StepFailure {
+    private Proposed propose(Snapshot claim) throws StepFailure {
         List<Document> estimates = new ArrayList<>();
         List<Document> photos = new ArrayList<>();
         for (String id : claim.documentIds()) {
@@ -214,9 +210,10 @@ public class ClaimAssessor {
         FraudAssessment fraud = run(STEP_FRAUD, () -> fraudScorer.score(fraudCase));
         CustomerView customer = run(STEP_CUSTOMER, () -> customerViewAgent.describe(policy.customerId()))
                 .orElseThrow(() -> new StepFailure(STEP_CUSTOMER, REASONS.get(STEP_CUSTOMER)));
-        return new ProposalResponse(toStep(estimate), toStep(damage),
+        ProposalResponse response = new ProposalResponse(toStep(estimate), toStep(damage),
                 new CoverageStep(coverage.covered(), coverage.payableAmount(), coverage.deductible(),
                         coverage.rationale()), toStep(fraud), toStep(customer));
+        return new Proposed(response, fraud.level());
     }
 
     private interface Step<T> {

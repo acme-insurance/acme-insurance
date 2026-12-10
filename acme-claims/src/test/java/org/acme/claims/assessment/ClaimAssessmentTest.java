@@ -15,6 +15,11 @@ import org.acme.claims.fraud.FraudCase;
 import org.acme.claims.fraud.FraudLevel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.acme.claims.ClaimAssessor;
+import org.acme.claims.fraud.FraudAssessment;
+import java.util.Arrays;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -246,6 +251,24 @@ class ClaimAssessmentTest {
         claim.garageName = garage;
         claim.fraudLevel = level;
         claim.persist();
+    }
+
+    @ParameterizedTest
+    @EnumSource(FraudLevel.class)
+    void theFraudLevelOfTheAssessmentIsStoredOnTheClaim(FraudLevel level) {
+        frauds.respondWith(new FraudAssessment(level, List.of("signal"), "Rationale."));
+        UUID id = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
+        awaitEnd(id);
+
+        FraudLevel stored = QuarkusTransaction.requiringNew().call(() -> ((ClaimEntity) ClaimEntity.findById(id)).fraudLevel);
+
+        assertThat(stored).isEqualTo(level);
+    }
+
+    @Test
+    void theAssessorDoesNotParseTheFraudLevelBackFromAString() {
+        assertThat(Arrays.stream(ClaimAssessor.class.getDeclaredMethods()).map(java.lang.reflect.Method::getName))
+                .doesNotContain("fraudLevelOf");
     }
 
     @Test
