@@ -11,13 +11,16 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import org.acme.api.claims.ClaimOutcome;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.IncidentType;
 import org.acme.claims.fraud.FraudLevel;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -105,6 +108,30 @@ public class ClaimEntity extends PanacheEntityBase {
     public FraudLevel fraudLevel;
 
     /**
+     * The outcome of the adjuster's decision, {@code null} until the claim is decided.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    public ClaimOutcome decisionOutcome;
+
+    /**
+     * The decided amount in euros, {@code null} until the claim is decided.
+     */
+    @Column(precision = 12, scale = 2)
+    public BigDecimal decisionAmount;
+
+    @Column(length = 200)
+    public String decisionAdjuster;
+
+    @Column(length = 2000)
+    public String decisionRationale;
+
+    /**
+     * When the decision was stored, {@code null} until the claim is decided.
+     */
+    public Instant decidedAt;
+
+    /**
      * Counts the claims at the same garage as the given name that were registered before one claim and scored
      * {@code MEDIUM} or {@code HIGH}. Garage names are equal ignoring case and surrounding spaces.
      *
@@ -151,5 +178,15 @@ public class ClaimEntity extends PanacheEntityBase {
      */
     public static List<ClaimEntity> awaitingAdjuster() {
         return list("status", ClaimStatus.AWAITING_ADJUSTER);
+    }
+
+    /**
+     * Reads a claim and locks it until the end of the transaction, so two decisions cannot both see it undecided.
+     *
+     * @param id the claim id
+     * @return the claim, or {@code null} when there is none
+     */
+    public static ClaimEntity findForDecision(UUID id) {
+        return findById(id, LockModeType.PESSIMISTIC_WRITE);
     }
 }
