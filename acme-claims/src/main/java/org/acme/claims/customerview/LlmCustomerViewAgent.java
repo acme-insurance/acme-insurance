@@ -5,8 +5,13 @@ import java.time.LocalDate;
 import java.time.Period;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
 
+import io.quarkus.virtual.threads.VirtualThreads;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import org.acme.claims.llm.LlmCalls;
+import org.acme.claims.llm.LlmConfig;
 import org.acme.claims.policy.Customer;
 import org.acme.claims.policy.Policy;
 import org.acme.claims.policy.PolicyService;
@@ -23,6 +28,7 @@ public class LlmCustomerViewAgent implements CustomerViewAgent {
     private final PolicyService policyService;
     private final CustomerViewAiService aiService;
     private final Clock clock;
+    private final LlmCalls calls;
 
     /**
      * Creates the agent.
@@ -30,11 +36,16 @@ public class LlmCustomerViewAgent implements CustomerViewAgent {
      * @param policyService source of the customer and policy data
      * @param aiService     the AI Service that calls the model
      * @param clock         the clock used to compute the tenure
+     * @param config        LLM configuration, including the timeout
+     * @param executor      the Quarkus virtual-thread executor running the model call
      */
-    public LlmCustomerViewAgent(PolicyService policyService, CustomerViewAiService aiService, Clock clock) {
+    @Inject
+    public LlmCustomerViewAgent(PolicyService policyService, CustomerViewAiService aiService, Clock clock,
+            LlmConfig config, @VirtualThreads ExecutorService executor) {
         this.policyService = policyService;
         this.aiService = aiService;
         this.clock = clock;
+        this.calls = new LlmCalls(config, executor);
     }
 
     @Override
@@ -48,12 +59,8 @@ public class LlmCustomerViewAgent implements CustomerViewAgent {
         int tenureYears = Math.max(0, Period.between(found.get().customerSince(), today).getYears());
         List<PolicyType> products = policies.stream().map(Policy::type).distinct().toList();
 
-        CustomerAssessment assessment;
-        try {
-            assessment = aiService.assess(facts(policies, tenureYears, today));
-        } catch (RuntimeException e) {
-            throw new CustomerViewException("The model call failed or its answer cannot be mapped", e);
-        }
+        CustomerAssessment assessment = calls.call(() -> aiService.assess(facts(policies, tenureYears, today)),
+                CustomerViewException::new);
         if (assessment == null || assessment.valueTier() == null || assessment.retentionRisk() == null
                 || assessment.summary() == null || assessment.summary().isBlank()) {
             throw new CustomerViewException("The model answer is incomplete");

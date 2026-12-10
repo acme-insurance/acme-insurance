@@ -7,12 +7,19 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 
 import org.acme.claims.policy.Customer;
 import org.acme.claims.policy.Policy;
 import org.acme.claims.policy.PolicyService;
 import org.acme.claims.policy.PolicyType;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -56,12 +63,23 @@ class LlmCustomerViewAgentTest {
     private static final CustomerAssessment ASSESSMENT = new CustomerAssessment(ValueTier.HIGH,
             RetentionRisk.MEDIUM, "Long-standing customer with three contracts.");
 
+    private static final ExecutorService EXECUTOR = Executors.newCachedThreadPool();
+
+    @AfterAll
+    static void shutdown() {
+        EXECUTOR.shutdownNow();
+    }
+
     private CustomerViewAgent agent(Function<String, CustomerAssessment> answer) {
+        return agent(answer, Duration.ofSeconds(5));
+    }
+
+    private CustomerViewAgent agent(Function<String, CustomerAssessment> answer, Duration timeout) {
         CustomerViewAiService aiService = facts -> {
             prompts.add(facts);
             return answer.apply(facts);
         };
-        return new LlmCustomerViewAgent(POLICIES, aiService, CLOCK);
+        return new LlmCustomerViewAgent(POLICIES, aiService, CLOCK, () -> timeout, EXECUTOR);
     }
 
     @Test
@@ -94,12 +112,36 @@ class LlmCustomerViewAgentTest {
     }
 
     @Test
-    void failsWhenTheModelCallFailsOrTimesOut() {
+    void cancelsASlowModelCallAndThrowsCustomerViewException() throws Exception {
+        AtomicBoolean interrupted = new AtomicBoolean();
+        CountDownLatch done = new CountDownLatch(1);
+        CustomerViewAgent slow = agent(facts -> {
+            try {
+                Thread.sleep(10_000);
+            } catch (InterruptedException e) {
+                interrupted.set(true);
+            } finally {
+                done.countDown();
+            }
+            return ASSESSMENT;
+        }, Duration.ofMillis(100));
+
+        assertThatThrownBy(() -> slow.describe("C-1001")).isInstanceOf(CustomerViewException.class)
+                .hasMessageContaining("did not answer");
+
+        assertThat(done.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(interrupted).isTrue();
+    }
+
+    @Test
+    void failsWithTheOriginalCauseWhenTheModelCallFails() {
+        IllegalStateException failure = new IllegalStateException("boom");
         CustomerViewAgent failing = agent(facts -> {
-            throw new IllegalStateException("timed out");
+            throw failure;
         });
 
-        assertThatThrownBy(() -> failing.describe("C-1001")).isInstanceOf(CustomerViewException.class);
+        assertThatThrownBy(() -> failing.describe("C-1001")).isInstanceOf(CustomerViewException.class)
+                .hasCause(failure);
     }
 
     @Test
