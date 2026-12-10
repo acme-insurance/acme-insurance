@@ -108,6 +108,13 @@ class AdjusterQueuePagingTest {
     }
 
     @Test
+    void ac4AVeryLargePageIsEmpty() {
+        registerThree();
+
+        assertThat(page("?page=999999999")).isEmpty();
+    }
+
+    @Test
     void ac4NoClaimAwaitingGivesAnEmptyList() {
         assertThat(page("")).isEmpty();
     }

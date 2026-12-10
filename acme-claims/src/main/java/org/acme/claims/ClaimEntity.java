@@ -150,6 +150,9 @@ public class ClaimEntity extends PanacheEntityBase {
      * @return the claims of the page, empty when there are none
      */
     public static List<ClaimEntity> awaitingAdjuster(int page, int size) {
+        if ((long) page * size > Integer.MAX_VALUE) {
+            return List.of();
+        }
         return find("status", Sort.by("registeredAt").and("id"), ClaimStatus.AWAITING_ADJUSTER)
                 .page(page, size).list();
     }
