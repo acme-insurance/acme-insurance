@@ -4,6 +4,7 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.signals.Signal;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.acme.api.claims.AdjusterClaimResponse;
+import org.acme.claims.routing.AdjusterQueueConfig;
 import org.acme.api.claims.AssessmentFailure;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
@@ -23,11 +24,14 @@ public class PersistentClaimService implements ClaimService {
     private final Signal<ClaimRegistered> registered;
     private final ObjectMapper mapper;
     private final Clock clock;
+    private final AdjusterQueueConfig queue;
 
-    public PersistentClaimService(Signal<ClaimRegistered> registered, ObjectMapper mapper, Clock clock) {
+    public PersistentClaimService(Signal<ClaimRegistered> registered, ObjectMapper mapper, Clock clock,
+            AdjusterQueueConfig queue) {
         this.registered = registered;
         this.mapper = mapper;
         this.clock = clock;
+        this.queue = queue;
     }
 
     /**
@@ -49,7 +53,7 @@ public class PersistentClaimService implements ClaimService {
 
     @Override
     public List<AdjusterClaimResponse> awaitingAdjuster(int page) {
-        return QuarkusTransaction.requiringNew().call(() -> ClaimEntity.awaitingAdjuster().stream()
+        return QuarkusTransaction.requiringNew().call(() -> ClaimEntity.awaitingAdjuster(page, queue.adjusterPageSize()).stream()
                 .map(this::toAdjusterResponse).toList());
     }
 
