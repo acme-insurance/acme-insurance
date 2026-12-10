@@ -1,0 +1,35 @@
+# Need to be copied to ~/.config/incus-spawn/tools/
+# Source: https://gist.github.com/strangeblip/3ea87a82e0fe912a179f651f68665b24
+# Adds the Quarkus Agent MCP server to Claude Code, at user scope.
+name: quarkus-agent-mcp
+description: Quarkus Agent MCP server for Claude Code and Codex
+
+# The server runs on Java 25 and starts Dev Services with podman.
+packages:
+  - podman
+  - java-25-openjdk-devel
+
+requires:
+  - jbang
+  - claude
+#  - codex
+
+# JBang resolves the server from Maven Central when an agent first starts it.
+# Use its absolute path because agent subprocesses may not inherit shell PATH.
+run_as_user:
+  - |
+    set -eu
+    jbang_bin="$HOME/.jbang/bin/jbang"
+    test -x "$jbang_bin"
+    # Make the system JDK 25 the one JBang picks for --java 25, so it does
+    # not download its own JDK each time a fresh instance starts the server.
+    jdk_home=$(ls -d /usr/lib/jvm/java-25-openjdk* | head -n 1)
+    "$jbang_bin" jdk install 25 "$jdk_home"
+    claude mcp add -s user quarkus-agent -- "$jbang_bin" --java 25 quarkus-agent-mcp@quarkusio
+#    codex mcp add quarkus-agent -- "$jbang_bin" --java 25 quarkus-agent-mcp@quarkusio
+  - |
+    # Fetch the server and its dependencies now, so the first start in an
+    # instance is fast. Not fatal: JBang fetches them on first start anyway.
+    "$HOME/.jbang/bin/jbang" --java 25 info tools quarkus-agent-mcp@quarkusio > /dev/null || true
+
+verify: 'test -x "$HOME/.jbang/bin/jbang" && "$HOME/.jbang/bin/jbang" jdk list | grep -q 25 && claude mcp list | grep -q quarkus-agent'

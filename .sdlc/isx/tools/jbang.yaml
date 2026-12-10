@@ -1,0 +1,9 @@
+# Need to be copied to ~/.config/incus-spawn/tools/
+# Source: https://gist.github.com/strangeblip/3ea87a82e0fe912a179f651f68665b24
+name: jbang
+description: Source only Java program runner
+
+run_as_user:
+  - "curl -Ls https://sh.jbang.dev | bash -s - app setup"
+
+verify: 'test -x "$HOME/.jbang/bin/jbang" && "$HOME/.jbang/bin/jbang" version'

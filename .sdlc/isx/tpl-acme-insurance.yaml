@@ -1,4 +1,5 @@
 # Need to be copied to ~/.config/incus-spawn/images/
+# (and the files in tools/ to ~/.config/incus-spawn/tools/)
 # And then built using isx build tpl-acme-insurance
 name: tpl-acme-insurance
 description: A template for the Acme Insurance project
@@ -10,6 +11,7 @@ tools:
   - claude
   - gh
   - podman
+  - quarkus-agent-mcp
 accounts:
   github: default
   openai: default
