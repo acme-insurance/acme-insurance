@@ -1,8 +1,11 @@
 package org.acme.claims.routing;
 
 import io.smallrye.common.annotation.RunOnVirtualThread;
+import jakarta.validation.constraints.Pattern;
+import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.QueryParam;
 import org.acme.api.claims.AdjusterClaimResponse;
 import org.acme.claims.ClaimService;
 
@@ -24,10 +27,12 @@ public class AdjusterResource {
     /**
      * Lists the claims awaiting an adjuster.
      *
+     * @param page the page number, starting at 0; a number that is not a non-negative integer gives a 400.
+     *             The parameter is a string because a failed conversion of an {@code int} would give a 404
      * @return the claims, empty when there are none
      */
     @GET
-    public List<AdjusterClaimResponse> awaiting() {
-        return claims.awaitingAdjuster();
+    public List<AdjusterClaimResponse> awaiting(@QueryParam("page") @DefaultValue("0") @Pattern(regexp = "\\d{1,9}") String page) {
+        return claims.awaitingAdjuster(Integer.parseInt(page));
     }
 }
