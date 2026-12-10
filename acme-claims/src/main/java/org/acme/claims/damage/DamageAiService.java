@@ -13,7 +13,7 @@ import jakarta.enterprise.context.ApplicationScoped;
  */
 @ApplicationScoped
 @RegisterAiService(chatMemoryProviderSupplier = RegisterAiService.NoChatMemoryProviderSupplier.class)
-public interface DamageAiService {
+public interface DamageAiService extends DamageAgent {
 
     /**
      * Assesses the damage shown by the photos.
@@ -32,5 +32,6 @@ public interface DamageAiService {
             Description of the claim:
             {description}
             """)
+    @Override
     DamageAssessment assess(String description, List<ImageContent> photos);
 }

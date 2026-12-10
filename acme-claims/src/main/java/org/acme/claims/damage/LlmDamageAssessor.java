@@ -24,7 +24,7 @@ public class LlmDamageAssessor implements DamageAssessor {
 
     private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png");
 
-    private final DamageAiService service;
+    private final DamageAgent service;
     private final LlmCalls calls;
 
     /**
@@ -34,7 +34,7 @@ public class LlmDamageAssessor implements DamageAssessor {
      * @param executor the Quarkus virtual-thread executor the call runs on
      * @param config LLM configuration, including the timeout
      */
-    public LlmDamageAssessor(DamageAiService service, @VirtualThreads ExecutorService executor, LlmConfig config) {
+    public LlmDamageAssessor(DamageAgent service, @VirtualThreads ExecutorService executor, LlmConfig config) {
         this.service = service;
         this.calls = new LlmCalls(config, executor);
     }
