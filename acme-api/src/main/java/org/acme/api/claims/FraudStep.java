@@ -5,11 +5,11 @@ import java.util.List;
 /**
  * How suspicious the claim looks.
  *
- * @param level the fraud level: {@code LOW}, {@code MEDIUM} or {@code HIGH}
+ * @param level the fraud level: {@link FraudLevel}
  * @param signals the facts that raised suspicion, empty if none
  * @param rationale why the level was chosen
  */
-public record FraudStep(String level, List<String> signals, String rationale) {
+public record FraudStep(FraudLevel level, List<String> signals, String rationale) {
 
     /**
      * Makes the signals immutable and never null.

@@ -1,5 +1,7 @@
 package org.acme.claims.fraud;
 
+import org.acme.api.claims.FraudLevel;
+
 import java.util.List;
 
 /**

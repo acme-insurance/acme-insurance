@@ -12,7 +12,7 @@ import org.acme.api.claims.IncidentType;
 import org.acme.claims.ClaimEntity;
 import org.acme.claims.estimate.ExtractedEstimate;
 import org.acme.claims.fraud.FraudCase;
-import org.acme.claims.fraud.FraudLevel;
+import org.acme.api.claims.FraudLevel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -225,7 +225,7 @@ class ClaimAssessmentTest {
         ClaimResponse claim = awaitEnd(id);
 
         assertThat(claim.status()).isEqualTo(ClaimStatus.AWAITING_ADJUSTER);
-        assertThat(claim.proposal().fraud().level()).isEqualTo("MEDIUM");
+        assertThat(claim.proposal().fraud().level()).isEqualTo(FraudLevel.MEDIUM);
         assertThat(claim.proposal().fraud().signals()).isEqualTo(StubFraudScorer.MEDIUM.signals());
         assertThat(claim.proposal().fraud().rationale()).isEqualTo(StubFraudScorer.MEDIUM.rationale());
         assertThat(claim.proposal().customer().valueTier()).isEqualTo("HIGH");

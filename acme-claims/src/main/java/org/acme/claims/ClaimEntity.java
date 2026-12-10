@@ -19,7 +19,7 @@ import jakarta.persistence.Version;
 import org.acme.api.claims.ClaimOutcome;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.IncidentType;
-import org.acme.claims.fraud.FraudLevel;
+import org.acme.api.claims.FraudLevel;
 
 import java.math.BigDecimal;
 import java.time.Instant;
