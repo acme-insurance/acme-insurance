@@ -28,7 +28,7 @@ public class StubPolicyService implements PolicyService {
      * Strips the coverages of every policy served from now on, so no claim is covered.
      */
     public void denyCoverage() {
-        throw new UnsupportedOperationException("not implemented");
+        denying = true;
     }
 
     /**
@@ -40,16 +40,24 @@ public class StubPolicyService implements PolicyService {
 
     @Override
     public Optional<Policy> findPolicy(String policyNumber) {
-        return sample.findPolicy(policyNumber);
+        return sample.findPolicy(policyNumber).map(this::served);
     }
 
     @Override
     public List<Policy> policiesOf(String customerId) {
-        return sample.policiesOf(customerId);
+        return sample.policiesOf(customerId).stream().map(this::served).toList();
     }
 
     @Override
     public Optional<Customer> findCustomer(String customerId) {
         return sample.findCustomer(customerId);
+    }
+
+    private Policy served(Policy policy) {
+        if (!denying) {
+            return policy;
+        }
+        return new Policy(policy.number(), policy.customerId(), policy.type(), policy.startDate(), policy.endDate(),
+                policy.deductible(), policy.limit(), List.of(), policy.medicalNotes());
     }
 }
