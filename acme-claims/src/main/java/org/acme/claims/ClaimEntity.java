@@ -15,6 +15,7 @@ import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.IncidentType;
+import org.acme.claims.fraud.FraudLevel;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -81,6 +82,31 @@ public class ClaimEntity extends PanacheEntityBase {
 
     @Column(length = 1000)
     public String failureReason;
+
+    /**
+     * The garage of the estimate, set when the claim is proposed.
+     */
+    @Column(length = 200)
+    public String garageName;
+
+    /**
+     * The fraud level of the proposal, {@code null} until the claim is proposed.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    public FraudLevel fraudLevel;
+
+    /**
+     * Counts the claims at the same garage as the given name that were registered before one claim and scored
+     * {@code MEDIUM} or {@code HIGH}. Garage names are equal ignoring case and surrounding spaces.
+     *
+     * @param claimId the claim to compare with
+     * @param garageName the garage name extracted from the estimate
+     * @return the number of earlier suspicious claims
+     */
+    public static int countSuspiciousAtGarage(UUID claimId, String garageName) {
+        throw new UnsupportedOperationException("Not implemented yet");
+    }
 
     /**
      * Counts the claims on the given policies that were registered before one claim.

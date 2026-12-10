@@ -176,8 +176,10 @@ public class ClaimAssessor {
         int previousClaims = run(STEP_FRAUD, () -> QuarkusTransaction.requiringNew().call(() ->
                 ClaimEntity.countEarlierOnPolicies(claim.id(), policies.policiesOf(policy.customerId()).stream()
                         .map(Policy::number).toList())));
+        int suspiciousAtGarage = run(STEP_FRAUD, () -> QuarkusTransaction.requiringNew().call(() ->
+                ClaimEntity.countSuspiciousAtGarage(claim.id(), estimate.garageName())));
         FraudCase fraudCase = FraudCaseBuilder.build(claim.incidentType(), claim.incidentDate(), policy, damage,
-                estimate, previousClaims);
+                estimate, previousClaims, suspiciousAtGarage);
         FraudAssessment fraud = run(STEP_FRAUD, () -> fraudScorer.score(fraudCase));
         CustomerView customer = run(STEP_CUSTOMER, () -> customerViewAgent.describe(policy.customerId()))
                 .orElseThrow(() -> new StepFailure(STEP_CUSTOMER, REASONS.get(STEP_CUSTOMER)));
