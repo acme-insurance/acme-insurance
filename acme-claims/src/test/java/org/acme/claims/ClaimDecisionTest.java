@@ -55,6 +55,14 @@ class ClaimDecisionTest {
         return body;
     }
 
+    private static Map<String, Object> rejection() {
+        Map<String, Object> body = new HashMap<>();
+        body.put("outcome", "REJECTED");
+        body.put("adjuster", "j.dupont");
+        body.put("rationale", "The estimate does not match the damage.");
+        return body;
+    }
+
     private static ValidatableResponse post(UUID id, Map<String, Object> body) {
         return given().contentType(ContentType.JSON).body(body).when().post("/claims/{id}/decision", id).then();
     }
@@ -138,13 +146,61 @@ class ClaimDecisionTest {
     }
 
     @Test
-    void ac2ARejectedOutcomeIsRejectedForNow() {
+    void ac1RejectingAClaimAwaitingAnAdjusterStoresTheDecisionWithoutAmount() {
         UUID id = claimWithStatus(ClaimStatus.AWAITING_ADJUSTER);
-        Map<String, Object> body = approval();
-        body.put("outcome", "REJECTED");
+        Instant before = Instant.now();
+
+        ClaimResponse response = post(id, rejection()).statusCode(200).extract().as(ClaimResponse.class);
+
+        assertThat(response.status()).isEqualTo(ClaimStatus.REJECTED);
+        ClaimResponse stored = read(id);
+        assertThat(stored.status()).isEqualTo(ClaimStatus.REJECTED);
+        assertThat(stored.decision().outcome()).isEqualTo(ClaimOutcome.REJECTED);
+        assertThat(stored.decision().amount()).isNull();
+        assertThat(stored.decision().adjuster()).isEqualTo("j.dupont");
+        assertThat(stored.decision().rationale()).isEqualTo("The estimate does not match the damage.");
+        assertThat(stored.decision().decidedAt()).isAfterOrEqualTo(before.minusSeconds(1));
+    }
+
+    @Test
+    void ac2ARejectionWithAnAmountGets400AndNothingChanges() {
+        UUID id = claimWithStatus(ClaimStatus.AWAITING_ADJUSTER);
+        Map<String, Object> body = rejection();
+        body.put("amount", "4800.00");
 
         post(id, body).statusCode(400);
+
         assertUnchanged(id, ClaimStatus.AWAITING_ADJUSTER);
+    }
+
+    @Test
+    void ac2ARejectionWithoutRationaleGets400() {
+        UUID id = claimWithStatus(ClaimStatus.AWAITING_ADJUSTER);
+        Map<String, Object> body = rejection();
+        body.put("rationale", " ");
+
+        post(id, body).statusCode(400);
+
+        assertUnchanged(id, ClaimStatus.AWAITING_ADJUSTER);
+    }
+
+    @Test
+    void ac3ADecidedClaimCannotBeRejected() {
+        UUID id = claimWithStatus(ClaimStatus.AWAITING_ADJUSTER);
+        post(id, approval()).statusCode(200);
+
+        post(id, rejection()).statusCode(409);
+
+        assertThat(read(id).decision().outcome()).isEqualTo(ClaimOutcome.APPROVED);
+    }
+
+    @Test
+    void ac3ARejectionInAnyOtherStatusGets409() {
+        UUID id = claimWithStatus(ClaimStatus.REGISTERED);
+
+        post(id, rejection()).statusCode(409);
+
+        assertUnchanged(id, ClaimStatus.REGISTERED);
     }
 
     @Test

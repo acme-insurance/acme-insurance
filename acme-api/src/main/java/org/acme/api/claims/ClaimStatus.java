@@ -9,5 +9,6 @@ public enum ClaimStatus {
     AWAITING_ADJUSTER,
     READY_FOR_AUTO_DECISION,
     ASSESSMENT_FAILED,
-    APPROVED
+    APPROVED,
+    REJECTED
 }

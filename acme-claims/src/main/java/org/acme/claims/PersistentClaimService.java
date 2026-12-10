@@ -9,6 +9,7 @@ import jakarta.ws.rs.core.Response;
 import org.acme.api.claims.AdjusterClaimResponse;
 import org.acme.claims.routing.AdjusterQueueConfig;
 import org.acme.api.claims.AssessmentFailure;
+import org.acme.api.claims.ClaimOutcome;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
@@ -72,7 +73,7 @@ public class PersistentClaimService implements ClaimService {
             if (claim.status != ClaimStatus.AWAITING_ADJUSTER) {
                 throw new ClientErrorException("The claim does not await an adjuster", Response.Status.CONFLICT);
             }
-            claim.status = ClaimStatus.APPROVED;
+            claim.status = request.outcome() == ClaimOutcome.APPROVED ? ClaimStatus.APPROVED : ClaimStatus.REJECTED;
             claim.decisionOutcome = request.outcome();
             claim.decisionAmount = request.amount();
             claim.decisionAdjuster = request.adjuster();
