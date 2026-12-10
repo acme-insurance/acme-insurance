@@ -27,14 +27,16 @@ public final class FraudCaseBuilder {
      * @param damage the damage assessment
      * @param estimate the extracted estimate
      * @param previousClaimsCount number of earlier claims of the customer, without this one
+     * @param suspiciousClaimsAtGarageCount number of earlier claims at the same garage scored MEDIUM or HIGH
      * @return the fraud case
      */
     public static FraudCase build(IncidentType incidentType, LocalDate incidentDate, Policy policy,
-            DamageAssessment damage, ExtractedEstimate estimate, int previousClaimsCount) {
+            DamageAssessment damage, ExtractedEstimate estimate, int previousClaimsCount,
+            int suspiciousClaimsAtGarageCount) {
         LocalDate lastCoverChange = policy.coverages().stream().map(Coverage::since).max(Comparator.naturalOrder())
                 .orElse(policy.startDate());
         int days = (int) Math.max(0, ChronoUnit.DAYS.between(lastCoverChange, incidentDate));
         return new FraudCase(incidentType, incidentDate, estimate.total(), days, damage.consistentWithDescription(),
-                estimate.consistent(), previousClaimsCount);
+                estimate.consistent(), previousClaimsCount, suspiciousClaimsAtGarageCount);
     }
 }

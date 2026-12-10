@@ -7,12 +7,19 @@ import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import org.acme.api.claims.IncidentType;
+import org.acme.claims.ClaimEntity;
+import org.acme.claims.estimate.ExtractedEstimate;
 import org.acme.claims.fraud.FraudCase;
+import org.acme.claims.fraud.FraudLevel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -208,6 +215,51 @@ class ClaimAssessmentTest {
         assertThat(frauds.cases()).hasSize(2);
         assertThat(frauds.cases().get(1).previousClaimsCount())
                 .isEqualTo(frauds.cases().get(0).previousClaimsCount() + 1);
+    }
+
+    @Test
+    void theFraudAgentReceivesTheCountOfSuspiciousEarlierClaimsAtTheGarage() {
+        estimates.respondWith(new ExtractedEstimate("Garage Assessed", "AB-123-CD", List.of(),
+                new BigDecimal("5100.00"), "EUR", true));
+        Instant before = Instant.now().minusSeconds(60);
+        QuarkusTransaction.requiringNew().run(() -> {
+            persistScored("garage assessed ", FraudLevel.MEDIUM, before);
+            persistScored(" GARAGE ASSESSED", FraudLevel.HIGH, before.plusSeconds(1));
+            persistScored("Garage Assessed", FraudLevel.LOW, before.plusSeconds(2));
+            persistScored("Garage Elsewhere", FraudLevel.HIGH, before.plusSeconds(3));
+        });
+        UUID id = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
+        awaitEnd(id);
+
+        assertThat(frauds.cases()).hasSize(1);
+        assertThat(frauds.cases().getFirst().suspiciousClaimsAtGarageCount()).isEqualTo(2);
+    }
+
+    private static void persistScored(String garage, FraudLevel level, Instant registeredAt) {
+        ClaimEntity claim = new ClaimEntity();
+        claim.policyNumber = "SCORED-POLICY";
+        claim.registeredAt = registeredAt;
+        claim.incidentDate = LocalDate.of(2026, 11, 20);
+        claim.incidentType = IncidentType.HAIL;
+        claim.description = "Hail damage";
+        claim.status = ClaimStatus.AWAITING_ADJUSTER;
+        claim.garageName = garage;
+        claim.fraudLevel = level;
+        claim.persist();
+    }
+
+    @Test
+    void theGarageAndFraudLevelOfAProposedClaimAreStoredForLaterClaims() {
+        estimates.respondWith(new ExtractedEstimate("Garage Stored", "AB-123-CD", List.of(),
+                new BigDecimal("5100.00"), "EUR", true));
+        UUID first = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
+        awaitEnd(first);
+        UUID second = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
+        awaitEnd(second);
+
+        assertThat(frauds.cases()).hasSize(2);
+        assertThat(frauds.cases().get(0).suspiciousClaimsAtGarageCount()).isZero();
+        assertThat(frauds.cases().get(1).suspiciousClaimsAtGarageCount()).isEqualTo(1);
     }
 
     @Test

@@ -4,6 +4,7 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.IncidentType;
+import org.acme.claims.fraud.FraudLevel;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -86,5 +87,60 @@ class ClaimEntityTest {
             assertThat(cause).as("an OptimisticLockException in the cause chain of %s", error).isNotNull();
         });
         assertThat(statusOf(id)).isEqualTo(ClaimStatus.ASSESSING);
+    }
+
+    private static UUID storeAt(String garage, FraudLevel level, Instant registeredAt) {
+        return QuarkusTransaction.requiringNew().call(() -> {
+            ClaimEntity claim = new ClaimEntity();
+            claim.policyNumber = "GARAGE-POLICY";
+            claim.registeredAt = registeredAt;
+            claim.incidentDate = LocalDate.of(2026, 11, 20);
+            claim.incidentType = IncidentType.HAIL;
+            claim.description = "Hail damage";
+            claim.status = ClaimStatus.AWAITING_ADJUSTER;
+            claim.garageName = garage;
+            claim.fraudLevel = level;
+            claim.persist();
+            return claim.id;
+        });
+    }
+
+    private static int countSuspicious(UUID claimId, String garage) {
+        return QuarkusTransaction.requiringNew().call(() -> ClaimEntity.countSuspiciousAtGarage(claimId, garage));
+    }
+
+    @Test
+    void mediumAndHighClaimsAtTheSameGarageAreCountedIgnoringCaseAndSpaces() {
+        storeAt("Carrosserie Martin", FraudLevel.MEDIUM, T0);
+        storeAt("Carrosserie Martin", FraudLevel.HIGH, T0.plusSeconds(1));
+        UUID current = storeAt(null, null, T0.plusSeconds(10));
+
+        assertThat(countSuspicious(current, "carrosserie martin ")).isEqualTo(2);
+    }
+
+    @Test
+    void lowClaimsAtTheGarageAndHighClaimsAtAnotherGarageAreNotCounted() {
+        storeAt("Garage Low", FraudLevel.LOW, T0);
+        storeAt("Garage Low", FraudLevel.LOW, T0.plusSeconds(1));
+        storeAt("Garage Other", FraudLevel.HIGH, T0.plusSeconds(2));
+        UUID current = storeAt(null, null, T0.plusSeconds(10));
+
+        assertThat(countSuspicious(current, "Garage Low")).isZero();
+    }
+
+    @Test
+    void aSuspiciousClaimRegisteredAfterTheAssessedClaimIsNotCounted() {
+        UUID current = storeAt(null, null, T0);
+        storeAt("Garage Late", FraudLevel.HIGH, T0.plusSeconds(10));
+
+        assertThat(countSuspicious(current, "Garage Late")).isZero();
+    }
+
+    @Test
+    void claimsWithoutAFraudLevelAreNotCounted() {
+        storeAt("Garage Unscored", null, T0);
+        UUID current = storeAt(null, null, T0.plusSeconds(10));
+
+        assertThat(countSuspicious(current, "Garage Unscored")).isZero();
     }
 }
