@@ -19,7 +19,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -91,6 +93,22 @@ class AdjusterQueuePagingTest {
         List<UUID> ids = registerThree();
 
         assertThat(page("")).containsExactly(ids.get(0), ids.get(1));
+    }
+
+    @Test
+    void ac1TheQueueIsOrderedByRegisteredAtThenByIdWhateverTheInsertionOrder() {
+        List<UUID> ids = registerThree();
+        Instant base = Instant.parse("2026-11-21T10:00:00Z");
+        QuarkusTransaction.requiringNew().run(() -> {
+            ClaimEntity.<ClaimEntity>findById(ids.get(0)).registeredAt = base.plusSeconds(60);
+            ClaimEntity.<ClaimEntity>findById(ids.get(1)).registeredAt = base;
+            ClaimEntity.<ClaimEntity>findById(ids.get(2)).registeredAt = base;
+        });
+        // The database compares UUIDs byte by byte, which is the order of their lowercase hex text.
+        List<UUID> tied = ids.subList(1, 3).stream().sorted(Comparator.comparing(UUID::toString)).toList();
+
+        assertThat(page("")).containsExactly(tied.get(0), tied.get(1));
+        assertThat(page("?page=1")).containsExactly(ids.get(0));
     }
 
     @Test
