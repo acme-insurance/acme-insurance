@@ -14,6 +14,7 @@ import org.acme.claims.assessment.StubCustomerViewAgent;
 import org.acme.claims.assessment.StubDamageAssessor;
 import org.acme.claims.assessment.StubEstimateExtractor;
 import org.acme.claims.assessment.StubFraudScorer;
+import org.acme.claims.assessment.StubPolicyService;
 import org.acme.claims.estimate.EstimateLineItem;
 import org.acme.claims.estimate.ExtractedEstimate;
 import org.acme.claims.fraud.FraudAssessment;
@@ -51,6 +52,9 @@ class AdjusterQueueTest {
     @Inject
     StubCustomerViewAgent customers;
 
+    @Inject
+    StubPolicyService policies;
+
     @BeforeEach
     @AfterEach
     void reset() {
@@ -58,6 +62,7 @@ class AdjusterQueueTest {
         frauds.reset();
         damages.reset();
         customers.reset();
+        policies.reset();
         QuarkusTransaction.requiringNew().run(() ->
                 ClaimEntity.<ClaimEntity>listAll().forEach(ClaimEntity::delete));
     }
@@ -133,5 +138,33 @@ class AdjusterQueueTest {
     @Test
     void theQueueIsEmptyWhenNoClaimAwaitsAnAdjuster() {
         assertThat(queue()).isEmpty();
+    }
+
+    private void deniedCoverageForAHighValueCustomerWithLowFraudAndSmallAmount() {
+        policies.denyCoverage();
+        frauds.respondWith(new FraudAssessment(FraudLevel.LOW, List.of(), "No signal."));
+    }
+
+    @Test
+    void aDeniedCoverageForAHighValueCustomerAwaitsAnAdjusterWithTheReason() {
+        deniedCoverageForAHighValueCustomerWithLowFraudAndSmallAmount();
+        UUID id = register();
+
+        assertThat(awaitRouted(id)).isEqualTo(ClaimStatus.AWAITING_ADJUSTER);
+        assertThat(storedReasons(id)).containsExactly("high value customer and coverage denied");
+    }
+
+    @Test
+    void theQueueListsAClaimWithDeniedCoverageAndItsReason() {
+        deniedCoverageForAHighValueCustomerWithLowFraudAndSmallAmount();
+        UUID id = register();
+        awaitRouted(id);
+
+        List<AdjusterClaimResponse> claims = queue();
+
+        assertThat(claims).hasSize(1);
+        assertThat(claims.getFirst().id()).isEqualTo(id);
+        assertThat(claims.getFirst().valueTier()).isEqualTo("HIGH");
+        assertThat(claims.getFirst().routingReasons()).containsExactly("high value customer and coverage denied");
     }
 }
