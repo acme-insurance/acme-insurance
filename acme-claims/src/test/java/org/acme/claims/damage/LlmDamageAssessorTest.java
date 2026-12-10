@@ -160,4 +160,28 @@ class LlmDamageAssessorTest {
         assertThatThrownBy(() -> assessor(() -> answer).assess(DESCRIPTION, photos(3)))
                 .isInstanceOf(DamageAssessmentException.class);
     }
+
+    @Test
+    void failsWhenTheAnswerMissesTheDamageType() {
+        String answer = HAIL.replace("\"damageType\":\"HAIL\",", "");
+
+        assertThatThrownBy(() -> assessor(() -> answer).assess(DESCRIPTION, photos(3)))
+                .isInstanceOf(DamageAssessmentException.class);
+    }
+
+    @Test
+    void failsWhenTheAnswerMissesTheSeverity() {
+        String answer = HAIL.replace("\"severity\":\"MODERATE\",", "");
+
+        assertThatThrownBy(() -> assessor(() -> answer).assess(DESCRIPTION, photos(3)))
+                .isInstanceOf(DamageAssessmentException.class);
+    }
+
+    @Test
+    void failsWhenTheAnswerMissesTheRationale() {
+        String answer = HAIL.replace("\"rationale\"", "\"other\"");
+
+        assertThatThrownBy(() -> assessor(() -> answer).assess(DESCRIPTION, photos(3)))
+                .isInstanceOf(DamageAssessmentException.class);
+    }
 }
