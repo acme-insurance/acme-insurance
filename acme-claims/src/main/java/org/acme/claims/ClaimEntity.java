@@ -128,10 +128,14 @@ public class ClaimEntity extends PanacheEntityBase {
      * @param claimId the claim to compare with
      * @param policyNumbers the policy numbers to look at
      * @return the number of earlier claims
+     * @throws IllegalArgumentException when no claim has the given id
      */
     public static int countEarlierOnPolicies(UUID claimId, List<String> policyNumbers) {
         ClaimEntity claim = findById(claimId);
-        if (claim == null || policyNumbers.isEmpty()) {
+        if (claim == null) {
+            throw new IllegalArgumentException("No claim with id " + claimId);
+        }
+        if (policyNumbers.isEmpty()) {
             return 0;
         }
         return (int) count("policyNumber in ?1 and registeredAt < ?2", policyNumbers, claim.registeredAt);
