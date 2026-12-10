@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -66,6 +67,42 @@ class ClaimResourceTest {
         assertThat(read.description()).isEqualTo("Hail dented the roof of my car");
         assertThat(read.documentIds()).containsExactly("doc-1", "doc-2");
         assertThat(read.status()).isNotNull();
+    }
+
+    /**
+     * Proposals stored before the fraud and customer steps existed have only estimate, damage and coverage.
+     */
+    @Test
+    void aProposalStoredWithoutFraudAndCustomerReadsBackWithNullForBoth() {
+        String oldProposal = """
+                {"estimate":{"garageName":"Garage Dupont","vehiclePlate":"AB-123-CD","lineItems":[],"total":1200.00,
+                "currency":"EUR","consistent":true,"rationale":"Totals match"},
+                "damage":{"damageType":"HAIL","severity":"MEDIUM","affectedParts":["roof"],
+                "consistentWithDescription":true,"rationale":"Matches the description"},
+                "coverage":{"covered":true,"payableAmount":1000.00,"deductible":200.00,"rationale":"Hail is covered"}}
+                """;
+        UUID id = QuarkusTransaction.requiringNew().call(() -> {
+            ClaimEntity claim = new ClaimEntity();
+            claim.policyNumber = "POL-123";
+            claim.registeredAt = Instant.now();
+            claim.incidentDate = LocalDate.now().minusDays(2);
+            claim.incidentType = IncidentType.HAIL;
+            claim.description = "Hail dented the roof of my car";
+            claim.status = ClaimStatus.READY_FOR_AUTO_DECISION;
+            claim.proposalJson = oldProposal;
+            claim.persist();
+            return claim.id;
+        });
+
+        Response response = given().when().get("/claims/{id}", id);
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        ClaimResponse read = response.as(ClaimResponse.class);
+        assertThat(read.proposal().estimate().garageName()).isEqualTo("Garage Dupont");
+        assertThat(read.proposal().damage().damageType()).isEqualTo("HAIL");
+        assertThat(read.proposal().coverage().covered()).isTrue();
+        assertThat(read.proposal().fraud()).isNull();
+        assertThat(read.proposal().customer()).isNull();
     }
 
     @Test
