@@ -19,7 +19,7 @@ public interface ClaimService {
     Optional<ClaimResponse> find(UUID id);
 
     /**
-     * Stores the adjuster's approval of a claim that awaits an adjuster.
+     * Stores the adjuster's approval or rejection of a claim that awaits an adjuster.
      *
      * @param id the claim id
      * @param request the decision

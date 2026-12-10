@@ -116,7 +116,7 @@ public class ClaimEntity extends PanacheEntityBase {
     public ClaimOutcome decisionOutcome;
 
     /**
-     * The decided amount in euros, {@code null} until the claim is decided.
+     * The decided amount in euros, {@code null} until the claim is decided and for a rejection.
      */
     @Column(precision = 12, scale = 2)
     public BigDecimal decisionAmount;

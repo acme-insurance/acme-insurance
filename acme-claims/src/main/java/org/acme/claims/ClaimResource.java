@@ -43,7 +43,7 @@ public class ClaimResource {
     }
 
     /**
-     * Stores the adjuster's decision. Only {@code APPROVED} is handled for now.
+     * Stores the adjuster's decision. An approval carries an amount, a rejection does not.
      *
      * @param id the claim id
      * @param request the decision
@@ -52,8 +52,12 @@ public class ClaimResource {
     @POST
     @Path("{id}/decision")
     public ClaimResponse decide(@PathParam("id") UUID id, @Valid @NotNull DecisionRequest request) {
-        if (request.outcome() != ClaimOutcome.APPROVED) {
-            throw new BadRequestException("Only the APPROVED outcome is handled");
+        boolean approved = request.outcome() == ClaimOutcome.APPROVED;
+        if (approved && request.amount() == null) {
+            throw new BadRequestException("An approval needs an amount");
+        }
+        if (!approved && request.amount() != null) {
+            throw new BadRequestException("A rejection has no amount");
         }
         return claims.decide(id, request);
     }
