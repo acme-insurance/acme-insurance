@@ -3,12 +3,17 @@ package org.acme.claims;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.signals.Signal;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.ws.rs.ClientErrorException;
+import jakarta.ws.rs.NotFoundException;
+import jakarta.ws.rs.core.Response;
 import org.acme.api.claims.AdjusterClaimResponse;
 import org.acme.claims.routing.AdjusterQueueConfig;
 import org.acme.api.claims.AssessmentFailure;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
+import org.acme.api.claims.DecisionRequest;
+import org.acme.api.claims.DecisionResponse;
 import org.acme.api.claims.ProposalResponse;
 import tools.jackson.databind.ObjectMapper;
 
@@ -57,6 +62,26 @@ public class PersistentClaimService implements ClaimService {
                 .map(this::toAdjusterResponse).toList());
     }
 
+    @Override
+    public ClaimResponse decide(UUID id, DecisionRequest request) {
+        return QuarkusTransaction.requiringNew().call(() -> {
+            ClaimEntity claim = ClaimEntity.findForDecision(id);
+            if (claim == null) {
+                throw new NotFoundException();
+            }
+            if (claim.status != ClaimStatus.AWAITING_ADJUSTER) {
+                throw new ClientErrorException("The claim does not await an adjuster", Response.Status.CONFLICT);
+            }
+            claim.status = ClaimStatus.APPROVED;
+            claim.decisionOutcome = request.outcome();
+            claim.decisionAmount = request.amount();
+            claim.decisionAdjuster = request.adjuster();
+            claim.decisionRationale = request.rationale();
+            claim.decidedAt = clock.instant();
+            return toResponse(claim);
+        });
+    }
+
     private AdjusterClaimResponse toAdjusterResponse(ClaimEntity claim) {
         ProposalResponse proposal = mapper.readValue(claim.proposalJson, ProposalResponse.class);
         return new AdjusterClaimResponse(claim.id, proposal.coverage().payableAmount(), proposal.fraud().level(),
@@ -81,7 +106,10 @@ public class PersistentClaimService implements ClaimService {
                 : mapper.readValue(claim.proposalJson, ProposalResponse.class);
         AssessmentFailure failure = claim.failureStep == null ? null
                 : new AssessmentFailure(claim.failureStep, claim.failureReason);
+        DecisionResponse decision = claim.decisionOutcome == null ? null
+                : new DecisionResponse(claim.decisionOutcome, claim.decisionAmount, claim.decisionAdjuster,
+                        claim.decisionRationale, claim.decidedAt);
         return new ClaimResponse(claim.id, claim.policyNumber, claim.incidentDate, claim.incidentType,
-                claim.description, List.copyOf(claim.documentIds), claim.status, proposal, failure);
+                claim.description, List.copyOf(claim.documentIds), claim.status, proposal, failure, decision);
     }
 }
