@@ -194,4 +194,29 @@ class ClaimEntityTest {
 
         assertThat(countSuspicious(current, "Garage Unscored")).isZero();
     }
+
+    @Test
+    void aMissingClaimFailsTheSuspiciousCount() {
+        UUID missing = UUID.randomUUID();
+
+        assertThatThrownBy(() -> countSuspicious(missing, "Garage Missing"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(missing.toString());
+    }
+
+    @Test
+    void aMissingClaimFailsTheSuspiciousCountWithoutAGarageName() {
+        UUID missing = UUID.randomUUID();
+
+        assertThatThrownBy(() -> countSuspicious(missing, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(missing.toString());
+    }
+
+    @Test
+    void anExistingClaimWithoutAGarageNameHasNoSuspiciousClaims() {
+        UUID current = storeAt(null, null, T0);
+
+        assertThat(countSuspicious(current, null)).isZero();
+    }
 }
