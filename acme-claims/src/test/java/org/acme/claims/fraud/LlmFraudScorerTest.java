@@ -1,5 +1,6 @@
 package org.acme.claims.fraud;
 
+import org.acme.api.claims.FraudLevel;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 

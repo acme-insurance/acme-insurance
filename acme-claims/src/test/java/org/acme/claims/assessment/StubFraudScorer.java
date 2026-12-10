@@ -4,7 +4,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
 import org.acme.claims.fraud.FraudAssessment;
 import org.acme.claims.fraud.FraudCase;
-import org.acme.claims.fraud.FraudLevel;
+import org.acme.api.claims.FraudLevel;
 import org.acme.claims.fraud.FraudScorer;
 
 import java.util.List;

@@ -4,7 +4,7 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.IncidentType;
-import org.acme.claims.fraud.FraudLevel;
+import org.acme.api.claims.FraudLevel;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;

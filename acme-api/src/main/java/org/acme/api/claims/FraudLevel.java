@@ -1,4 +1,4 @@
-package org.acme.claims.fraud;
+package org.acme.api.claims;
 
 /**
  * How suspicious a claim looks.
