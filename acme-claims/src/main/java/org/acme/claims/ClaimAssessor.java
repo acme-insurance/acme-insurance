@@ -26,6 +26,8 @@ import org.acme.claims.fraud.FraudCaseBuilder;
 import org.acme.claims.fraud.FraudScorer;
 import org.acme.claims.policy.Policy;
 import org.acme.claims.policy.PolicyService;
+import org.acme.claims.routing.ClaimRouter;
+import org.acme.claims.routing.RoutingDecision;
 import org.jboss.logging.Logger;
 import tools.jackson.databind.ObjectMapper;
 
@@ -81,11 +83,12 @@ public class ClaimAssessor {
     private final CoverageChecker coverageChecker;
     private final FraudScorer fraudScorer;
     private final CustomerViewAgent customerViewAgent;
+    private final ClaimRouter router;
     private final ObjectMapper mapper;
 
     public ClaimAssessor(DocumentService documents, PolicyService policies, EstimateExtractor extractor,
             DamageAssessor damageAssessor, CoverageChecker coverageChecker, FraudScorer fraudScorer,
-            CustomerViewAgent customerViewAgent, ObjectMapper mapper) {
+            CustomerViewAgent customerViewAgent, ClaimRouter router, ObjectMapper mapper) {
         this.documents = documents;
         this.policies = policies;
         this.extractor = extractor;
@@ -93,12 +96,13 @@ public class ClaimAssessor {
         this.coverageChecker = coverageChecker;
         this.fraudScorer = fraudScorer;
         this.customerViewAgent = customerViewAgent;
+        this.router = router;
         this.mapper = mapper;
     }
 
     /**
-     * Assesses a claim: {@code REGISTERED} to {@code ASSESSING}, then to {@code PROPOSED} or
-     * {@code ASSESSMENT_FAILED}. Does nothing when the claim is unknown or already taken.
+     * Assesses a claim: {@code REGISTERED} to {@code ASSESSING}, then, once the proposal is built and routed,
+     * to {@code AWAITING_ADJUSTER}, {@code READY_FOR_AUTO_DECISION} or {@code ASSESSMENT_FAILED}. Does nothing when the claim is unknown or already taken.
      *
      * @param claimId the id of the claim
      */
@@ -110,8 +114,11 @@ public class ClaimAssessor {
         try {
             ProposalResponse proposal = propose(claim);
             String json = mapper.writeValueAsString(proposal);
-            QuarkusTransaction.requiringNew().run(() -> finish(claimId, ClaimStatus.PROPOSED, json, null, null));
-            LOG.infof("Claim %s proposed", claimId);
+            RoutingDecision routing = router.route(proposal);
+            ClaimStatus status = routing.toAdjuster() ? ClaimStatus.AWAITING_ADJUSTER
+                    : ClaimStatus.READY_FOR_AUTO_DECISION;
+            QuarkusTransaction.requiringNew().run(() -> finish(claimId, status, json, routing.reasons(), null, null));
+            LOG.infof("Claim %s proposed and routed to %s", claimId, status);
         } catch (StepFailure failure) {
             fail(claimId, failure);
         } catch (Exception e) {
@@ -122,7 +129,7 @@ public class ClaimAssessor {
 
     private static void fail(UUID claimId, StepFailure failure) {
         QuarkusTransaction.requiringNew().run(() -> finish(claimId, ClaimStatus.ASSESSMENT_FAILED, null,
-                failure.step, failure.getMessage()));
+                List.of(), failure.step, failure.getMessage()));
         LOG.warnf("Claim %s assessment failed at step %s", claimId, failure.step);
     }
 
@@ -136,10 +143,12 @@ public class ClaimAssessor {
                 List.copyOf(claim.documentIds));
     }
 
-    private static void finish(UUID claimId, ClaimStatus status, String proposalJson, String step, String reason) {
+    private static void finish(UUID claimId, ClaimStatus status, String proposalJson,
+            List<String> routingReasons, String step, String reason) {
         ClaimEntity claim = ClaimEntity.findById(claimId);
         claim.status = status;
         claim.proposalJson = proposalJson;
+        claim.routingReasons = new ArrayList<>(routingReasons);
         claim.failureStep = step;
         claim.failureReason = reason;
     }

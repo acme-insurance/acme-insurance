@@ -10,6 +10,8 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.IncidentType;
@@ -51,7 +53,7 @@ public class ClaimEntity extends PanacheEntityBase {
     public String description;
 
     @ElementCollection
-    @CollectionTable(name = "claim_document", joinColumns = @jakarta.persistence.JoinColumn(name = "claim_id"))
+    @CollectionTable(name = "claim_document", joinColumns = @JoinColumn(name = "claim_id"))
     @Column(name = "document_id", nullable = false, length = 100)
     public List<String> documentIds = new ArrayList<>();
 
@@ -64,6 +66,15 @@ public class ClaimEntity extends PanacheEntityBase {
      */
     @Column(length = 20000)
     public String proposalJson;
+
+    /**
+     * Why the claim goes to an adjuster, in the order of the routing rules. Empty for an automatic decision.
+     */
+    @ElementCollection
+    @CollectionTable(name = "claim_routing_reason", joinColumns = @JoinColumn(name = "claim_id"))
+    @OrderColumn(name = "position")
+    @Column(name = "reason", nullable = false, length = 200)
+    public List<String> routingReasons = new ArrayList<>();
 
     @Column(length = 100)
     public String failureStep;
@@ -84,5 +95,14 @@ public class ClaimEntity extends PanacheEntityBase {
             return 0;
         }
         return (int) count("policyNumber in ?1 and registeredAt < ?2", policyNumbers, claim.registeredAt);
+    }
+
+    /**
+     * Lists the claims that wait for an adjuster, in no particular order.
+     *
+     * @return the claims, empty when there are none
+     */
+    public static List<ClaimEntity> awaitingAdjuster() {
+        return list("status", ClaimStatus.AWAITING_ADJUSTER);
     }
 }

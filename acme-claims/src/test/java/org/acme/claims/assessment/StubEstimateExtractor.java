@@ -30,6 +30,7 @@ public class StubEstimateExtractor implements EstimateExtractor {
 
     private volatile RuntimeException failure;
     private volatile CountDownLatch gate;
+    private volatile ExtractedEstimate answer = MARIE;
 
     /**
      * Makes every following call throw.
@@ -38,6 +39,15 @@ public class StubEstimateExtractor implements EstimateExtractor {
      */
     public void failWith(RuntimeException failure) {
         this.failure = failure;
+    }
+
+    /**
+     * Makes every following call answer the given estimate.
+     *
+     * @param answer what to answer
+     */
+    public void respondWith(ExtractedEstimate answer) {
+        this.answer = answer;
     }
 
     /**
@@ -55,6 +65,7 @@ public class StubEstimateExtractor implements EstimateExtractor {
     public void reset() {
         failure = null;
         gate = null;
+        answer = MARIE;
     }
 
     @Override
@@ -73,6 +84,6 @@ public class StubEstimateExtractor implements EstimateExtractor {
         if (failure != null) {
             throw failure;
         }
-        return MARIE;
+        return answer;
     }
 }

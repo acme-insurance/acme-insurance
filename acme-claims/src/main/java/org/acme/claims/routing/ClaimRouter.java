@@ -1,0 +1,44 @@
+package org.acme.claims.routing;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import org.acme.api.claims.ProposalResponse;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Decides whether a proposal goes to the adjuster or to an automatic decision.
+ */
+@ApplicationScoped
+public class ClaimRouter {
+
+    private final RoutingConfig config;
+
+    public ClaimRouter(RoutingConfig config) {
+        this.config = config;
+    }
+
+    /**
+     * Routes a proposal.
+     *
+     * @param proposal the proposal of the assessment
+     * @return the decision with its reasons
+     */
+    public RoutingDecision route(ProposalResponse proposal) {
+        List<String> reasons = new ArrayList<>();
+        String fraudLevel = proposal.fraud().level();
+        if ("MEDIUM".equals(fraudLevel) || "HIGH".equals(fraudLevel)) {
+            reasons.add("fraud level " + fraudLevel);
+        }
+        BigDecimal threshold = config.amountThreshold();
+        if (proposal.coverage().payableAmount().compareTo(threshold) > 0) {
+            reasons.add(String.format(Locale.ROOT, "amount above %,.2f EUR", threshold));
+        }
+        if ("HIGH".equals(proposal.customer().valueTier()) && !proposal.coverage().covered()) {
+            reasons.add("high value customer and coverage denied");
+        }
+        return new RoutingDecision(!reasons.isEmpty(), reasons);
+    }
+}
