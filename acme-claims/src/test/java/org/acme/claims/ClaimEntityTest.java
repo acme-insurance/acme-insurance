@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @QuarkusTest
 class ClaimEntityTest {
@@ -61,6 +62,31 @@ class ClaimEntityTest {
         UUID later = store("EARLIER-3A", T0.plusSeconds(10));
 
         assertThat(countEarlier(later, List.of("EARLIER-3A", "EARLIER-3B"))).isEqualTo(2);
+    }
+
+    private static ClaimStatus statusOf(UUID id) {
+        return QuarkusTransaction.requiringNew().call(() -> ((ClaimEntity) ClaimEntity.findById(id)).status);
+    }
+
+    @Test
+    void theSecondOfTwoConcurrentStatusChangesFailsWithAnOptimisticLockError() {
+        UUID id = store("LOCK-1", T0);
+
+        assertThatThrownBy(() -> QuarkusTransaction.requiringNew().run(() -> {
+            ClaimEntity second = ClaimEntity.findById(id);
+            QuarkusTransaction.requiringNew().run(() -> {
+                ClaimEntity first = ClaimEntity.findById(id);
+                first.status = ClaimStatus.ASSESSING;
+            });
+            second.status = ClaimStatus.ASSESSMENT_FAILED;
+        })).satisfies(error -> {
+            Throwable cause = error;
+            while (cause != null && !(cause instanceof jakarta.persistence.OptimisticLockException)) {
+                cause = cause.getCause();
+            }
+            assertThat(cause).as("an OptimisticLockException in the cause chain of %s", error).isNotNull();
+        });
+        assertThat(statusOf(id)).isEqualTo(ClaimStatus.ASSESSING);
     }
 
     private static UUID storeAt(String garage, FraudLevel level, Instant registeredAt) {

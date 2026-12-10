@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Test double for the estimate agent: Marie's estimate by default, or a failure, or a wait on a gate.
@@ -28,6 +29,7 @@ public class StubEstimateExtractor implements EstimateExtractor {
                     new EstimateLineItem("Labour (14 h)", new BigDecimal("1200.00"))),
             new BigDecimal("5100.00"), "EUR", true);
 
+    private final AtomicInteger calls = new AtomicInteger();
     private volatile RuntimeException failure;
     private volatile CountDownLatch gate;
     private volatile ExtractedEstimate answer = MARIE;
@@ -60,16 +62,27 @@ public class StubEstimateExtractor implements EstimateExtractor {
     }
 
     /**
+     * Counts the calls since the last reset.
+     *
+     * @return the number of calls
+     */
+    public int calls() {
+        return calls.get();
+    }
+
+    /**
      * Restores the default behaviour.
      */
     public void reset() {
         failure = null;
         gate = null;
         answer = MARIE;
+        calls.set(0);
     }
 
     @Override
     public ExtractedEstimate extract(String estimateText) {
+        calls.incrementAndGet();
         CountDownLatch waiting = gate;
         if (waiting != null) {
             try {

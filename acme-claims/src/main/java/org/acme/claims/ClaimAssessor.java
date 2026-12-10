@@ -2,6 +2,7 @@ package org.acme.claims;
 
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.OptimisticLockException;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.CoverageStep;
 import org.acme.api.claims.CustomerStep;
@@ -108,7 +109,16 @@ public class ClaimAssessor {
      * @param claimId the id of the claim
      */
     public void assess(UUID claimId) {
-        Snapshot claim = QuarkusTransaction.requiringNew().call(() -> start(claimId));
+        Snapshot claim;
+        try {
+            claim = QuarkusTransaction.requiringNew().call(() -> start(claimId));
+        } catch (RuntimeException e) {
+            if (isLockFailure(e)) {
+                LOG.infof("Claim %s was taken by another assessment", claimId);
+                return;
+            }
+            throw e;
+        }
         if (claim == null) {
             return;
         }
@@ -127,6 +137,15 @@ public class ClaimAssessor {
             LOG.errorf("Claim %s assessment failed unexpectedly: %s", claimId, e.getClass().getName());
             fail(claimId, new StepFailure(STEP_PROPOSAL, "The proposal could not be built"));
         }
+    }
+
+    private static boolean isLockFailure(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof OptimisticLockException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static FraudLevel fraudLevelOf(ProposalResponse proposal) {
