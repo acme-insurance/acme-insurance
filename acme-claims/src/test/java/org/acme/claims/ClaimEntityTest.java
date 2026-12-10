@@ -64,6 +64,41 @@ class ClaimEntityTest {
         assertThat(countEarlier(later, List.of("EARLIER-3A", "EARLIER-3B"))).isEqualTo(2);
     }
 
+    /**
+     * Stores two claims with the same registration instant and returns their ids, the lower id first. The
+     * order is the database order of the id column, read back with {@code order by id}.
+     */
+    private static List<UUID> storeTiedPair(String policyNumber) {
+        store(policyNumber, T0);
+        store(policyNumber, T0);
+        return QuarkusTransaction.requiringNew().call(() -> ClaimEntity
+                .<ClaimEntity>find("policyNumber = ?1 order by id", policyNumber).list().stream()
+                .map(claim -> claim.id).toList());
+    }
+
+    @Test
+    void ofTwoClaimsRegisteredAtTheSameInstantTheLowerIdHasNoEarlierClaim() {
+        List<UUID> ids = storeTiedPair("TIE-1");
+
+        assertThat(countEarlier(ids.get(0), List.of("TIE-1"))).isZero();
+    }
+
+    @Test
+    void ofTwoClaimsRegisteredAtTheSameInstantTheHigherIdHasOneEarlierClaim() {
+        List<UUID> ids = storeTiedPair("TIE-2");
+
+        assertThat(countEarlier(ids.get(1), List.of("TIE-2"))).isEqualTo(1);
+    }
+
+    @Test
+    void aTiedClaimDoesNotChangeTheCountOfClaimsWithDifferentInstants() {
+        UUID earlier = store("TIE-3", T0.minusSeconds(10));
+        UUID later = store("TIE-3", T0.plusSeconds(10));
+
+        assertThat(countEarlier(earlier, List.of("TIE-3"))).isZero();
+        assertThat(countEarlier(later, List.of("TIE-3"))).isEqualTo(1);
+    }
+
     @Test
     void aMissingClaimFailsWithItsIdInTheMessage() {
         UUID missing = UUID.randomUUID();

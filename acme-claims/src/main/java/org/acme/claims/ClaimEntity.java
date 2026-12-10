@@ -123,7 +123,9 @@ public class ClaimEntity extends PanacheEntityBase {
     }
 
     /**
-     * Counts the claims on the given policies that were registered before one claim.
+     * Counts the claims on the given policies that were registered before one claim. Claims registered at the
+     * same instant are ordered by the database order of their id, so exactly one of two tied claims counts the
+     * other.
      *
      * @param claimId the claim to compare with
      * @param policyNumbers the policy numbers to look at
@@ -138,7 +140,8 @@ public class ClaimEntity extends PanacheEntityBase {
         if (policyNumbers.isEmpty()) {
             return 0;
         }
-        return (int) count("policyNumber in ?1 and registeredAt < ?2", policyNumbers, claim.registeredAt);
+        return (int) count("policyNumber in ?1 and (registeredAt < ?2 or (registeredAt = ?2 and id < ?3))",
+                policyNumbers, claim.registeredAt, claim.id);
     }
 
     /**
