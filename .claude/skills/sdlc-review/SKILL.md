@@ -33,6 +33,8 @@ allowed-tools: Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr checkout:*), B
 
 ### Output
 
+The JSON object goes at the end of your last message. Do not write it in an earlier message and then add a summary after it.
+
 End with exactly one JSON object and nothing after it:
 
 ```json

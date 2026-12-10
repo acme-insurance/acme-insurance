@@ -14,8 +14,11 @@ import java.util.List;
 @ApplicationScoped
 public class Isx {
 
-    /** text is the agent's final message; cost is in US dollars; raw is the file holding claude's whole answer. */
-    public record Result(String text, double cost, Path raw) {
+    /**
+     * text is every assistant text block of the run; cost is in US dollars; raw is the file holding claude's whole
+     * answer; failure is null when the run ended normally, otherwise why it did not.
+     */
+    public record Result(String text, double cost, Path raw, String failure) {
     }
 
     private final Shell shell;
@@ -36,11 +39,11 @@ public class Isx {
             // the instance is destroyed after the run, so nothing is left to reap.
             var out = shell.run(config.stageTimeout(), null, List.of("isx", "exec", name, "--", "bash", "-lc",
                     "export TESTCONTAINERS_RYUK_DISABLED=true && git pull -q --ff-only"
-                            + " && claude -p '/sdlc-%s %d' --output-format json --dangerously-skip-permissions"
+                            + " && claude -p '/sdlc-%s %d' --output-format stream-json --verbose --dangerously-skip-permissions"
                             .formatted(stage, number)));
             var raw = keep(name, out);
-            var result = Json.MAPPER.readTree(out);
-            return new Result(result.path("result").asString(), result.path("total_cost_usd").asDouble(), raw);
+            var parsed = Transcript.parse(out);
+            return new Result(parsed.text(), parsed.cost(), raw, parsed.failure());
         } finally {
             shell.run(Duration.ofMinutes(5), null, List.of("isx", "destroy", "--skip-confirmation", name));
         }

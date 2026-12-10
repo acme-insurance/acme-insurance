@@ -22,6 +22,8 @@ allowed-tools: Bash(gh issue view:*), Bash(gh issue edit:*), Bash(gh issue creat
 
 ### Output
 
+The JSON object goes at the end of your last message. Do not write it in an earlier message and then add a summary after it.
+
 End with exactly one JSON object and nothing after it:
 
 ```json
