@@ -196,6 +196,7 @@ class ClaimAssessmentTest {
 
         assertThat(claim.status()).isEqualTo(ClaimStatus.ASSESSMENT_FAILED);
         assertThat(claim.failure().step()).isEqualTo("coverage");
+        assertThat(claim.failure().reason()).contains("CAR-0000-0000");
         assertThat(claim.proposal()).isNull();
     }
 
