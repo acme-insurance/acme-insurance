@@ -15,9 +15,15 @@ public record CustomerStep(List<String> productsHeld, int tenureYears, ValueTier
         RetentionRisk retentionRisk, String summary) {
 
     /**
-     * Makes the products immutable and never null.
+     * Makes the products immutable and never null, and rejects a missing level.
      */
     public CustomerStep {
+        if (valueTier == null) {
+            throw new IllegalArgumentException("valueTier is required");
+        }
+        if (retentionRisk == null) {
+            throw new IllegalArgumentException("retentionRisk is required");
+        }
         productsHeld = productsHeld == null ? List.of() : List.copyOf(productsHeld);
     }
 }
