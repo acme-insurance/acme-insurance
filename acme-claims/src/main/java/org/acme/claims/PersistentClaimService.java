@@ -48,7 +48,7 @@ public class PersistentClaimService implements ClaimService {
     }
 
     @Override
-    public List<AdjusterClaimResponse> awaitingAdjuster() {
+    public List<AdjusterClaimResponse> awaitingAdjuster(int page) {
         return QuarkusTransaction.requiringNew().call(() -> ClaimEntity.awaitingAdjuster().stream()
                 .map(this::toAdjusterResponse).toList());
     }

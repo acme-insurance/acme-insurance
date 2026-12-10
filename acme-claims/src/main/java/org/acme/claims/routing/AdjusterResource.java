@@ -1,8 +1,11 @@
 package org.acme.claims.routing;
 
 import io.smallrye.common.annotation.RunOnVirtualThread;
+import jakarta.validation.constraints.Min;
+import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.QueryParam;
 import org.acme.api.claims.AdjusterClaimResponse;
 import org.acme.claims.ClaimService;
 
@@ -24,10 +27,11 @@ public class AdjusterResource {
     /**
      * Lists the claims awaiting an adjuster.
      *
+     * @param page the page number, starting at 0
      * @return the claims, empty when there are none
      */
     @GET
-    public List<AdjusterClaimResponse> awaiting() {
-        return claims.awaitingAdjuster();
+    public List<AdjusterClaimResponse> awaiting(@QueryParam("page") @DefaultValue("0") @Min(0) int page) {
+        return claims.awaitingAdjuster(page);
     }
 }
