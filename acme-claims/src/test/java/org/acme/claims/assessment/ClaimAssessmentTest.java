@@ -164,6 +164,42 @@ class ClaimAssessmentTest {
     }
 
     @Test
+    void aClaimWithOnlyImagesFailsAtTheEstimateStep() {
+        UUID id = register(List.of("DOC-IMG-1001", "DOC-IMG-1002")).as(ClaimResponse.class).id();
+
+        ClaimResponse claim = awaitEnd(id);
+
+        assertThat(claim.status()).isEqualTo(ClaimStatus.ASSESSMENT_FAILED);
+        assertThat(claim.failure().step()).isEqualTo("estimate");
+        assertThat(claim.proposal()).isNull();
+    }
+
+    @Test
+    void aClaimWithoutAnyImageFailsAtTheDamageStep() {
+        UUID id = register(List.of("DOC-EST-1001")).as(ClaimResponse.class).id();
+
+        ClaimResponse claim = awaitEnd(id);
+
+        assertThat(claim.status()).isEqualTo(ClaimStatus.ASSESSMENT_FAILED);
+        assertThat(claim.failure().step()).isEqualTo("damage");
+        assertThat(claim.proposal()).isNull();
+    }
+
+    @Test
+    void aPolicyTheServiceDoesNotKnowFailsAtTheCoverageStep() {
+        Map<String, Object> body = new java.util.HashMap<>(marie(MARIE_DOCUMENTS));
+        body.put("policyNumber", "CAR-0000-0000");
+        UUID id = given().contentType(ContentType.JSON).body(body).when().post("/claims")
+                .as(ClaimResponse.class).id();
+
+        ClaimResponse claim = awaitEnd(id);
+
+        assertThat(claim.status()).isEqualTo(ClaimStatus.ASSESSMENT_FAILED);
+        assertThat(claim.failure().step()).isEqualTo("coverage");
+        assertThat(claim.proposal()).isNull();
+    }
+
+    @Test
     void registrationReturns201WithoutWaitingForTheAssessment() {
         CountDownLatch gate = new CountDownLatch(1);
         estimates.waitFor(gate);
