@@ -111,10 +111,14 @@ public class ClaimEntity extends PanacheEntityBase {
      * @param claimId the claim to compare with
      * @param garageName the garage name extracted from the estimate
      * @return the number of earlier suspicious claims
+     * @throws IllegalArgumentException when no claim has the given id
      */
     public static int countSuspiciousAtGarage(UUID claimId, String garageName) {
         ClaimEntity claim = findById(claimId);
-        if (claim == null || garageName == null) {
+        if (claim == null) {
+            throw new IllegalArgumentException("No claim with id " + claimId);
+        }
+        if (garageName == null) {
             return 0;
         }
         return (int) count("lower(trim(garageName)) = ?1 and fraudLevel in ?2 and registeredAt < ?3",
