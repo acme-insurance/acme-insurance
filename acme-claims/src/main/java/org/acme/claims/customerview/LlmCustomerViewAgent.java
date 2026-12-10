@@ -59,12 +59,8 @@ public class LlmCustomerViewAgent implements CustomerViewAgent {
         int tenureYears = Math.max(0, Period.between(found.get().customerSince(), today).getYears());
         List<PolicyType> products = policies.stream().map(Policy::type).distinct().toList();
 
-        CustomerAssessment assessment;
-        try {
-            assessment = aiService.assess(facts(policies, tenureYears, today));
-        } catch (RuntimeException e) {
-            throw new CustomerViewException("The model call failed or its answer cannot be mapped", e);
-        }
+        CustomerAssessment assessment = calls.call(() -> aiService.assess(facts(policies, tenureYears, today)),
+                CustomerViewException::new);
         if (assessment == null || assessment.valueTier() == null || assessment.retentionRisk() == null
                 || assessment.summary() == null || assessment.summary().isBlank()) {
             throw new CustomerViewException("The model answer is incomplete");
