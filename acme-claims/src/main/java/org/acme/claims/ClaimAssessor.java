@@ -255,7 +255,7 @@ public class ClaimAssessor {
 
     private static CustomerStep toStep(CustomerView customer) {
         return new CustomerStep(customer.productsHeld().stream().map(String::valueOf).toList(),
-                customer.tenureYears(), String.valueOf(customer.valueTier()),
-                String.valueOf(customer.retentionRisk()), customer.summary());
+                customer.tenureYears(), customer.valueTier(),
+                customer.retentionRisk(), customer.summary());
     }
 }

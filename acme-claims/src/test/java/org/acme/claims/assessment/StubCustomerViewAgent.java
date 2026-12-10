@@ -4,8 +4,8 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
 import org.acme.claims.customerview.CustomerView;
 import org.acme.claims.customerview.CustomerViewAgent;
-import org.acme.claims.customerview.RetentionRisk;
-import org.acme.claims.customerview.ValueTier;
+import org.acme.api.claims.RetentionRisk;
+import org.acme.api.claims.ValueTier;
 import org.acme.claims.policy.PolicyType;
 
 import java.util.List;

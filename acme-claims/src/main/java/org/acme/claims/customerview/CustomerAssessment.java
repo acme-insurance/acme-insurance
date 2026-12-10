@@ -1,5 +1,8 @@
 package org.acme.claims.customerview;
 
+import org.acme.api.claims.RetentionRisk;
+import org.acme.api.claims.ValueTier;
+
 /**
  * The model's answer about a customer.
  *
