@@ -1,6 +1,7 @@
 package org.acme.claims;
 
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
+import io.quarkus.panache.common.Sort;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -172,12 +173,18 @@ public class ClaimEntity extends PanacheEntityBase {
     }
 
     /**
-     * Lists the claims that wait for an adjuster, in no particular order.
+     * Lists one page of the claims that wait for an adjuster, oldest registration first, ties by id.
      *
-     * @return the claims, empty when there are none
+     * @param page the page number, starting at 0
+     * @param size the number of claims on a page
+     * @return the claims of the page, empty when there are none
      */
-    public static List<ClaimEntity> awaitingAdjuster() {
-        return list("status", ClaimStatus.AWAITING_ADJUSTER);
+    public static List<ClaimEntity> awaitingAdjuster(int page, int size) {
+        if ((long) page * size > Integer.MAX_VALUE) {
+            return List.of();
+        }
+        return find("status", Sort.by("registeredAt").and("id"), ClaimStatus.AWAITING_ADJUSTER)
+                .page(page, size).list();
     }
 
     /**

@@ -30,9 +30,10 @@ public interface ClaimService {
     ClaimResponse decide(UUID id, DecisionRequest request);
 
     /**
-     * Lists the claims that wait for an adjuster.
+     * Lists one page of the claims that wait for an adjuster, oldest registration first, ties by id.
      *
-     * @return the claims, empty when there are none
+     * @param page the page number, starting at 0
+     * @return the claims of the page, empty when there are none
      */
-    List<AdjusterClaimResponse> awaitingAdjuster();
+    List<AdjusterClaimResponse> awaitingAdjuster(int page);
 }
