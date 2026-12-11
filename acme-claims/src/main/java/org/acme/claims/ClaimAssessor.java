@@ -24,7 +24,7 @@ import org.acme.claims.estimate.ExtractedEstimate;
 import org.acme.claims.fraud.FraudAssessment;
 import org.acme.claims.fraud.FraudCase;
 import org.acme.claims.fraud.FraudCaseBuilder;
-import org.acme.claims.fraud.FraudLevel;
+import org.acme.api.claims.FraudLevel;
 import org.acme.claims.fraud.FraudScorer;
 import org.acme.claims.policy.Policy;
 import org.acme.claims.policy.PolicyService;
@@ -250,7 +250,7 @@ public class ClaimAssessor {
     }
 
     private static FraudStep toStep(FraudAssessment fraud) {
-        return new FraudStep(String.valueOf(fraud.level()), fraud.signals(), fraud.rationale());
+        return new FraudStep(fraud.level(), fraud.signals(), fraud.rationale());
     }
 
     private static CustomerStep toStep(CustomerView customer) {

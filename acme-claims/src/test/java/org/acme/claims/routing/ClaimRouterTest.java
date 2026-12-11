@@ -2,6 +2,7 @@ package org.acme.claims.routing;
 
 import org.acme.api.claims.CoverageStep;
 import org.acme.api.claims.CustomerStep;
+import org.acme.api.claims.FraudLevel;
 import org.acme.api.claims.FraudStep;
 import org.acme.api.claims.ProposalResponse;
 import org.acme.api.claims.RetentionRisk;
@@ -17,7 +18,7 @@ class ClaimRouterTest {
 
     private final ClaimRouter router = new ClaimRouter(() -> new BigDecimal("2000.00"));
 
-    private static ProposalResponse proposal(String fraud, String payable, boolean covered, ValueTier tier) {
+    private static ProposalResponse proposal(FraudLevel fraud, String payable, boolean covered, ValueTier tier) {
         return new ProposalResponse(null, null,
                 new CoverageStep(covered, new BigDecimal(payable), new BigDecimal("300.00"), "rationale"),
                 new FraudStep(fraud, List.of(), "rationale"),
@@ -26,7 +27,7 @@ class ClaimRouterTest {
 
     @Test
     void mediumFraudAndAmountAboveThresholdGoToTheAdjusterWithBothReasons() {
-        RoutingDecision decision = router.route(proposal("MEDIUM", "4800.00", true, ValueTier.HIGH));
+        RoutingDecision decision = router.route(proposal(FraudLevel.MEDIUM, "4800.00", true, ValueTier.HIGH));
 
         assertThat(decision.toAdjuster()).isTrue();
         assertThat(decision.reasons()).containsExactly("fraud level MEDIUM", "amount above 2,000.00 EUR");
@@ -34,7 +35,7 @@ class ClaimRouterTest {
 
     @Test
     void lowFraudSmallAmountAndGrantedCoverageIsReadyForAutoDecision() {
-        RoutingDecision decision = router.route(proposal("LOW", "900.00", true, ValueTier.HIGH));
+        RoutingDecision decision = router.route(proposal(FraudLevel.LOW, "900.00", true, ValueTier.HIGH));
 
         assertThat(decision.toAdjuster()).isFalse();
         assertThat(decision.reasons()).isEmpty();
@@ -42,20 +43,20 @@ class ClaimRouterTest {
 
     @Test
     void highFraudGoesToTheAdjuster() {
-        RoutingDecision decision = router.route(proposal("HIGH", "100.00", true, ValueTier.LOW));
+        RoutingDecision decision = router.route(proposal(FraudLevel.HIGH, "100.00", true, ValueTier.LOW));
 
         assertThat(decision.reasons()).containsExactly("fraud level HIGH");
     }
 
     @Test
     void anAmountExactlyAtTheThresholdStaysAutomatic() {
-        assertThat(router.route(proposal("LOW", "2000.00", true, ValueTier.LOW)).toAdjuster()).isFalse();
-        assertThat(router.route(proposal("LOW", "2000.01", true, ValueTier.LOW)).toAdjuster()).isTrue();
+        assertThat(router.route(proposal(FraudLevel.LOW, "2000.00", true, ValueTier.LOW)).toAdjuster()).isFalse();
+        assertThat(router.route(proposal(FraudLevel.LOW, "2000.01", true, ValueTier.LOW)).toAdjuster()).isTrue();
     }
 
     @Test
     void aHighValueCustomerWithDeniedCoverageGoesToTheAdjuster() {
-        RoutingDecision decision = router.route(proposal("LOW", "0.00", false, ValueTier.HIGH));
+        RoutingDecision decision = router.route(proposal(FraudLevel.LOW, "0.00", false, ValueTier.HIGH));
 
         assertThat(decision.toAdjuster()).isTrue();
         assertThat(decision.reasons()).containsExactly("high value customer and coverage denied");
@@ -63,6 +64,6 @@ class ClaimRouterTest {
 
     @Test
     void aMediumValueCustomerWithDeniedCoverageIsReadyForAutoDecision() {
-        assertThat(router.route(proposal("LOW", "0.00", false, ValueTier.MEDIUM)).toAdjuster()).isFalse();
+        assertThat(router.route(proposal(FraudLevel.LOW, "0.00", false, ValueTier.MEDIUM)).toAdjuster()).isFalse();
     }
 }

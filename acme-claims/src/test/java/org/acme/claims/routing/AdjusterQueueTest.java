@@ -18,7 +18,7 @@ import org.acme.claims.assessment.StubPolicyService;
 import org.acme.claims.estimate.EstimateLineItem;
 import org.acme.claims.estimate.ExtractedEstimate;
 import org.acme.claims.fraud.FraudAssessment;
-import org.acme.claims.fraud.FraudLevel;
+import org.acme.api.claims.FraudLevel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

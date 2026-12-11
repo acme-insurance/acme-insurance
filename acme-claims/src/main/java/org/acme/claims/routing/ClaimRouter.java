@@ -1,6 +1,7 @@
 package org.acme.claims.routing;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import org.acme.api.claims.FraudLevel;
 import org.acme.api.claims.ProposalResponse;
 import org.acme.api.claims.ValueTier;
 
@@ -29,8 +30,8 @@ public class ClaimRouter {
      */
     public RoutingDecision route(ProposalResponse proposal) {
         List<String> reasons = new ArrayList<>();
-        String fraudLevel = proposal.fraud().level();
-        if ("MEDIUM".equals(fraudLevel) || "HIGH".equals(fraudLevel)) {
+        FraudLevel fraudLevel = proposal.fraud().level();
+        if (fraudLevel == FraudLevel.MEDIUM || fraudLevel == FraudLevel.HIGH) {
             reasons.add("fraud level " + fraudLevel);
         }
         BigDecimal threshold = config.amountThreshold();
