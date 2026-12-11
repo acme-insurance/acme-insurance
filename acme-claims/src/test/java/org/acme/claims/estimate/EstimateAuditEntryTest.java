@@ -66,7 +66,7 @@ class EstimateAuditEntryTest {
         assertThat(details.get("model").asString()).isEqualTo("test-model");
         assertThat(details.get("promptVersion").asString()).isEqualTo(versions.of(EstimateAgent.class));
         assertThat(details.get("input")).isEqualTo(mapper.valueToTree(java.util.Map.of("text", ESTIMATE)));
-        assertThat(details.get("output")).isEqualTo(mapper.valueToTree(AssessmentSteps.toStep(result)));
+        assertThat(details.get("output")).isEqualTo(mapper.readTree(mapper.writeValueAsString(AssessmentSteps.toStep(result))));
         assertThat(details.get("durationMs").asLong()).isBetween(0L, 5_000L);
     }
 

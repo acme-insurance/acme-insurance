@@ -1,6 +1,7 @@
 package org.acme.claims.estimate;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -10,6 +11,7 @@ import io.quarkus.virtual.threads.VirtualThreads;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.acme.audit.AuditLog;
+import org.acme.claims.AssessmentSteps;
 import org.acme.claims.llm.LlmCalls;
 import org.acme.claims.llm.LlmConfig;
 import org.acme.promptversion.PromptVersions;
@@ -24,8 +26,21 @@ public class LlmEstimateExtractor implements EstimateExtractor {
 
     private static final BigDecimal TOLERANCE = BigDecimal.ONE;
 
+    private static final String ACTOR = "EstimateAgent";
+    private static final String ACTION = "agent-call";
+
+    private record Input(String text) {
+    }
+
+    private record Details(String model, String promptVersion, Input input, Object output, long durationMs) {
+    }
+
     private final EstimateAgent agent;
     private final LlmCalls calls;
+    private final LlmConfig config;
+    private final AuditLog auditLog;
+    private final PromptVersions promptVersions;
+    private final ObjectMapper mapper;
 
     /**
      * Creates the extractor.
@@ -42,6 +57,10 @@ public class LlmEstimateExtractor implements EstimateExtractor {
             AuditLog auditLog, PromptVersions promptVersions, ObjectMapper mapper) {
         this.agent = agent;
         this.calls = new LlmCalls(config, executor);
+        this.config = config;
+        this.auditLog = auditLog;
+        this.promptVersions = promptVersions;
+        this.mapper = mapper;
     }
 
     @Override
@@ -49,11 +68,32 @@ public class LlmEstimateExtractor implements EstimateExtractor {
         if (estimateText == null || estimateText.isBlank()) {
             throw new EstimateExtractionException("The estimate text is null or blank");
         }
-        EstimateAnswer answer = callAgent(estimateText);
+        long start = System.nanoTime();
+        ExtractedEstimate estimate;
         try {
-            return map(answer);
+            estimate = map(callAgent(estimateText));
         } catch (RuntimeException e) {
+            audit(claimId, estimateText, AssessmentSteps.reason(AssessmentSteps.ESTIMATE), start);
+            if (e instanceof EstimateExtractionException) {
+                throw e;
+            }
             throw new EstimateExtractionException("The model answer cannot be mapped to an estimate", e);
+        }
+        audit(claimId, estimateText, AssessmentSteps.toStep(estimate), start);
+        return estimate;
+    }
+
+    /**
+     * Records the call. The exception of a failed write carries no message of the model or of the log.
+     */
+    private void audit(UUID claimId, String estimateText, Object output, long startNanos) {
+        try {
+            long durationMs = Duration.ofNanos(System.nanoTime() - startNanos).toMillis();
+            String details = mapper.writeValueAsString(new Details(config.modelName(),
+                    promptVersions.of(EstimateAgent.class), new Input(estimateText), output, durationMs));
+            auditLog.record(claimId.toString(), ACTOR, ACTION, details);
+        } catch (RuntimeException e) {
+            throw new EstimateExtractionException("The estimate call could not be recorded in the audit log");
         }
     }
 

@@ -143,7 +143,7 @@ class EstimateAuditTest {
         String sent = documents.find("DOC-EST-1001").orElseThrow().text();
         assertThat(details.get("input").get("text").asString()).isEqualTo(sent);
         assertThat(model.messages()).anyMatch(message -> message.contains(sent));
-        assertThat(details.get("output")).isEqualTo(mapper.valueToTree(claim.proposal().estimate()));
+        assertThat(details.get("output")).isEqualTo(mapper.readTree(mapper.writeValueAsString(claim.proposal().estimate())));
     }
 
     @Test
