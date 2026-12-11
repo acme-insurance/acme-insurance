@@ -140,7 +140,9 @@ public class ClaimEntity extends PanacheEntityBase {
 
     /**
      * Counts the claims at the same garage as the given name that were registered before one claim and scored
-     * {@code MEDIUM} or {@code HIGH}. Garage names are equal ignoring case and surrounding spaces.
+     * {@code MEDIUM} or {@code HIGH}. Garage names are equal ignoring case and surrounding spaces. Claims
+     * registered at the same instant are ordered by the database order of their id, so exactly one of two tied
+     * claims counts the other.
      *
      * @param claimId the claim to compare with
      * @param garageName the garage name extracted from the estimate
@@ -155,9 +157,10 @@ public class ClaimEntity extends PanacheEntityBase {
         if (garageName == null) {
             return 0;
         }
-        return (int) count("lower(trim(garageName)) = ?1 and fraudLevel in ?2 and registeredAt < ?3",
+        return (int) count("lower(trim(garageName)) = ?1 and fraudLevel in ?2 "
+                + "and (registeredAt < ?3 or (registeredAt = ?3 and id < ?4))",
                 garageName.strip().toLowerCase(Locale.ROOT), List.of(FraudLevel.MEDIUM, FraudLevel.HIGH),
-                claim.registeredAt);
+                claim.registeredAt, claim.id);
     }
 
     /**
