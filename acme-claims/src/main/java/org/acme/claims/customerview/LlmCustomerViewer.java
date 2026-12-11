@@ -70,13 +70,15 @@ public class LlmCustomerViewer implements CustomerViewer {
     }
 
     private static CustomerFacts facts(List<Policy> policies, int tenureYears, LocalDate today) {
-        throw new UnsupportedOperationException();
+        List<PolicyFacts> facts = policies.stream()
+                .map(policy -> new PolicyFacts(policy.type(), status(policy, today))).toList();
+        return new CustomerFacts(tenureYears, policies.size(), facts);
     }
 
-    private static String status(Policy policy, LocalDate today) {
+    private static PolicyStatus status(Policy policy, LocalDate today) {
         if (today.isBefore(policy.startDate())) {
-            return "NOT_STARTED";
+            return PolicyStatus.NOT_STARTED;
         }
-        return today.isAfter(policy.endDate()) ? "EXPIRED" : "ACTIVE";
+        return today.isAfter(policy.endDate()) ? PolicyStatus.EXPIRED : PolicyStatus.ACTIVE;
     }
 }
