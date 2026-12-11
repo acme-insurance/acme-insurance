@@ -1,5 +1,7 @@
 package org.acme.claims.customerview;
 
+import org.acme.api.claims.RetentionRisk;
+import org.acme.api.claims.ValueTier;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;

@@ -1,4 +1,4 @@
-package org.acme.claims.customerview;
+package org.acme.api.claims;
 
 /**
  * What a customer is worth to Acme.

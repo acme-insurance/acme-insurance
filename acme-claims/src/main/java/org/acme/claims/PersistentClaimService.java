@@ -86,7 +86,7 @@ public class PersistentClaimService implements ClaimService {
     private AdjusterClaimResponse toAdjusterResponse(ClaimEntity claim) {
         ProposalResponse proposal = mapper.readValue(claim.proposalJson, ProposalResponse.class);
         String fraudLevel = proposal.fraud() == null ? null : proposal.fraud().level().name();
-        String valueTier = proposal.customer() == null ? null : proposal.customer().valueTier();
+        String valueTier = proposal.customer() == null ? null : proposal.customer().valueTier().name();
         return new AdjusterClaimResponse(claim.id, proposal.coverage().payableAmount(), fraudLevel, valueTier,
                 List.copyOf(claim.routingReasons));
     }

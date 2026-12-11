@@ -9,6 +9,8 @@ import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import org.acme.api.claims.IncidentType;
+import org.acme.api.claims.RetentionRisk;
+import org.acme.api.claims.ValueTier;
 import org.acme.claims.ClaimEntity;
 import org.acme.claims.estimate.ExtractedEstimate;
 import org.acme.claims.fraud.FraudCase;
@@ -250,8 +252,8 @@ class ClaimAssessmentTest {
         assertThat(claim.proposal().fraud().level()).isEqualTo(FraudLevel.MEDIUM);
         assertThat(claim.proposal().fraud().signals()).isEqualTo(StubFraudScorer.MEDIUM.signals());
         assertThat(claim.proposal().fraud().rationale()).isEqualTo(StubFraudScorer.MEDIUM.rationale());
-        assertThat(claim.proposal().customer().valueTier()).isEqualTo("HIGH");
-        assertThat(claim.proposal().customer().retentionRisk()).isEqualTo("MEDIUM");
+        assertThat(claim.proposal().customer().valueTier()).isEqualTo(ValueTier.HIGH);
+        assertThat(claim.proposal().customer().retentionRisk()).isEqualTo(RetentionRisk.MEDIUM);
         assertThat(claim.proposal().customer().productsHeld()).containsExactly("CAR", "HOME", "LIFE");
         assertThat(claim.proposal().customer().summary()).isNotBlank();
     }

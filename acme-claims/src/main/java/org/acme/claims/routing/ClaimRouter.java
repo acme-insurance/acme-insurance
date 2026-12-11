@@ -3,6 +3,7 @@ package org.acme.claims.routing;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.acme.api.claims.FraudLevel;
 import org.acme.api.claims.ProposalResponse;
+import org.acme.api.claims.ValueTier;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -37,7 +38,7 @@ public class ClaimRouter {
         if (proposal.coverage().payableAmount().compareTo(threshold) > 0) {
             reasons.add(String.format(Locale.ROOT, "amount above %,.2f EUR", threshold));
         }
-        if ("HIGH".equals(proposal.customer().valueTier()) && !proposal.coverage().covered()) {
+        if (proposal.customer().valueTier() == ValueTier.HIGH && !proposal.coverage().covered()) {
             reasons.add("high value customer and coverage denied");
         }
         return new RoutingDecision(!reasons.isEmpty(), reasons);

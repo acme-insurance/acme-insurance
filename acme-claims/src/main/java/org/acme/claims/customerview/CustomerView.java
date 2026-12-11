@@ -1,5 +1,8 @@
 package org.acme.claims.customerview;
 
+import org.acme.api.claims.RetentionRisk;
+import org.acme.api.claims.ValueTier;
+
 import java.util.List;
 import java.util.Objects;
 

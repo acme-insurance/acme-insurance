@@ -1,4 +1,4 @@
-package org.acme.claims.customerview;
+package org.acme.api.claims;
 
 /**
  * How likely the customer is to leave Acme.
