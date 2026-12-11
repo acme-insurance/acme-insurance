@@ -3,13 +3,17 @@ package org.acme.claims.estimate;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 
 import io.quarkus.virtual.threads.VirtualThreads;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import org.acme.audit.AuditLog;
 import org.acme.claims.llm.LlmCalls;
 import org.acme.claims.llm.LlmConfig;
+import org.acme.promptversion.PromptVersions;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * {@link EstimateExtractor} backed by the {@link EstimateAgent} AI Service. It bounds the call with the LLM timeout,
@@ -29,15 +33,19 @@ public class LlmEstimateExtractor implements EstimateExtractor {
      * @param agent the AI Service to call
      * @param config LLM configuration, including the timeout
      * @param executor the Quarkus virtual-thread executor running the agent calls
+     * @param auditLog where the call is recorded
+     * @param promptVersions computes the prompt version of the agent
+     * @param mapper writes the details of the audit entry
      */
     @Inject
-    public LlmEstimateExtractor(EstimateAgent agent, LlmConfig config, @VirtualThreads ExecutorService executor) {
+    public LlmEstimateExtractor(EstimateAgent agent, LlmConfig config, @VirtualThreads ExecutorService executor,
+            AuditLog auditLog, PromptVersions promptVersions, ObjectMapper mapper) {
         this.agent = agent;
         this.calls = new LlmCalls(config, executor);
     }
 
     @Override
-    public ExtractedEstimate extract(String estimateText) {
+    public ExtractedEstimate extract(UUID claimId, String estimateText) {
         if (estimateText == null || estimateText.isBlank()) {
             throw new EstimateExtractionException("The estimate text is null or blank");
         }

@@ -14,7 +14,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
+import org.acme.audit.RecordingAuditLog;
 import org.acme.claims.llm.LlmConfig;
+import org.acme.promptversion.HashedPromptVersions;
+import tools.jackson.databind.ObjectMapper;
+import org.acme.claims.llm.TestLlmConfig;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -26,6 +30,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class LlmEstimateExtractorTest {
+
+    private static final java.util.UUID CLAIM = java.util.UUID.randomUUID();
 
     private static final String ESTIMATE = "CARROSSERIE MARTIN - Lyon\nTOTAL: 5,100.00 EUR";
 
@@ -74,8 +80,9 @@ class LlmEstimateExtractorTest {
 
     private static EstimateExtractor extractor(Supplier<EstimateAnswer> answer, Duration timeout) {
         EstimateAgent agent = text -> answer.get();
-        LlmConfig config = () -> timeout;
-        return new LlmEstimateExtractor(agent, config, EXECUTOR);
+        LlmConfig config = TestLlmConfig.of(timeout);
+        return new LlmEstimateExtractor(agent, config, EXECUTOR, new RecordingAuditLog(), new HashedPromptVersions(),
+                new ObjectMapper());
     }
 
     @Test
@@ -83,9 +90,10 @@ class LlmEstimateExtractorTest {
         CountingExecutor injected = new CountingExecutor();
         try {
             EstimateAgent agent = text -> MARIE;
-            LlmConfig config = () -> GENEROUS_TIMEOUT;
+            LlmConfig config = TestLlmConfig.of(GENEROUS_TIMEOUT);
 
-            new LlmEstimateExtractor(agent, config, injected).extract(ESTIMATE);
+            new LlmEstimateExtractor(agent, config, injected, new RecordingAuditLog(), new HashedPromptVersions(),
+                    new ObjectMapper()).extract(CLAIM, ESTIMATE);
 
             assertThat(injected.tasks).hasValue(1);
             assertThat(injected.isShutdown()).isFalse();
@@ -113,7 +121,7 @@ class LlmEstimateExtractorTest {
 
     @Test
     void extractsMariesEstimate() {
-        ExtractedEstimate result = extractor(() -> MARIE).extract(ESTIMATE);
+        ExtractedEstimate result = extractor(() -> MARIE).extract(CLAIM, ESTIMATE);
 
         assertThat(result.garageName()).isEqualTo("Carrosserie Martin");
         assertThat(result.vehiclePlate()).isEqualTo("AB-123-CD");
@@ -125,17 +133,17 @@ class LlmEstimateExtractorTest {
 
     @Test
     void flagsATotalThatDiffersFromTheLineItemsByMoreThanOneUnit() {
-        assertThat(extractor(() -> answer("5102.50")).extract(ESTIMATE).consistent()).isFalse();
+        assertThat(extractor(() -> answer("5102.50")).extract(CLAIM, ESTIMATE).consistent()).isFalse();
     }
 
     @Test
     void acceptsATotalThatDiffersFromTheLineItemsByExactlyOneUnit() {
-        assertThat(extractor(() -> answer("5101.00")).extract(ESTIMATE).consistent()).isTrue();
+        assertThat(extractor(() -> answer("5101.00")).extract(CLAIM, ESTIMATE).consistent()).isTrue();
     }
 
     @Test
     void flagsATotalThatDiffersFromTheLineItemsByJustOverOneUnit() {
-        assertThat(extractor(() -> answer("5101.01")).extract(ESTIMATE).consistent()).isFalse();
+        assertThat(extractor(() -> answer("5101.01")).extract(CLAIM, ESTIMATE).consistent()).isFalse();
     }
 
     @Test
@@ -150,7 +158,7 @@ class LlmEstimateExtractorTest {
         }, SHORT_TIMEOUT);
 
         long start = System.nanoTime();
-        assertThatThrownBy(() -> slow.extract(ESTIMATE)).isInstanceOf(EstimateExtractionException.class);
+        assertThatThrownBy(() -> slow.extract(CLAIM, ESTIMATE)).isInstanceOf(EstimateExtractionException.class);
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(3));
     }
 
@@ -158,12 +166,12 @@ class LlmEstimateExtractorTest {
     void failsWhenTheAgentCallFails() {
         assertThatThrownBy(() -> extractor(() -> {
             throw new IllegalStateException("boom");
-        }).extract(ESTIMATE)).isInstanceOf(EstimateExtractionException.class);
+        }).extract(CLAIM, ESTIMATE)).isInstanceOf(EstimateExtractionException.class);
     }
 
     @Test
     void failsWhenTheAgentAnswersNothing() {
-        assertThatThrownBy(() -> extractor(() -> null).extract(ESTIMATE))
+        assertThatThrownBy(() -> extractor(() -> null).extract(CLAIM, ESTIMATE))
                 .isInstanceOf(EstimateExtractionException.class);
     }
 
@@ -177,7 +185,7 @@ class LlmEstimateExtractorTest {
             return MARIE;
         });
 
-        assertThatThrownBy(() -> extractor.extract(text)).isInstanceOf(EstimateExtractionException.class);
+        assertThatThrownBy(() -> extractor.extract(CLAIM, text)).isInstanceOf(EstimateExtractionException.class);
         assertThat(calls).hasValue(0);
     }
 
@@ -203,7 +211,7 @@ class LlmEstimateExtractorTest {
     @ParameterizedTest
     @MethodSource("answersMissingAField")
     void rejectsAnAnswerThatMissesARequiredField(EstimateAnswer incomplete) {
-        assertThatThrownBy(() -> extractor(() -> incomplete).extract(ESTIMATE))
+        assertThatThrownBy(() -> extractor(() -> incomplete).extract(CLAIM, ESTIMATE))
                 .isInstanceOf(EstimateExtractionException.class);
     }
 }

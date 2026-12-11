@@ -16,4 +16,9 @@ public interface LlmConfig {
      */
     @WithDefault("30s")
     Duration timeout();
+
+    /**
+     * Name of the chat model, recorded in the audit log. There is no default: a missing value fails the startup.
+     */
+    String modelName();
 }
