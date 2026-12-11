@@ -130,7 +130,7 @@ class AdjusterQueueTest {
         AdjusterClaimResponse claim = claims.getFirst();
         assertThat(claim.id()).isEqualTo(id);
         assertThat(claim.payableAmount()).isEqualByComparingTo("4800.00");
-        assertThat(claim.fraudLevel()).isEqualTo("MEDIUM");
+        assertThat(claim.fraudLevel()).isEqualTo(FraudLevel.MEDIUM);
         assertThat(claim.valueTier()).isEqualTo("HIGH");
         assertThat(claim.routingReasons()).containsExactly("fraud level MEDIUM", "amount above 2,000.00 EUR");
     }
