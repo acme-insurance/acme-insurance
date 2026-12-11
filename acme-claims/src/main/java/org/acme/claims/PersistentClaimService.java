@@ -7,7 +7,6 @@ import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.core.Response;
 import org.acme.api.claims.AdjusterClaimResponse;
-import org.acme.claims.policy.PolicyService;
 import org.acme.api.claims.AssessmentFailure;
 import org.acme.api.claims.ClaimApproved;
 import org.acme.api.claims.ClaimOutcome;
@@ -17,6 +16,7 @@ import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.DecisionRequest;
 import org.acme.api.claims.DecisionResponse;
 import org.acme.api.claims.ProposalResponse;
+import org.acme.claims.policy.PolicyService;
 import org.acme.outbox.Outbox;
 import tools.jackson.databind.ObjectMapper;
 
