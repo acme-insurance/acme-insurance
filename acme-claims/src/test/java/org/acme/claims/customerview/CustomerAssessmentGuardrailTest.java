@@ -18,7 +18,7 @@ class CustomerAssessmentGuardrailTest {
     private void assertReprompt(String answer, String missing) {
         OutputGuardrailResult result = validate(answer);
 
-        assertThat(result.result()).isEqualTo(GuardrailResult.Result.FAILURE);
+        assertThat(result.isSuccess()).isFalse();
         assertThat(result.isReprompt()).isTrue();
         assertThat(result.getReprompt()).hasValueSatisfying(text -> assertThat(text).contains(missing));
     }

@@ -145,11 +145,4 @@ class LlmCustomerViewAgentTest {
         assertThatThrownBy(() -> failing.describe("C-1001")).isInstanceOf(CustomerViewException.class)
                 .hasCause(failure);
     }
-
-    @Test
-    void failsWhenTheAnswerIsIncomplete() {
-        assertThatThrownBy(() -> agent(facts -> null).describe("C-1001")).isInstanceOf(CustomerViewException.class);
-        assertThatThrownBy(() -> agent(facts -> new CustomerAssessment(ValueTier.LOW, RetentionRisk.LOW, " "))
-                .describe("C-1001")).isInstanceOf(CustomerViewException.class);
-    }
 }

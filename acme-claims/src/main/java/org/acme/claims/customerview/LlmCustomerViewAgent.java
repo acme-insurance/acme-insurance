@@ -61,10 +61,6 @@ public class LlmCustomerViewAgent implements CustomerViewAgent {
 
         CustomerAssessment assessment = calls.call(() -> aiService.assess(facts(policies, tenureYears, today)),
                 CustomerViewException::new);
-        if (assessment == null || assessment.valueTier() == null || assessment.retentionRisk() == null
-                || assessment.summary() == null || assessment.summary().isBlank()) {
-            throw new CustomerViewException("The model answer is incomplete");
-        }
         return Optional.of(new CustomerView(customerId, products, tenureYears, assessment.valueTier(),
                 assessment.retentionRisk(), assessment.summary()));
     }

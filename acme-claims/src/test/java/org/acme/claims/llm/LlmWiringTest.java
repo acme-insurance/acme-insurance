@@ -60,7 +60,8 @@ class LlmWiringTest {
     void aGuardrailAllowsAtMostOneRetry() {
         int maxRetries = config.getValue("quarkus.langchain4j.guardrails.max-retries", Integer.class);
 
-        assertThat(maxRetries).isEqualTo(1);
+        // LangChain4j counts validation passes: 2 is the first answer plus one reprompt.
+        assertThat(maxRetries).isEqualTo(2);
     }
 
     @Test
