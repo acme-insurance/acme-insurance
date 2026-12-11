@@ -18,12 +18,12 @@ import org.acme.claims.policy.PolicyService;
 import org.acme.claims.policy.PolicyType;
 
 /**
- * {@link CustomerViewAgent} backed by the {@link CustomerViewAiService}. Code derives the products and the tenure; the
+ * {@link CustomerViewer} backed by the {@link CustomerViewAiService}. Code derives the products and the tenure; the
  * model answers the value tier, the retention risk and the summary. The prompt holds only the product type and status
  * of each policy, the tenure and the number of policies: no medical data, no names, no identifiers.
  */
 @ApplicationScoped
-public class LlmCustomerViewAgent implements CustomerViewAgent {
+public class LlmCustomerViewAgent implements CustomerViewer {
 
     private final PolicyService policyService;
     private final CustomerViewAiService aiService;
