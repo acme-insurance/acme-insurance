@@ -1,4 +1,4 @@
-package org.acme.claims.routing;
+package org.acme.claims;
 
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
