@@ -89,6 +89,12 @@ public class ClaimEntity extends PanacheEntityBase {
     @Column(name = "reason", nullable = false, length = 200)
     public List<String> routingReasons = new ArrayList<>();
 
+    /**
+     * When the assessment started, {@code null} until the claim is {@code ASSESSING}. Lets the recovery job find
+     * an assessment that never finished.
+     */
+    public Instant assessingSince;
+
     @Column(length = 100)
     public String failureStep;
 
