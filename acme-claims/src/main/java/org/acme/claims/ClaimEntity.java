@@ -127,9 +127,16 @@ public class ClaimEntity extends PanacheEntityBase {
     @Column(precision = 12, scale = 2)
     public BigDecimal decisionAmount;
 
+    /**
+     * The name of the adjuster who decided the claim, {@code null} until the claim is decided. It is personal
+     * data and must not be logged.
+     */
     @Column(length = 200)
     public String decisionAdjuster;
 
+    /**
+     * Why the adjuster decided as they did, {@code null} until the claim is decided.
+     */
     @Column(length = 2000)
     public String decisionRationale;
 
