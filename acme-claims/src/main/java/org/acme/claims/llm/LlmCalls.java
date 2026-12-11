@@ -17,7 +17,7 @@ public final class LlmCalls {
 
     /**
      * Model requests one call may make: the first answer and at most one guardrail retry or reprompt. It matches
-     * {@code quarkus.langchain4j.guardrails.max-retries=1}.
+     * {@code quarkus.langchain4j.guardrails.max-retries=2}.
      */
     static final int REQUESTS_PER_CALL = 2;
 
