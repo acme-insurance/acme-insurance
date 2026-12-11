@@ -9,10 +9,17 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.BiFunction;
 
 /**
- * Runs a model call on the virtual-thread executor and bounds it with the configured LLM timeout. It is a plain helper
- * owned by each agent, not a CDI bean.
+ * Runs a model call on the virtual-thread executor and bounds it. The bound is the configured LLM timeout times
+ * {@link #REQUESTS_PER_CALL}: each model request keeps its own timeout, and the call as a whole has room for one
+ * guardrail reprompt. It is a plain helper owned by each agent, not a CDI bean.
  */
 public final class LlmCalls {
+
+    /**
+     * Model requests one call may make: the first answer and at most one guardrail retry or reprompt. It matches
+     * {@code quarkus.langchain4j.guardrails.max-retries=1}.
+     */
+    static final int REQUESTS_PER_CALL = 2;
 
     private final LlmConfig config;
     private final ExecutorService executor;
@@ -42,10 +49,10 @@ public final class LlmCalls {
     public <T, E extends RuntimeException> T call(Callable<T> call, BiFunction<String, Throwable, E> failure) {
         Future<T> future = executor.submit(call);
         try {
-            return future.get(config.timeout().toMillis(), TimeUnit.MILLISECONDS);
+            return future.get(config.timeout().toMillis() * REQUESTS_PER_CALL, TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
             future.cancel(true);
-            throw failure.apply("The model did not answer within " + config.timeout(), e);
+            throw failure.apply("The model did not answer within " + config.timeout().multipliedBy(REQUESTS_PER_CALL), e);
         } catch (ExecutionException e) {
             throw failure.apply("The model call failed or its answer cannot be mapped", e.getCause());
         } catch (InterruptedException e) {
