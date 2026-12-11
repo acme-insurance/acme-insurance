@@ -198,6 +198,16 @@ public class ClaimEntity extends PanacheEntityBase {
     }
 
     /**
+     * Lists the claims that have been {@code ASSESSING} since before a given instant.
+     *
+     * @param cutoff the instant before which the assessment must have started
+     * @return the claims, empty when there are none
+     */
+    public static List<ClaimEntity> assessingSince(Instant cutoff) {
+        return list("status = ?1 and assessingSince < ?2", ClaimStatus.ASSESSING, cutoff);
+    }
+
+    /**
      * Reads a claim and locks it until the end of the transaction, so two decisions cannot both see it undecided.
      *
      * @param id the claim id
