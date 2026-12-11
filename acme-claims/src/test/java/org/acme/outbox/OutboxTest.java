@@ -1,0 +1,78 @@
+package org.acme.outbox;
+
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.quarkus.test.junit.QuarkusTest;
+import jakarta.inject.Inject;
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@QuarkusTest
+class OutboxTest {
+
+    @Inject
+    Outbox outbox;
+
+    private static String uniqueType() {
+        return "test.event." + UUID.randomUUID();
+    }
+
+    private List<OutboxEvent> eventsOf(String type) {
+        return outbox.list().stream().filter(event -> event.type().equals(type)).toList();
+    }
+
+    @Test
+    void addStoresOneRowWithTypePayloadAndCreationTime() {
+        String type = uniqueType();
+        String payload = "{\"claimId\":\"c-1\",\"note\":\"  spaces and \\\"quotes\\\"  \"}";
+        Instant before = Instant.now();
+
+        outbox.add(type, payload);
+
+        Instant after = Instant.now();
+        List<OutboxEvent> events = eventsOf(type);
+        assertThat(events).hasSize(1);
+        assertThat(events.getFirst().payload()).isEqualTo(payload);
+        assertThat(events.getFirst().createdAt()).isBetween(before.minusSeconds(1), after.plusSeconds(1));
+    }
+
+    @Test
+    void listReturnsRowsInInsertionOrder() {
+        String type = uniqueType();
+        outbox.add(type, "{\"n\":1}");
+        outbox.add(type, "{\"n\":2}");
+        outbox.add(type, "{\"n\":3}");
+
+        assertThat(eventsOf(type)).extracting(OutboxEvent::payload)
+                .containsExactly("{\"n\":1}", "{\"n\":2}", "{\"n\":3}");
+    }
+
+    @Test
+    void listIsEmptyForATypeWithNoRows() {
+        assertThat(eventsOf(uniqueType())).isEmpty();
+    }
+
+    @Test
+    void addInARolledBackTransactionStoresNothing() {
+        String type = uniqueType();
+
+        QuarkusTransaction.begin();
+        outbox.add(type, "{\"n\":1}");
+        QuarkusTransaction.rollback();
+
+        assertThat(eventsOf(type)).isEmpty();
+    }
+
+    @Test
+    void addInACommittedTransactionStoresTheRow() {
+        String type = uniqueType();
+
+        QuarkusTransaction.requiringNew().run(() -> outbox.add(type, "{\"n\":1}"));
+
+        assertThat(eventsOf(type)).hasSize(1);
+    }
+}
