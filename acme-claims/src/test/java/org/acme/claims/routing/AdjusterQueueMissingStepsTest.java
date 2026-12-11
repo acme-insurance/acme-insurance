@@ -6,6 +6,7 @@ import org.acme.api.claims.AdjusterClaimResponse;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.FraudLevel;
 import org.acme.api.claims.IncidentType;
+import org.acme.api.claims.ValueTier;
 import org.acme.claims.ClaimEntity;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -80,7 +81,7 @@ class AdjusterQueueMissingStepsTest {
         AdjusterClaimResponse claim = onlyClaimInQueue(id);
 
         assertThat(claim.fraudLevel()).isNull();
-        assertThat(claim.valueTier()).isEqualTo("HIGH");
+        assertThat(claim.valueTier()).isEqualTo(ValueTier.HIGH);
     }
 
     @Test
@@ -100,7 +101,7 @@ class AdjusterQueueMissingStepsTest {
         AdjusterClaimResponse claim = onlyClaimInQueue(id);
 
         assertThat(claim.fraudLevel()).isEqualTo(FraudLevel.MEDIUM);
-        assertThat(claim.valueTier()).isEqualTo("HIGH");
+        assertThat(claim.valueTier()).isEqualTo(ValueTier.HIGH);
         assertThat(claim.payableAmount()).isEqualByComparingTo("1000.00");
     }
 

@@ -10,10 +10,10 @@ import java.util.UUID;
  * @param id the claim id
  * @param payableAmount the amount Acme would pay, in euros
  * @param fraudLevel the fraud level, null if the proposal has no fraud step
- * @param valueTier the customer value tier: {@code LOW}, {@code MEDIUM} or {@code HIGH}
+ * @param valueTier the customer value tier
  * @param routingReasons why the claim needs an adjuster, empty if none
  */
-public record AdjusterClaimResponse(UUID id, BigDecimal payableAmount, FraudLevel fraudLevel, String valueTier,
+public record AdjusterClaimResponse(UUID id, BigDecimal payableAmount, FraudLevel fraudLevel, ValueTier valueTier,
         List<String> routingReasons) {
 
     /**

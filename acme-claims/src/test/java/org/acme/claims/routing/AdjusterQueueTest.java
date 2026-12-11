@@ -8,6 +8,7 @@ import jakarta.inject.Inject;
 import org.acme.api.claims.AdjusterClaimResponse;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
+import org.acme.api.claims.ValueTier;
 import org.acme.claims.ClaimEntity;
 import org.acme.claims.assessment.AssessmentProfile;
 import org.acme.claims.assessment.StubCustomerViewer;
@@ -131,8 +132,18 @@ class AdjusterQueueTest {
         assertThat(claim.id()).isEqualTo(id);
         assertThat(claim.payableAmount()).isEqualByComparingTo("4800.00");
         assertThat(claim.fraudLevel()).isEqualTo(FraudLevel.MEDIUM);
-        assertThat(claim.valueTier()).isEqualTo("HIGH");
+        assertThat(claim.valueTier()).isEqualTo(ValueTier.HIGH);
         assertThat(claim.routingReasons()).containsExactly("fraud level MEDIUM", "amount above 2,000.00 EUR");
+    }
+
+    @Test
+    void theQueueSerializesTheValueTierAsItsName() {
+        awaitRouted(register());
+
+        String valueTier = given().when().get("/adjuster/claims").then().statusCode(200)
+                .extract().jsonPath().getString("[0].valueTier");
+
+        assertThat(valueTier).isEqualTo("HIGH");
     }
 
     @Test
@@ -164,7 +175,7 @@ class AdjusterQueueTest {
 
         assertThat(claims).hasSize(1);
         assertThat(claims.getFirst().id()).isEqualTo(id);
-        assertThat(claims.getFirst().valueTier()).isEqualTo("HIGH");
+        assertThat(claims.getFirst().valueTier()).isEqualTo(ValueTier.HIGH);
         assertThat(claims.getFirst().routingReasons()).containsExactly("high value customer and coverage denied");
     }
 }

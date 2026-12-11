@@ -17,6 +17,7 @@ import org.acme.api.claims.DecisionRequest;
 import org.acme.api.claims.DecisionResponse;
 import org.acme.api.claims.FraudLevel;
 import org.acme.api.claims.ProposalResponse;
+import org.acme.api.claims.ValueTier;
 import org.acme.claims.policy.PolicyService;
 import org.acme.outbox.Outbox;
 import tools.jackson.databind.ObjectMapper;
@@ -115,7 +116,7 @@ public class PersistentClaimService implements ClaimService {
     private AdjusterClaimResponse toAdjusterResponse(ClaimEntity claim) {
         ProposalResponse proposal = mapper.readValue(claim.proposalJson, ProposalResponse.class);
         FraudLevel fraudLevel = proposal.fraud() == null ? null : proposal.fraud().level();
-        String valueTier = proposal.customer() == null ? null : proposal.customer().valueTier().name();
+        ValueTier valueTier = proposal.customer() == null ? null : proposal.customer().valueTier();
         return new AdjusterClaimResponse(claim.id, proposal.coverage().payableAmount(), fraudLevel, valueTier,
                 List.copyOf(claim.routingReasons));
     }
