@@ -58,9 +58,8 @@ class CustomerViewRepromptTest {
 
         assertThat(view.summary()).isEqualTo("Long-standing customer with three contracts.");
         assertThat(model.requests()).hasSize(2);
-        String second = model.requests().getLast().messages().stream().map(Object::toString)
-                .reduce("", String::concat);
-        assertThat(second).contains("summary");
+        String reprompt = model.requests().getLast().messages().getLast().toString();
+        assertThat(reprompt).contains("missing or has an invalid value for: summary");
     }
 
     @Test
