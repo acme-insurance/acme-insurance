@@ -49,4 +49,10 @@ class AdjusterQueueConfigTest {
         assertThat(imports).noneMatch(i -> i.startsWith("org.acme.claims.routing."));
         assertThat(imports.stream().filter(i -> i.startsWith("org.acme.")).toList()).isSorted();
     }
+
+    @Test
+    void fraudLevelOfTheAdjusterResponseIsNotConvertedThroughAString() throws IOException {
+        String source = Files.readString(Path.of("src/main/java/org/acme/claims/PersistentClaimService.java"));
+        assertThat(source).doesNotContain("fraud().level().name()").doesNotContain("String.valueOf");
+    }
 }

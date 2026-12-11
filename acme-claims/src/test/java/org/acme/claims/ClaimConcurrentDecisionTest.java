@@ -66,7 +66,9 @@ class ClaimConcurrentDecisionTest {
                 .then().extract().statusCode();
     }
 
-    /** Sends the approvals together; returns the status code of each, in request order. */
+    /**
+     * Sends the approvals together; returns the status code of each, in request order.
+     */
     private List<Integer> postTogether(UUID id) throws Exception {
         CountDownLatch ready = new CountDownLatch(ATTEMPTS);
         CountDownLatch go = new CountDownLatch(1);

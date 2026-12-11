@@ -4,8 +4,9 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import org.acme.api.claims.AdjusterClaimResponse;
 import org.acme.api.claims.ClaimStatus;
-import org.acme.api.claims.ValueTier;
+import org.acme.api.claims.FraudLevel;
 import org.acme.api.claims.IncidentType;
+import org.acme.api.claims.ValueTier;
 import org.acme.claims.ClaimEntity;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -90,7 +91,7 @@ class AdjusterQueueMissingStepsTest {
         AdjusterClaimResponse claim = onlyClaimInQueue(id);
 
         assertThat(claim.valueTier()).isNull();
-        assertThat(claim.fraudLevel()).isEqualTo("MEDIUM");
+        assertThat(claim.fraudLevel()).isEqualTo(FraudLevel.MEDIUM);
     }
 
     @Test
@@ -99,8 +100,17 @@ class AdjusterQueueMissingStepsTest {
 
         AdjusterClaimResponse claim = onlyClaimInQueue(id);
 
-        assertThat(claim.fraudLevel()).isEqualTo("MEDIUM");
+        assertThat(claim.fraudLevel()).isEqualTo(FraudLevel.MEDIUM);
         assertThat(claim.valueTier()).isEqualTo(ValueTier.HIGH);
         assertThat(claim.payableAmount()).isEqualByComparingTo("1000.00");
+    }
+
+    @Test
+    void aHighFraudClaimIsListedWithTheJsonStringHigh() {
+        UUID id = storeAwaitingAdjuster("{" + HEAD + "," + FRAUD.replace("MEDIUM", "HIGH") + "," + CUSTOMER + "}");
+
+        String json = given().when().get("/adjuster/claims").then().statusCode(200).extract().asString();
+        assertThat(json).contains("\"fraudLevel\":\"HIGH\"");
+        assertThat(onlyClaimInQueue(id).fraudLevel()).isEqualTo(FraudLevel.HIGH);
     }
 }
