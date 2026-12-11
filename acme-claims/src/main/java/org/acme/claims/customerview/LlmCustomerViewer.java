@@ -69,20 +69,16 @@ public class LlmCustomerViewer implements CustomerViewer {
                 assessment.retentionRisk(), assessment.summary()));
     }
 
-    private static String facts(List<Policy> policies, int tenureYears, LocalDate today) {
-        StringBuilder facts = new StringBuilder();
-        facts.append("Tenure: ").append(tenureYears).append(" years\n");
-        facts.append("Number of policies: ").append(policies.size()).append('\n');
-        for (Policy policy : policies) {
-            facts.append("- ").append(policy.type()).append(", ").append(status(policy, today)).append('\n');
-        }
-        return facts.toString();
+    private static CustomerFacts facts(List<Policy> policies, int tenureYears, LocalDate today) {
+        List<PolicyFacts> facts = policies.stream()
+                .map(policy -> new PolicyFacts(policy.type(), status(policy, today))).toList();
+        return new CustomerFacts(tenureYears, policies.size(), facts);
     }
 
-    private static String status(Policy policy, LocalDate today) {
+    private static PolicyStatus status(Policy policy, LocalDate today) {
         if (today.isBefore(policy.startDate())) {
-            return "NOT_STARTED";
+            return PolicyStatus.NOT_STARTED;
         }
-        return today.isAfter(policy.endDate()) ? "EXPIRED" : "ACTIVE";
+        return today.isAfter(policy.endDate()) ? PolicyStatus.EXPIRED : PolicyStatus.ACTIVE;
     }
 }

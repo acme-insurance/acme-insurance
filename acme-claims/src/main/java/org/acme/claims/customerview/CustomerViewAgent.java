@@ -14,13 +14,20 @@ public interface CustomerViewAgent {
     /**
      * Assesses a customer.
      *
-     * @param facts the derived facts: tenure, number of policies, product type and status of each policy
+     * @param facts the derived facts of the customer
      * @return the assessment
      */
     @SystemMessage("""
             You assess what a customer is worth to an insurer, so that a claims adjuster sees what a denial might cost.
             Answer with the value tier, the retention risk and a short summary.
             """)
-    @UserMessage("Customer facts:\n{facts}")
-    CustomerAssessment assess(String facts);
+    @UserMessage("""
+            Customer facts:
+            Tenure: {facts.tenureYears} years
+            Number of policies: {facts.policyCount}
+            {#for policy in facts.policies}
+            - {policy.productType}, {policy.status}
+            {/for}
+            """)
+    CustomerAssessment assess(CustomerFacts facts);
 }
