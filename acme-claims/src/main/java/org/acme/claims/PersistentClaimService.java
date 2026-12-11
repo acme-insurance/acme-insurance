@@ -7,8 +7,11 @@ import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.core.Response;
 import org.acme.api.claims.AdjusterClaimResponse;
+import org.acme.claims.policy.PolicyService;
 import org.acme.claims.routing.AdjusterQueueConfig;
+import org.acme.outbox.Outbox;
 import org.acme.api.claims.AssessmentFailure;
+import org.acme.api.claims.ClaimApproved;
 import org.acme.api.claims.ClaimOutcome;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
@@ -19,6 +22,7 @@ import org.acme.api.claims.ProposalResponse;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Clock;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -27,17 +31,26 @@ import java.util.UUID;
 @ApplicationScoped
 public class PersistentClaimService implements ClaimService {
 
+    /**
+     * Decision amounts are in euros.
+     */
+    private static final String APPROVED_CURRENCY = "EUR";
+
     private final Signal<ClaimRegistered> registered;
     private final ObjectMapper mapper;
     private final Clock clock;
     private final AdjusterQueueConfig queue;
+    private final Outbox outbox;
+    private final PolicyService policies;
 
     public PersistentClaimService(Signal<ClaimRegistered> registered, ObjectMapper mapper, Clock clock,
-            AdjusterQueueConfig queue) {
+            AdjusterQueueConfig queue, Outbox outbox, PolicyService policies) {
         this.registered = registered;
         this.mapper = mapper;
         this.clock = clock;
         this.queue = queue;
+        this.outbox = outbox;
+        this.policies = policies;
     }
 
     /**
@@ -78,9 +91,25 @@ public class PersistentClaimService implements ClaimService {
             claim.decisionAmount = request.amount();
             claim.decisionAdjuster = request.adjuster();
             claim.decisionRationale = request.rationale();
-            claim.decidedAt = clock.instant();
+            // PostgreSQL keeps microseconds: truncate so the event carries the stored decision time.
+            claim.decidedAt = clock.instant().truncatedTo(ChronoUnit.MICROS);
+            if (request.outcome() == ClaimOutcome.APPROVED) {
+                writeApproved(claim);
+            }
             return toResponse(claim);
         });
+    }
+
+    /**
+     * Writes {@link ClaimApproved} to the outbox in the transaction of the decision. A failure rolls the decision
+     * back.
+     */
+    private void writeApproved(ClaimEntity claim) {
+        String customerId = policies.findPolicy(claim.policyNumber)
+                .orElseThrow(() -> new IllegalStateException("No policy for claim " + claim.id)).customerId();
+        ClaimApproved event = new ClaimApproved(claim.id, claim.policyNumber, customerId, claim.decisionAmount,
+                APPROVED_CURRENCY, claim.decidedAt);
+        outbox.add(ClaimApproved.class.getSimpleName(), mapper.writeValueAsString(event));
     }
 
     private AdjusterClaimResponse toAdjusterResponse(ClaimEntity claim) {
