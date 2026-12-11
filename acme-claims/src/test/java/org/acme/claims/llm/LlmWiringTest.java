@@ -57,6 +57,13 @@ class LlmWiringTest {
     }
 
     @Test
+    void aGuardrailAllowsAtMostOneRetry() {
+        int maxRetries = config.getValue("quarkus.langchain4j.guardrails.max-retries", Integer.class);
+
+        assertThat(maxRetries).isEqualTo(1);
+    }
+
+    @Test
     void stubChatModelReplacesOpenAi() {
         assertThat(chatModel.chat("hello")).isEqualTo(StubChatModel.ANSWER);
     }
