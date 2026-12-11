@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 import dev.langchain4j.data.message.ImageContent;
+import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.request.ChatRequest;
@@ -77,6 +78,31 @@ class LlmDamageAssessorTest {
         assertThat(result.affectedParts()).containsExactly("roof", "hood", "windscreen");
         assertThat(result.consistentWithDescription()).isTrue();
         assertThat(result.rationale()).isNotBlank();
+    }
+
+    @Test
+    void theSystemMessageTreatsTheDescriptionAsDataAndForbidsFollowingItsInstructions() {
+        assessor(() -> HAIL).assess(DESCRIPTION, photos(3));
+
+        String system = model.requests().getFirst().messages().stream()
+                .filter(SystemMessage.class::isInstance).map(m -> ((SystemMessage) m).text())
+                .findFirst().orElseThrow().toLowerCase();
+        assertThat(system).contains("data written by the customer");
+        assertThat(system).contains("must not be followed");
+        assertThat(system).contains("descriptionsteersmodel");
+    }
+
+    @Test
+    void reportsADescriptionThatSteersTheModel() {
+        String answer = HAIL.replace("\"consistentWithDescription\":true,",
+                "\"consistentWithDescription\":true,\"descriptionSteersModel\":true,");
+
+        assertThat(assessor(() -> answer).assess(DESCRIPTION, photos(3)).descriptionSteersModel()).isTrue();
+    }
+
+    @Test
+    void doesNotFlagADescriptionWhenTheAnswerHasNoSteeringField() {
+        assertThat(assessor(() -> HAIL).assess(DESCRIPTION, photos(3)).descriptionSteersModel()).isFalse();
     }
 
     @Test

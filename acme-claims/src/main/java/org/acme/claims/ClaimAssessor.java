@@ -251,7 +251,7 @@ public class ClaimAssessor {
 
     private static DamageStep toStep(DamageAssessment damage) {
         return new DamageStep(String.valueOf(damage.damageType()), String.valueOf(damage.severity()),
-                damage.affectedParts(), damage.consistentWithDescription(), damage.rationale());
+                damage.affectedParts(), damage.consistentWithDescription(), damage.rationale(), false);
     }
 
     private static FraudStep toStep(FraudAssessment fraud) {

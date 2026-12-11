@@ -26,7 +26,7 @@ class FraudCaseBuilderTest {
     }
 
     private static DamageAssessment damage(boolean consistent) {
-        return new DamageAssessment(DamageType.HAIL, Severity.MODERATE, List.of("roof"), consistent, "why");
+        return new DamageAssessment(DamageType.HAIL, Severity.MODERATE, List.of("roof"), consistent, "why", false);
     }
 
     private static ExtractedEstimate estimate(boolean consistent) {

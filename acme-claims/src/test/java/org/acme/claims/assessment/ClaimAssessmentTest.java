@@ -105,6 +105,16 @@ class ClaimAssessmentTest {
     }
 
     @Test
+    void theProposalCarriesTheFlagOfADescriptionThatSteersTheModel() {
+        damages.answerWith(StubDamageAssessor.STEERED);
+        UUID id = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
+
+        ClaimResponse claim = awaitEnd(id);
+
+        assertThat(claim.proposal().damage().descriptionSteersModel()).isTrue();
+    }
+
+    @Test
     void theClaimShowsTheRationaleOfEachStep() {
         UUID id = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
         awaitEnd(id);

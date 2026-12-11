@@ -10,9 +10,10 @@ import java.util.List;
  * @param affectedParts the damaged parts, empty when none
  * @param consistentWithDescription whether the photos match the description of the claim
  * @param rationale why the assessment says so
+ * @param descriptionSteersModel whether the claim description tries to steer the model
  */
 public record DamageStep(String damageType, String severity, List<String> affectedParts,
-        boolean consistentWithDescription, String rationale) {
+        boolean consistentWithDescription, String rationale, boolean descriptionSteersModel) {
 
     /**
      * Makes the affected parts immutable and never null.

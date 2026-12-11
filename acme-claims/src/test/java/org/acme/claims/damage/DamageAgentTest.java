@@ -17,7 +17,7 @@ class DamageAgentTest {
     @Test
     void returnsTheAssessmentOfTheAgent() {
         DamageAssessment expected = new DamageAssessment(DamageType.HAIL, Severity.MODERATE, List.of("roof"), true,
-                "Small round dents on the roof.");
+                "Small round dents on the roof.", false);
         DamageAgent agent = (description, photos) -> expected;
         try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
             LlmConfig config = () -> Duration.ofSeconds(5);
