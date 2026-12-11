@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
@@ -130,5 +131,57 @@ class LlmFraudScorerTest {
     @Test
     void failsWhenTheAnswerIsNotJson() {
         assertThatThrownBy(() -> answering("looks fine").score(MARIE)).isInstanceOf(FraudScoringException.class);
+    }
+
+    private static final String NO_RATIONALE = """
+            {"level":"MEDIUM","signals":[]}
+            """;
+
+    private static final String NO_LEVEL = """
+            {"signals":[],"rationale":"Recent cover change."}
+            """;
+
+    private void answerInTurn(String... answers) {
+        AtomicInteger turn = new AtomicInteger();
+        model.answerWith(() -> answers[Math.min(turn.getAndIncrement(), answers.length - 1)]);
+    }
+
+    @Test
+    void repromptsOnceWhenTheRationaleIsMissing() {
+        answerInTurn(NO_RATIONALE, MEDIUM);
+
+        FraudAssessment result = scorer.score(MARIE);
+
+        assertThat(result.rationale()).isEqualTo("Recent cover change, everything else is consistent.");
+        assertThat(model.requests()).hasSize(2);
+        String secondRequest = model.requests().get(1).messages().toString();
+        assertThat(secondRequest).containsIgnoringCase("rationale");
+    }
+
+    @Test
+    void failsAfterTwoCallsWhenTheLevelIsAlwaysMissing() {
+        answerInTurn(NO_LEVEL);
+
+        assertThatThrownBy(() -> scorer.score(MARIE)).isInstanceOf(FraudScoringException.class);
+        assertThat(model.requests()).hasSize(2);
+    }
+
+    @Test
+    void repromptsOnceWhenTheFirstAnswerIsNotJson() {
+        answerInTurn("looks fine", MEDIUM);
+
+        FraudAssessment result = scorer.score(MARIE);
+
+        assertThat(result.level()).isEqualTo(FraudLevel.MEDIUM);
+        assertThat(model.requests()).hasSize(2);
+    }
+
+    @Test
+    void callsTheModelOnceWhenTheAnswerIsComplete() {
+        answerInTurn(MEDIUM);
+
+        scorer.score(MARIE);
+
+        assertThat(model.requests()).hasSize(1);
     }
 }
