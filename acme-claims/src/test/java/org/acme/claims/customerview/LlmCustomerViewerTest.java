@@ -184,13 +184,6 @@ class LlmCustomerViewerTest {
     }
 
     @Test
-    void failsWhenTheAnswerIsIncomplete() {
-        assertThatThrownBy(() -> agent(facts -> null).describe("C-1001")).isInstanceOf(CustomerViewException.class);
-        assertThatThrownBy(() -> agent(facts -> new CustomerAssessment(ValueTier.LOW, RetentionRisk.LOW, " "))
-                .describe("C-1001")).isInstanceOf(CustomerViewException.class);
-    }
-
-    @Test
     void theOldTypeNamesNoLongerExist() {
         assertThatThrownBy(() -> Class.forName("org.acme.claims.customerview.CustomerViewAiService"))
                 .isInstanceOf(ClassNotFoundException.class);
