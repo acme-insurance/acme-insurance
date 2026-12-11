@@ -17,6 +17,7 @@ import java.math.BigDecimal;
  * @param adjuster who decides
  * @param rationale why, kept so the decision can be explained
  */
+@ValidDecision
 public record DecisionRequest(
         @NotNull ClaimOutcome outcome,
         @Positive @Digits(integer = 10, fraction = 2) BigDecimal amount,
