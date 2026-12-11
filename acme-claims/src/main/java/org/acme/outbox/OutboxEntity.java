@@ -31,6 +31,6 @@ public class OutboxEntity extends PanacheEntity {
      * @return the rows, empty when there are none
      */
     public static List<OutboxEntity> listInsertionOrder() {
-        throw new UnsupportedOperationException();
+        return listAll(Sort.by("id"));
     }
 }

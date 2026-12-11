@@ -60,10 +60,9 @@ class OutboxTest {
     void addInARolledBackTransactionStoresNothing() {
         String type = uniqueType();
 
-        QuarkusTransaction.requiringNew().run(() -> {
-            outbox.add(type, "{\"n\":1}");
-            QuarkusTransaction.setRollbackOnly();
-        });
+        QuarkusTransaction.begin();
+        outbox.add(type, "{\"n\":1}");
+        QuarkusTransaction.rollback();
 
         assertThat(eventsOf(type)).isEmpty();
     }
