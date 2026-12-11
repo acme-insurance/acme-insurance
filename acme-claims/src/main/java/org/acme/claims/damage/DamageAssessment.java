@@ -14,16 +14,17 @@ import java.util.Objects;
  * @param descriptionSteersModel whether the description tries to steer the model, false when the model does not say
  */
 public record DamageAssessment(DamageType damageType, Severity severity, List<String> affectedParts,
-        boolean consistentWithDescription, String rationale, boolean descriptionSteersModel) {
+        boolean consistentWithDescription, String rationale, Boolean descriptionSteersModel) {
 
     /**
      * Requires the damage type, the severity and the rationale, and makes the affected parts immutable and never
-     * null.
+     * null. A missing steering flag is false.
      */
     public DamageAssessment {
         Objects.requireNonNull(damageType, "damageType");
         Objects.requireNonNull(severity, "severity");
         Objects.requireNonNull(rationale, "rationale");
+        descriptionSteersModel = Boolean.TRUE.equals(descriptionSteersModel);
         affectedParts = affectedParts == null ? List.of() : List.copyOf(affectedParts);
     }
 }

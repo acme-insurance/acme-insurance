@@ -13,12 +13,13 @@ import java.util.List;
  * @param descriptionSteersModel whether the claim description tries to steer the model
  */
 public record DamageStep(String damageType, String severity, List<String> affectedParts,
-        boolean consistentWithDescription, String rationale, boolean descriptionSteersModel) {
+        boolean consistentWithDescription, String rationale, Boolean descriptionSteersModel) {
 
     /**
-     * Makes the affected parts immutable and never null.
+     * Makes the affected parts immutable and never null, and a missing steering flag false.
      */
     public DamageStep {
+        descriptionSteersModel = Boolean.TRUE.equals(descriptionSteersModel);
         affectedParts = affectedParts == null ? List.of() : List.copyOf(affectedParts);
     }
 }
