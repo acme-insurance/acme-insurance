@@ -114,14 +114,10 @@ public class PersistentClaimService implements ClaimService {
 
     private AdjusterClaimResponse toAdjusterResponse(ClaimEntity claim) {
         ProposalResponse proposal = mapper.readValue(claim.proposalJson, ProposalResponse.class);
-        FraudLevel fraudLevel = proposal.fraud() == null ? null : toFraudLevel(proposal);
+        FraudLevel fraudLevel = proposal.fraud() == null ? null : proposal.fraud().level();
         String valueTier = proposal.customer() == null ? null : proposal.customer().valueTier().name();
         return new AdjusterClaimResponse(claim.id, proposal.coverage().payableAmount(), fraudLevel, valueTier,
                 List.copyOf(claim.routingReasons));
-    }
-
-    private static FraudLevel toFraudLevel(ProposalResponse proposal) {
-        throw new UnsupportedOperationException("not implemented");
     }
 
     private ClaimResponse store(ClaimRegistrationRequest request) {
