@@ -4,6 +4,7 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import org.acme.api.claims.AdjusterClaimResponse;
 import org.acme.api.claims.ClaimStatus;
+import org.acme.api.claims.ValueTier;
 import org.acme.api.claims.IncidentType;
 import org.acme.claims.ClaimEntity;
 import org.junit.jupiter.api.AfterEach;
@@ -79,7 +80,7 @@ class AdjusterQueueMissingStepsTest {
         AdjusterClaimResponse claim = onlyClaimInQueue(id);
 
         assertThat(claim.fraudLevel()).isNull();
-        assertThat(claim.valueTier()).isEqualTo("HIGH");
+        assertThat(claim.valueTier()).isEqualTo(ValueTier.HIGH);
     }
 
     @Test
@@ -99,7 +100,7 @@ class AdjusterQueueMissingStepsTest {
         AdjusterClaimResponse claim = onlyClaimInQueue(id);
 
         assertThat(claim.fraudLevel()).isEqualTo("MEDIUM");
-        assertThat(claim.valueTier()).isEqualTo("HIGH");
+        assertThat(claim.valueTier()).isEqualTo(ValueTier.HIGH);
         assertThat(claim.payableAmount()).isEqualByComparingTo("1000.00");
     }
 }
