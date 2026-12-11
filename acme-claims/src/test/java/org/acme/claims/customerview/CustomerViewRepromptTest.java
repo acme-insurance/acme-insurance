@@ -1,10 +1,12 @@
 package org.acme.claims.customerview;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.acme.claims.llm.StubChatModel;
+import org.acme.claims.policy.PolicyType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -40,13 +42,13 @@ class CustomerViewRepromptTest {
     void ac1EachAssessmentStandsAlone() {
         model.answerWith(() -> FULL);
 
-        agent.assess("Tenure: 12 years, FIRST-CUSTOMER-FACTS");
-        agent.assess("Tenure: 3 years, SECOND-CUSTOMER-FACTS");
+        agent.assess(new CustomerFacts(17, 1, List.of(new PolicyFacts(PolicyType.CAR, PolicyStatus.ACTIVE))));
+        agent.assess(new CustomerFacts(4, 1, List.of(new PolicyFacts(PolicyType.HOME, PolicyStatus.ACTIVE))));
 
         assertThat(model.requests()).hasSize(2);
         String second = model.requests().getLast().messages().stream().map(Object::toString)
                 .reduce("", String::concat);
-        assertThat(second).contains("SECOND-CUSTOMER-FACTS").doesNotContain("FIRST-CUSTOMER-FACTS");
+        assertThat(second).contains("Tenure: 4 years").doesNotContain("Tenure: 17 years");
     }
 
     @Test

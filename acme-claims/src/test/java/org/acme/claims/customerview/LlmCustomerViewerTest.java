@@ -33,7 +33,7 @@ class LlmCustomerViewerTest {
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-09T10:00:00Z"), ZoneOffset.UTC);
 
-    private final List<String> prompts = new ArrayList<>();
+    private final List<CustomerFacts> prompts = new ArrayList<>();
 
     private static Policy policy(String number, PolicyType type, String medicalNotes) {
         return new Policy(number, "C-1001", type, LocalDate.of(2019, 6, 1), LocalDate.of(2027, 5, 31),
@@ -72,11 +72,11 @@ class LlmCustomerViewerTest {
         EXECUTOR.shutdownNow();
     }
 
-    private CustomerViewer agent(Function<String, CustomerAssessment> answer) {
+    private CustomerViewer agent(Function<CustomerFacts, CustomerAssessment> answer) {
         return agent(answer, Duration.ofSeconds(5));
     }
 
-    private CustomerViewer agent(Function<String, CustomerAssessment> answer, Duration timeout) {
+    private CustomerViewer agent(Function<CustomerFacts, CustomerAssessment> answer, Duration timeout) {
         CustomerViewAgent aiService = facts -> {
             prompts.add(facts);
             return answer.apply(facts);
@@ -97,14 +97,51 @@ class LlmCustomerViewerTest {
     }
 
     @Test
-    void promptHoldsNoMedicalNotesNorOtherPolicyFieldsOfTheLifePolicy() {
+    void factsHoldOnlyTenureCountAndTypeAndStatusOfEachPolicy() {
         agent(facts -> ASSESSMENT).describe("C-1001");
 
-        assertThat(prompts).hasSize(1);
-        String prompt = prompts.getFirst();
-        assertThat(prompt).contains("LIFE").doesNotContain(MEDICAL_NOTES).doesNotContain("hypertension")
-                .doesNotContain("LIFE-2016-0008").doesNotContain("987654").doesNotContain("123")
-                .doesNotContain("Marie").doesNotContain("Laurent").doesNotContain("2016-09");
+        assertThat(prompts).containsExactly(new CustomerFacts(12, 3, List.of(
+                new PolicyFacts(PolicyType.CAR, PolicyStatus.ACTIVE),
+                new PolicyFacts(PolicyType.HOME, PolicyStatus.ACTIVE),
+                new PolicyFacts(PolicyType.LIFE, PolicyStatus.ACTIVE))));
+        assertThat(prompts.getFirst().toString()).doesNotContain("hypertension").doesNotContain("LIFE-2016-0008")
+                .doesNotContain("987654").doesNotContain("Marie").doesNotContain("Laurent");
+    }
+
+    @Test
+    void factsListTheStatusOfEachPolicyAtTheClockDate() {
+        PolicyService policies = new PolicyService() {
+            private final List<Policy> all = List.of(
+                    new Policy("P-1", "C-1001", PolicyType.CAR, LocalDate.of(2020, 1, 1), LocalDate.of(2025, 1, 1),
+                            java.math.BigDecimal.ONE, java.math.BigDecimal.TEN, List.of(), null),
+                    new Policy("P-2", "C-1001", PolicyType.HOME, LocalDate.of(2027, 1, 1), LocalDate.of(2028, 1, 1),
+                            java.math.BigDecimal.ONE, java.math.BigDecimal.TEN, List.of(), null));
+
+            @Override
+            public Optional<Policy> findPolicy(String policyNumber) {
+                return Optional.empty();
+            }
+
+            @Override
+            public List<Policy> policiesOf(String customerId) {
+                return all;
+            }
+
+            @Override
+            public Optional<Customer> findCustomer(String customerId) {
+                return Optional.of(new Customer("C-1001", "Marie", "Laurent", LocalDate.of(2014, 3, 1)));
+            }
+        };
+        CustomerViewAgent capture = facts -> {
+            prompts.add(facts);
+            return ASSESSMENT;
+        };
+
+        new LlmCustomerViewer(policies, capture, CLOCK, () -> Duration.ofSeconds(5), EXECUTOR).describe("C-1001");
+
+        assertThat(prompts.getFirst().policies()).containsExactly(
+                new PolicyFacts(PolicyType.CAR, PolicyStatus.EXPIRED),
+                new PolicyFacts(PolicyType.HOME, PolicyStatus.NOT_STARTED));
     }
 
     @Test
