@@ -50,7 +50,7 @@ class ClaimAssessmentTest {
     StubFraudScorer frauds;
 
     @Inject
-    StubCustomerViewAgent customers;
+    StubCustomerViewer customers;
 
     @AfterEach
     void resetStubs() {
@@ -360,7 +360,7 @@ class ClaimAssessmentTest {
     }
 
     @Test
-    void aCustomerViewAgentThatThrowsNamesTheCustomerStep() {
+    void aCustomerViewerThatThrowsNamesTheCustomerStep() {
         customers.failWith(new IllegalStateException("model timed out"));
         UUID id = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
 

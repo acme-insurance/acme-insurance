@@ -1,18 +1,31 @@
 package org.acme.claims.customerview;
 
-import java.util.Optional;
+import dev.langchain4j.service.SystemMessage;
+import dev.langchain4j.service.UserMessage;
+import dev.langchain4j.service.guardrail.OutputGuardrails;
+import io.quarkiverse.langchain4j.RegisterAiService;
+import jakarta.enterprise.context.ApplicationScoped;
 
 /**
- * Agent that summarises what a customer is worth to Acme, from derived non-medical facts only.
+ * AI Service that assesses what a customer is worth to an insurer. It only receives derived, non-medical facts. The
+ * model call timeout comes from {@code acme.llm.timeout}. It keeps no chat memory, so each assessment stands alone,
+ * and {@link CustomerAssessmentGuardrail} reprompts once when the answer is incomplete.
  */
+@ApplicationScoped
+@RegisterAiService(chatMemoryProviderSupplier = RegisterAiService.NoChatMemoryProviderSupplier.class)
 public interface CustomerViewAgent {
 
     /**
-     * Describes a customer.
+     * Assesses a customer.
      *
-     * @param customerId the customer id
-     * @return the view, or empty when the customer is unknown (the model is then not called)
-     * @throws CustomerViewException if the model times out or its answer cannot be mapped
+     * @param facts the derived facts: tenure, number of policies, product type and status of each policy
+     * @return the assessment
      */
-    Optional<CustomerView> describe(String customerId);
+    @SystemMessage("""
+            You assess what a customer is worth to an insurer, so that a claims adjuster sees what a denial might cost.
+            Answer with the value tier, the retention risk and a short summary.
+            """)
+    @UserMessage("Customer facts:\n{facts}")
+    @OutputGuardrails(CustomerAssessmentGuardrail.class)
+    CustomerAssessment assess(String facts);
 }

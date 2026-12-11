@@ -14,7 +14,7 @@ import org.acme.api.claims.RetentionRisk;
 import org.acme.api.claims.ValueTier;
 
 /**
- * Output guardrail of {@link CustomerViewAiService#assess}: it reprompts the model when the answer has no value tier,
+ * Output guardrail of {@link CustomerViewAgent#assess}: it reprompts the model when the answer has no value tier,
  * no retention risk or no summary. The reprompt names the missing fields. The number of reprompts is bounded by
  * {@code quarkus.langchain4j.guardrails.max-retries}.
  */

@@ -23,10 +23,10 @@ class CustomerViewRepromptTest {
     private static final String NO_VALUE_TIER = "{\"retentionRisk\":\"MEDIUM\",\"summary\":\"Some summary.\"}";
 
     @Inject
-    CustomerViewAgent agent;
+    CustomerViewer viewer;
 
     @Inject
-    CustomerViewAiService aiService;
+    CustomerViewAgent agent;
 
     @Inject
     StubChatModel model;
@@ -40,8 +40,8 @@ class CustomerViewRepromptTest {
     void ac1EachAssessmentStandsAlone() {
         model.answerWith(() -> FULL);
 
-        aiService.assess("Tenure: 12 years, FIRST-CUSTOMER-FACTS");
-        aiService.assess("Tenure: 3 years, SECOND-CUSTOMER-FACTS");
+        agent.assess("Tenure: 12 years, FIRST-CUSTOMER-FACTS");
+        agent.assess("Tenure: 3 years, SECOND-CUSTOMER-FACTS");
 
         assertThat(model.requests()).hasSize(2);
         String second = model.requests().getLast().messages().stream().map(Object::toString)
@@ -54,7 +54,7 @@ class CustomerViewRepromptTest {
         AtomicInteger calls = new AtomicInteger();
         model.answerWith(() -> calls.getAndIncrement() == 0 ? NO_SUMMARY : FULL);
 
-        CustomerView view = agent.describe("C-1001").orElseThrow();
+        CustomerView view = viewer.describe("C-1001").orElseThrow();
 
         assertThat(view.summary()).isEqualTo("Long-standing customer with three contracts.");
         assertThat(model.requests()).hasSize(2);
@@ -66,7 +66,7 @@ class CustomerViewRepromptTest {
     void ac3FailsAfterTwoModelCalls() {
         model.answerWith(() -> NO_VALUE_TIER);
 
-        assertThatThrownBy(() -> agent.describe("C-1001")).isInstanceOf(CustomerViewException.class);
+        assertThatThrownBy(() -> viewer.describe("C-1001")).isInstanceOf(CustomerViewException.class);
 
         assertThat(model.requests()).hasSize(2);
     }
@@ -75,7 +75,7 @@ class CustomerViewRepromptTest {
     void ac4CallsTheModelOnceForAFullAnswer() {
         model.answerWith(() -> FULL);
 
-        agent.describe("C-1001");
+        viewer.describe("C-1001");
 
         assertThat(model.requests()).hasSize(1);
     }

@@ -3,7 +3,7 @@ package org.acme.claims.assessment;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
 import org.acme.claims.customerview.CustomerView;
-import org.acme.claims.customerview.CustomerViewAgent;
+import org.acme.claims.customerview.CustomerViewer;
 import org.acme.api.claims.RetentionRisk;
 import org.acme.api.claims.ValueTier;
 import org.acme.claims.policy.PolicyType;
@@ -12,11 +12,11 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Test double for the customer view agent: a high-value view by default, an unknown customer, or a failure.
+ * Test double for the customer viewer: a high-value view by default, an unknown customer, or a failure.
  */
 @Alternative
 @ApplicationScoped
-public class StubCustomerViewAgent implements CustomerViewAgent {
+public class StubCustomerViewer implements CustomerViewer {
 
     private volatile RuntimeException failure;
     private volatile boolean unknown;

@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-class LlmCustomerViewAgentTest {
+class LlmCustomerViewerTest {
 
     private static final String MEDICAL_NOTES = "TEST DATA: treated hypertension, non-smoker";
 
@@ -72,16 +72,16 @@ class LlmCustomerViewAgentTest {
         EXECUTOR.shutdownNow();
     }
 
-    private CustomerViewAgent agent(Function<String, CustomerAssessment> answer) {
+    private CustomerViewer agent(Function<String, CustomerAssessment> answer) {
         return agent(answer, Duration.ofSeconds(5));
     }
 
-    private CustomerViewAgent agent(Function<String, CustomerAssessment> answer, Duration timeout) {
-        CustomerViewAiService aiService = facts -> {
+    private CustomerViewer agent(Function<String, CustomerAssessment> answer, Duration timeout) {
+        CustomerViewAgent aiService = facts -> {
             prompts.add(facts);
             return answer.apply(facts);
         };
-        return new LlmCustomerViewAgent(POLICIES, aiService, CLOCK, () -> timeout, EXECUTOR);
+        return new LlmCustomerViewer(POLICIES, aiService, CLOCK, () -> timeout, EXECUTOR);
     }
 
     @Test
@@ -117,7 +117,7 @@ class LlmCustomerViewAgentTest {
     void cancelsASlowModelCallAndThrowsCustomerViewException() throws Exception {
         AtomicBoolean interrupted = new AtomicBoolean();
         CountDownLatch done = new CountDownLatch(1);
-        CustomerViewAgent slow = agent(facts -> {
+        CustomerViewer slow = agent(facts -> {
             try {
                 Thread.sleep(10_000);
             } catch (InterruptedException e) {
@@ -138,11 +138,19 @@ class LlmCustomerViewAgentTest {
     @Test
     void failsWithTheOriginalCauseWhenTheModelCallFails() {
         IllegalStateException failure = new IllegalStateException("boom");
-        CustomerViewAgent failing = agent(facts -> {
+        CustomerViewer failing = agent(facts -> {
             throw failure;
         });
 
         assertThatThrownBy(() -> failing.describe("C-1001")).isInstanceOf(CustomerViewException.class)
                 .hasCause(failure);
+    }
+
+    @Test
+    void theOldTypeNamesNoLongerExist() {
+        assertThatThrownBy(() -> Class.forName("org.acme.claims.customerview.CustomerViewAiService"))
+                .isInstanceOf(ClassNotFoundException.class);
+        assertThatThrownBy(() -> Class.forName("org.acme.claims.customerview.LlmCustomerViewAgent"))
+                .isInstanceOf(ClassNotFoundException.class);
     }
 }

@@ -10,7 +10,7 @@ import org.acme.claims.llm.LlmConfig;
 
 /**
  * {@link FraudScorer} backed by the {@link FraudAgent} AI Service. It bounds the call with the LLM timeout and turns
- * every failure, including an unusable answer, into a {@link FraudScoringException}.
+ * every failure, including an answer the guardrail still rejects after its reprompt, into a {@link FraudScoringException}.
  */
 @ApplicationScoped
 public class LlmFraudScorer implements FraudScorer {
@@ -33,11 +33,6 @@ public class LlmFraudScorer implements FraudScorer {
 
     @Override
     public FraudAssessment score(FraudCase fraudCase) {
-        FraudAssessment assessment = calls.call(() -> agent.assess(fraudCase), FraudScoringException::new);
-        if (assessment == null || assessment.level() == null || assessment.rationale() == null
-                || assessment.rationale().isBlank()) {
-            throw new FraudScoringException("The model answer has no level or no rationale");
-        }
-        return assessment;
+        return calls.call(() -> agent.assess(fraudCase), FraudScoringException::new);
     }
 }

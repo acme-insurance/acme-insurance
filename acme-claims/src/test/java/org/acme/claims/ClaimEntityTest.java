@@ -195,6 +195,41 @@ class ClaimEntityTest {
         assertThat(countSuspicious(current, "Garage Unscored")).isZero();
     }
 
+    /**
+     * Stores two suspicious claims at one garage with the same registration instant and returns their ids, the
+     * lower id first, read back with {@code order by id}.
+     */
+    private static List<UUID> storeTiedSuspiciousPair(String garage) {
+        storeAt(garage, FraudLevel.MEDIUM, T0);
+        storeAt(garage, FraudLevel.HIGH, T0);
+        return QuarkusTransaction.requiringNew().call(() -> ClaimEntity
+                .<ClaimEntity>find("garageName = ?1 order by id", garage).list().stream()
+                .map(claim -> claim.id).toList());
+    }
+
+    @Test
+    void ofTwoSuspiciousClaimsRegisteredAtTheSameInstantTheHigherIdCountsOne() {
+        List<UUID> ids = storeTiedSuspiciousPair("Garage Tie 1");
+
+        assertThat(countSuspicious(ids.get(1), "Garage Tie 1")).isEqualTo(1);
+    }
+
+    @Test
+    void ofTwoSuspiciousClaimsRegisteredAtTheSameInstantTheLowerIdCountsZero() {
+        List<UUID> ids = storeTiedSuspiciousPair("Garage Tie 2");
+
+        assertThat(countSuspicious(ids.get(0), "Garage Tie 2")).isZero();
+    }
+
+    @Test
+    void aTiedSuspiciousClaimDoesNotChangeTheCountOfClaimsWithDifferentInstants() {
+        UUID earlier = storeAt("Garage Tie 3", FraudLevel.HIGH, T0.minusSeconds(10));
+        UUID later = storeAt("Garage Tie 3", FraudLevel.HIGH, T0.plusSeconds(10));
+
+        assertThat(countSuspicious(earlier, "Garage Tie 3")).isZero();
+        assertThat(countSuspicious(later, "Garage Tie 3")).isEqualTo(1);
+    }
+
     @Test
     void aMissingClaimFailsTheSuspiciousCount() {
         UUID missing = UUID.randomUUID();
