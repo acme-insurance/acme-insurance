@@ -16,7 +16,7 @@ import org.acme.claims.coverage.CoverageResult;
 import org.acme.claims.damage.DamageAssessment;
 import org.acme.claims.damage.DamageAssessor;
 import org.acme.claims.customerview.CustomerView;
-import org.acme.claims.customerview.CustomerViewAgent;
+import org.acme.claims.customerview.CustomerViewer;
 import org.acme.claims.documents.Document;
 import org.acme.claims.documents.DocumentService;
 import org.acme.claims.estimate.EstimateExtractor;
@@ -88,14 +88,14 @@ public class ClaimAssessor {
     private final DamageAssessor damageAssessor;
     private final CoverageChecker coverageChecker;
     private final FraudScorer fraudScorer;
-    private final CustomerViewAgent customerViewAgent;
+    private final CustomerViewer customerViewer;
     private final ClaimRouter router;
     private final ObjectMapper mapper;
     private final Clock clock;
 
     public ClaimAssessor(DocumentService documents, PolicyService policies, EstimateExtractor extractor,
             DamageAssessor damageAssessor, CoverageChecker coverageChecker, FraudScorer fraudScorer,
-            CustomerViewAgent customerViewAgent, ClaimRouter router, ObjectMapper mapper,
+            CustomerViewer customerViewer, ClaimRouter router, ObjectMapper mapper,
             Clock clock) {
         this.documents = documents;
         this.policies = policies;
@@ -103,7 +103,7 @@ public class ClaimAssessor {
         this.damageAssessor = damageAssessor;
         this.coverageChecker = coverageChecker;
         this.fraudScorer = fraudScorer;
-        this.customerViewAgent = customerViewAgent;
+        this.customerViewer = customerViewer;
         this.router = router;
         this.mapper = mapper;
         this.clock = clock;
@@ -213,7 +213,7 @@ public class ClaimAssessor {
         FraudCase fraudCase = FraudCaseBuilder.build(claim.incidentType(), claim.incidentDate(), policy, damage,
                 estimate, previousClaims, suspiciousAtGarage);
         FraudAssessment fraud = run(STEP_FRAUD, () -> fraudScorer.score(fraudCase));
-        CustomerView customer = run(STEP_CUSTOMER, () -> customerViewAgent.describe(policy.customerId()))
+        CustomerView customer = run(STEP_CUSTOMER, () -> customerViewer.describe(policy.customerId()))
                 .orElseThrow(() -> new StepFailure(STEP_CUSTOMER, REASONS.get(STEP_CUSTOMER)));
         ProposalResponse response = new ProposalResponse(toStep(estimate), toStep(damage),
                 new CoverageStep(coverage.covered(), coverage.payableAmount(), coverage.deductible(),

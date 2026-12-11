@@ -18,32 +18,32 @@ import org.acme.claims.policy.PolicyService;
 import org.acme.claims.policy.PolicyType;
 
 /**
- * {@link CustomerViewAgent} backed by the {@link CustomerViewAiService}. Code derives the products and the tenure; the
+ * {@link CustomerViewer} backed by the {@link CustomerViewAgent}. Code derives the products and the tenure; the
  * model answers the value tier, the retention risk and the summary. The prompt holds only the product type and status
  * of each policy, the tenure and the number of policies: no medical data, no names, no identifiers.
  */
 @ApplicationScoped
-public class LlmCustomerViewAgent implements CustomerViewAgent {
+public class LlmCustomerViewer implements CustomerViewer {
 
     private final PolicyService policyService;
-    private final CustomerViewAiService aiService;
+    private final CustomerViewAgent agent;
     private final Clock clock;
     private final LlmCalls calls;
 
     /**
-     * Creates the agent.
+     * Creates the viewer.
      *
      * @param policyService source of the customer and policy data
-     * @param aiService     the AI Service that calls the model
+     * @param agent         the AI Service that calls the model
      * @param clock         the clock used to compute the tenure
      * @param config        LLM configuration, including the timeout
      * @param executor      the Quarkus virtual-thread executor running the model call
      */
     @Inject
-    public LlmCustomerViewAgent(PolicyService policyService, CustomerViewAiService aiService, Clock clock,
+    public LlmCustomerViewer(PolicyService policyService, CustomerViewAgent agent, Clock clock,
             LlmConfig config, @VirtualThreads ExecutorService executor) {
         this.policyService = policyService;
-        this.aiService = aiService;
+        this.agent = agent;
         this.clock = clock;
         this.calls = new LlmCalls(config, executor);
     }
@@ -59,7 +59,7 @@ public class LlmCustomerViewAgent implements CustomerViewAgent {
         int tenureYears = Math.max(0, Period.between(found.get().customerSince(), today).getYears());
         List<PolicyType> products = policies.stream().map(Policy::type).distinct().toList();
 
-        CustomerAssessment assessment = calls.call(() -> aiService.assess(facts(policies, tenureYears, today)),
+        CustomerAssessment assessment = calls.call(() -> agent.assess(facts(policies, tenureYears, today)),
                 CustomerViewException::new);
         if (assessment == null || assessment.valueTier() == null || assessment.retentionRisk() == null
                 || assessment.summary() == null || assessment.summary().isBlank()) {

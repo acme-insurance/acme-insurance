@@ -12,6 +12,6 @@ public class AssessmentProfile implements QuarkusTestProfile {
     @Override
     public Set<Class<?>> getEnabledAlternatives() {
         return Set.of(StubEstimateExtractor.class, StubDamageAssessor.class, StubFraudScorer.class,
-                StubCustomerViewAgent.class, StubDocumentService.class, StubPolicyService.class);
+                StubCustomerViewer.class, StubDocumentService.class, StubPolicyService.class);
     }
 }

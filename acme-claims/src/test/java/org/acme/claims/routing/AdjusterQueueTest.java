@@ -10,7 +10,7 @@ import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.claims.ClaimEntity;
 import org.acme.claims.assessment.AssessmentProfile;
-import org.acme.claims.assessment.StubCustomerViewAgent;
+import org.acme.claims.assessment.StubCustomerViewer;
 import org.acme.claims.assessment.StubDamageAssessor;
 import org.acme.claims.assessment.StubEstimateExtractor;
 import org.acme.claims.assessment.StubFraudScorer;
@@ -50,7 +50,7 @@ class AdjusterQueueTest {
     StubDamageAssessor damages;
 
     @Inject
-    StubCustomerViewAgent customers;
+    StubCustomerViewer customers;
 
     @Inject
     StubPolicyService policies;
