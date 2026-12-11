@@ -201,6 +201,28 @@ class ClaimAssessmentTest {
     }
 
     @Test
+    void startingAnAssessmentSetsAssessingSince() {
+        CountDownLatch gate = new CountDownLatch(1);
+        estimates.waitFor(gate);
+        try {
+            Instant before = Instant.now();
+            UUID id = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
+
+            await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
+                    assertThat(assessingSince(id)).isAfterOrEqualTo(before));
+        } finally {
+            gate.countDown();
+        }
+    }
+
+    private static Instant assessingSince(UUID id) {
+        return QuarkusTransaction.requiringNew().call(() -> {
+            ClaimEntity claim = ClaimEntity.findById(id);
+            return claim.assessingSince;
+        });
+    }
+
+    @Test
     void registrationReturns201WithoutWaitingForTheAssessment() {
         CountDownLatch gate = new CountDownLatch(1);
         estimates.waitFor(gate);

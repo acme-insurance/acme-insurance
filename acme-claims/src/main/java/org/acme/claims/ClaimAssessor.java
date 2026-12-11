@@ -33,6 +33,7 @@ import org.acme.claims.routing.RoutingDecision;
 import org.jboss.logging.Logger;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -90,10 +91,12 @@ public class ClaimAssessor {
     private final CustomerViewAgent customerViewAgent;
     private final ClaimRouter router;
     private final ObjectMapper mapper;
+    private final Clock clock;
 
     public ClaimAssessor(DocumentService documents, PolicyService policies, EstimateExtractor extractor,
             DamageAssessor damageAssessor, CoverageChecker coverageChecker, FraudScorer fraudScorer,
-            CustomerViewAgent customerViewAgent, ClaimRouter router, ObjectMapper mapper) {
+            CustomerViewAgent customerViewAgent, ClaimRouter router, ObjectMapper mapper,
+            Clock clock) {
         this.documents = documents;
         this.policies = policies;
         this.extractor = extractor;
@@ -103,6 +106,7 @@ public class ClaimAssessor {
         this.customerViewAgent = customerViewAgent;
         this.router = router;
         this.mapper = mapper;
+        this.clock = clock;
     }
 
     /**
@@ -158,12 +162,13 @@ public class ClaimAssessor {
         LOG.warnf("Claim %s assessment failed at step %s", claimId, failure.step);
     }
 
-    private static Snapshot start(UUID claimId) {
+    private Snapshot start(UUID claimId) {
         ClaimEntity claim = ClaimEntity.findById(claimId);
         if (claim == null || claim.status != ClaimStatus.REGISTERED) {
             return null;
         }
         claim.status = ClaimStatus.ASSESSING;
+        claim.assessingSince = clock.instant();
         return new Snapshot(claim.id, claim.policyNumber, claim.incidentDate, claim.incidentType, claim.description,
                 List.copyOf(claim.documentIds));
     }
