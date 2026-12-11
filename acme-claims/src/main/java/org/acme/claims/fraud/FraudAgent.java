@@ -2,12 +2,13 @@ package org.acme.claims.fraud;
 
 import dev.langchain4j.service.SystemMessage;
 import dev.langchain4j.service.UserMessage;
+import dev.langchain4j.service.guardrail.OutputGuardrails;
 import io.quarkiverse.langchain4j.RegisterAiService;
 import jakarta.enterprise.context.ApplicationScoped;
 
 /**
  * AI Service that asks the chat model how suspicious a claim looks. It only receives the derived facts of a
- * {@link FraudCase}. Call it through {@link FraudScorer}, which adds the timeout and the error handling.
+ * {@link FraudCase}. {@link FraudAnswerGuardrail} checks the answer and reprompts once. Call it through {@link FraudScorer}, which adds the timeout and the error handling.
  */
 @ApplicationScoped
 @RegisterAiService(chatMemoryProviderSupplier = RegisterAiService.NoChatMemoryProviderSupplier.class)
@@ -34,5 +35,6 @@ public interface FraudAgent {
             - previousClaimsCount: {fraudCase.previousClaimsCount}
             - suspiciousClaimsAtGarageCount: {fraudCase.suspiciousClaimsAtGarageCount}
             """)
+    @OutputGuardrails(FraudAnswerGuardrail.class)
     FraudAssessment assess(FraudCase fraudCase);
 }
