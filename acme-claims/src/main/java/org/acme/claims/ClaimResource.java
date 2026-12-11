@@ -3,7 +3,6 @@ package org.acme.claims;
 import io.smallrye.common.annotation.RunOnVirtualThread;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
-import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
@@ -11,7 +10,6 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.core.UriBuilder;
 import org.acme.api.claims.ClaimRegistrationRequest;
-import org.acme.api.claims.ClaimOutcome;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.DecisionRequest;
 import org.jboss.resteasy.reactive.RestResponse;
@@ -52,13 +50,6 @@ public class ClaimResource {
     @POST
     @Path("{id}/decision")
     public ClaimResponse decide(@PathParam("id") UUID id, @Valid @NotNull DecisionRequest request) {
-        boolean approved = request.outcome() == ClaimOutcome.APPROVED;
-        if (approved && request.amount() == null) {
-            throw new BadRequestException("An approval needs an amount");
-        }
-        if (!approved && request.amount() != null) {
-            throw new BadRequestException("A rejection has no amount");
-        }
         return claims.decide(id, request);
     }
 }
