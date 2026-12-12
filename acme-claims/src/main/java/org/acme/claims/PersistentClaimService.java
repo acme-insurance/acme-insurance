@@ -98,10 +98,10 @@ public class PersistentClaimService implements ClaimService {
             claim.decisionRationale = request.rationale();
             // PostgreSQL keeps microseconds: truncate so the event carries the stored decision time.
             claim.decidedAt = clock.instant().truncatedTo(ChronoUnit.MICROS);
+            auditDecision(claim, request);
             if (request.outcome() == ClaimOutcome.APPROVED) {
                 writeApproved(claim);
             }
-            auditDecision(claim, request);
             return toResponse(claim);
         });
     }
