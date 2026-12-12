@@ -7,6 +7,7 @@ import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
 import jakarta.inject.Inject;
 import org.acme.api.claims.ClaimApproved;
+import org.acme.api.claims.ClaimRejected;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.IncidentType;
@@ -116,13 +117,49 @@ class ClaimApprovedOutboxTest {
     }
 
     @Test
-    void ac3ARejectionWritesNoOutboxRow() {
+    void ac3ARejectionStoresOneClaimRejectedRow() {
         UUID id = awaitingAdjuster("CAR-2024-0042");
 
         decide(id, rejection()).statusCode(200);
 
         assertThat(read(id).status()).isEqualTo(ClaimStatus.REJECTED);
-        assertThat(eventsOf(id)).isEmpty();
+        List<OutboxEvent> events = eventsOf(id);
+        assertThat(events).hasSize(1);
+        assertThat(events.getFirst().type()).isEqualTo("ClaimRejected");
+        ClaimRejected event = mapper.readValue(events.getFirst().payload(), ClaimRejected.class);
+        assertThat(event.claimId()).isEqualTo(id);
+        assertThat(event.policyNumber()).isEqualTo("CAR-2024-0042");
+        assertThat(event.customerId()).isEqualTo("C-1001");
+        assertThat(event.rejectedAt()).isEqualTo(read(id).decision().decidedAt());
+    }
+
+    @Test
+    void ac3RejectedPayloadHoldsNeitherTheAdjusterNorTheRationale() {
+        UUID id = awaitingAdjuster("CAR-2024-0042");
+
+        decide(id, rejection()).statusCode(200);
+
+        String payload = eventsOf(id).getFirst().payload();
+        assertThat(payload).doesNotContain("j.dupont").doesNotContain("The estimate does not match.");
+    }
+
+    @Test
+    void ac3AFailingOutboxFailsTheRejectionAndStoresNoDecision() {
+        UUID id = awaitingAdjuster("CAR-2024-0042");
+        ((FailingOutbox) outbox).failOnWrite();
+
+        decide(id, rejection()).statusCode(500);
+
+        assertNothingDecided(id);
+    }
+
+    @Test
+    void ac4ApprovingWritesNoClaimRejectedRow() {
+        UUID id = awaitingAdjuster("CAR-2024-0042");
+
+        decide(id, approval()).statusCode(200);
+
+        assertThat(eventsOf(id)).extracting(OutboxEvent::type).containsExactly("ClaimApproved");
     }
 
     @Test
