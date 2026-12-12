@@ -21,7 +21,7 @@ import org.acme.api.claims.ValueTier;
 @ApplicationScoped
 public class CustomerAssessmentGuardrail implements OutputGuardrail {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private final ObjectMapper mapper;
 
     /**
      * Creates the guardrail.
@@ -29,7 +29,7 @@ public class CustomerAssessmentGuardrail implements OutputGuardrail {
      * @param mapper the project JSON mapper
      */
     public CustomerAssessmentGuardrail(ObjectMapper mapper) {
-        // not wired yet
+        this.mapper = mapper;
     }
 
     @Override
@@ -37,7 +37,7 @@ public class CustomerAssessmentGuardrail implements OutputGuardrail {
         String text = message.text();
         JsonNode answer;
         try {
-            answer = text == null ? null : MAPPER.readTree(text);
+            answer = text == null ? null : mapper.readTree(text);
         } catch (JacksonException e) {
             answer = null;
         }
