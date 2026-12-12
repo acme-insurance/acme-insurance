@@ -3,9 +3,11 @@ package org.acme.claims;
 import java.util.List;
 import java.util.Map;
 
+import org.acme.api.claims.CustomerStep;
 import org.acme.api.claims.DamageStep;
 import org.acme.api.claims.EstimateStep;
 import org.acme.api.claims.FraudStep;
+import org.acme.claims.customerview.CustomerView;
 import org.acme.claims.damage.DamageAssessment;
 import org.acme.claims.estimate.ExtractedEstimate;
 import org.acme.claims.fraud.FraudAssessment;
@@ -109,5 +111,15 @@ public final class AssessmentSteps {
         return new DamageStep(String.valueOf(damage.damageType()), String.valueOf(damage.severity()),
                 damage.affectedParts(), damage.consistentWithDescription(), damage.rationale(),
                 damage.descriptionSteersModel());
+    }
+
+    /**
+     * Maps a customer view to the customer step stored with the proposal.
+     *
+     * @param customer the customer view
+     * @return the customer step
+     */
+    public static CustomerStep toStep(CustomerView customer) {
+        throw new UnsupportedOperationException();
     }
 }

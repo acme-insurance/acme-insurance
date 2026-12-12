@@ -1,6 +1,7 @@
 package org.acme.claims.customerview;
 
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import io.quarkus.test.junit.QuarkusTest;
@@ -56,7 +57,7 @@ class CustomerViewRepromptTest {
         AtomicInteger calls = new AtomicInteger();
         model.answerWith(() -> calls.getAndIncrement() == 0 ? NO_SUMMARY : FULL);
 
-        CustomerView view = viewer.describe("C-1001").orElseThrow();
+        CustomerView view = viewer.describe(UUID.randomUUID(), "C-1001").orElseThrow();
 
         assertThat(view.summary()).isEqualTo("Long-standing customer with three contracts.");
         assertThat(model.requests()).hasSize(2);
@@ -68,7 +69,7 @@ class CustomerViewRepromptTest {
     void ac3FailsAfterTwoModelCalls() {
         model.answerWith(() -> NO_VALUE_TIER);
 
-        assertThatThrownBy(() -> viewer.describe("C-1001")).isInstanceOf(CustomerViewException.class);
+        assertThatThrownBy(() -> viewer.describe(UUID.randomUUID(), "C-1001")).isInstanceOf(CustomerViewException.class);
 
         assertThat(model.requests()).hasSize(2);
     }
@@ -77,7 +78,7 @@ class CustomerViewRepromptTest {
     void ac4CallsTheModelOnceForAFullAnswer() {
         model.answerWith(() -> FULL);
 
-        viewer.describe("C-1001");
+        viewer.describe(UUID.randomUUID(), "C-1001");
 
         assertThat(model.requests()).hasSize(1);
     }

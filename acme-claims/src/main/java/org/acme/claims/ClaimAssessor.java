@@ -193,7 +193,7 @@ public class ClaimAssessor {
         FraudCase fraudCase = FraudCaseBuilder.build(claim.incidentType(), claim.incidentDate(), policy, damage,
                 estimate, previousClaims, suspiciousAtGarage);
         FraudAssessment fraud = run(AssessmentSteps.FRAUD, () -> fraudScorer.score(claim.id(), fraudCase));
-        CustomerView customer = run(AssessmentSteps.CUSTOMER, () -> customerViewer.describe(policy.customerId()))
+        CustomerView customer = run(AssessmentSteps.CUSTOMER, () -> customerViewer.describe(claim.id(), policy.customerId()))
                 .orElseThrow(() -> new StepFailure(AssessmentSteps.CUSTOMER, AssessmentSteps.reason(AssessmentSteps.CUSTOMER)));
         ProposalResponse response = new ProposalResponse(AssessmentSteps.toStep(estimate), AssessmentSteps.toStep(damage),
                 new CoverageStep(coverage.covered(), coverage.payableAmount(), coverage.deductible(),

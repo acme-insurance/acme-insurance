@@ -5,17 +5,21 @@ import java.time.LocalDate;
 import java.time.Period;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 
 import io.quarkus.virtual.threads.VirtualThreads;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import org.acme.audit.AuditLog;
 import org.acme.claims.llm.LlmCalls;
 import org.acme.claims.llm.LlmConfig;
 import org.acme.claims.policy.Customer;
 import org.acme.claims.policy.Policy;
 import org.acme.claims.policy.PolicyService;
 import org.acme.claims.policy.PolicyType;
+import org.acme.promptversion.PromptVersions;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * {@link CustomerViewer} backed by the {@link CustomerViewAgent}. Code derives the products and the tenure; the
@@ -29,6 +33,10 @@ public class LlmCustomerViewer implements CustomerViewer {
     private final CustomerViewAgent agent;
     private final Clock clock;
     private final LlmCalls calls;
+    private final LlmConfig config;
+    private final AuditLog auditLog;
+    private final PromptVersions promptVersions;
+    private final ObjectMapper mapper;
 
     /**
      * Creates the viewer.
@@ -38,18 +46,26 @@ public class LlmCustomerViewer implements CustomerViewer {
      * @param clock         the clock used to compute the tenure
      * @param config        LLM configuration, including the timeout
      * @param executor      the Quarkus virtual-thread executor running the model call
+     * @param auditLog      where the call is recorded
+     * @param promptVersions computes the prompt version of the agent
+     * @param mapper        writes the details of the audit entry
      */
     @Inject
     public LlmCustomerViewer(PolicyService policyService, CustomerViewAgent agent, Clock clock,
-            LlmConfig config, @VirtualThreads ExecutorService executor) {
+            LlmConfig config, @VirtualThreads ExecutorService executor, AuditLog auditLog,
+            PromptVersions promptVersions, ObjectMapper mapper) {
         this.policyService = policyService;
         this.agent = agent;
         this.clock = clock;
         this.calls = new LlmCalls(config, executor);
+        this.config = config;
+        this.auditLog = auditLog;
+        this.promptVersions = promptVersions;
+        this.mapper = mapper;
     }
 
     @Override
-    public Optional<CustomerView> describe(String customerId) {
+    public Optional<CustomerView> describe(UUID claimId, String customerId) {
         Optional<Customer> found = policyService.findCustomer(customerId);
         if (found.isEmpty()) {
             return Optional.empty();

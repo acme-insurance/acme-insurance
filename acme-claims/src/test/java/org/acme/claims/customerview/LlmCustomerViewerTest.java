@@ -9,6 +9,10 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
+import org.acme.audit.RecordingAuditLog;
+import org.acme.promptversion.HashedPromptVersions;
+import tools.jackson.databind.ObjectMapper;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -33,6 +37,8 @@ class LlmCustomerViewerTest {
     private static final String MEDICAL_NOTES = "TEST DATA: treated hypertension, non-smoker";
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-09T10:00:00Z"), ZoneOffset.UTC);
+
+    private static final UUID CLAIM = UUID.randomUUID();
 
     private final List<CustomerFacts> prompts = new ArrayList<>();
 
@@ -82,12 +88,13 @@ class LlmCustomerViewerTest {
             prompts.add(facts);
             return answer.apply(facts);
         };
-        return new LlmCustomerViewer(POLICIES, aiService, CLOCK, TestLlmConfig.of(timeout), EXECUTOR);
+        return new LlmCustomerViewer(POLICIES, aiService, CLOCK, TestLlmConfig.of(timeout), EXECUTOR,
+                new RecordingAuditLog(), new HashedPromptVersions(), new ObjectMapper());
     }
 
     @Test
     void describesMarieFromHerPolicies() {
-        CustomerView view = agent(facts -> ASSESSMENT).describe("C-1001").orElseThrow();
+        CustomerView view = agent(facts -> ASSESSMENT).describe(CLAIM, "C-1001").orElseThrow();
 
         assertThat(view.customerId()).isEqualTo("C-1001");
         assertThat(view.productsHeld()).containsExactlyInAnyOrder(PolicyType.CAR, PolicyType.HOME, PolicyType.LIFE);
@@ -99,7 +106,7 @@ class LlmCustomerViewerTest {
 
     @Test
     void factsHoldOnlyTenureCountAndTypeAndStatusOfEachPolicy() {
-        agent(facts -> ASSESSMENT).describe("C-1001");
+        agent(facts -> ASSESSMENT).describe(CLAIM, "C-1001");
 
         assertThat(prompts).containsExactly(new CustomerFacts(12, 3, List.of(
                 new PolicyFacts(PolicyType.CAR, PolicyStatus.ACTIVE),
@@ -138,7 +145,8 @@ class LlmCustomerViewerTest {
             return ASSESSMENT;
         };
 
-        new LlmCustomerViewer(policies, capture, CLOCK, TestLlmConfig.of(Duration.ofSeconds(5)), EXECUTOR).describe("C-1001");
+        new LlmCustomerViewer(policies, capture, CLOCK, TestLlmConfig.of(Duration.ofSeconds(5)), EXECUTOR,
+                new RecordingAuditLog(), new HashedPromptVersions(), new ObjectMapper()).describe(CLAIM, "C-1001");
 
         assertThat(prompts.getFirst().policies()).containsExactly(
                 new PolicyFacts(PolicyType.CAR, PolicyStatus.EXPIRED),
@@ -147,7 +155,7 @@ class LlmCustomerViewerTest {
 
     @Test
     void returnsEmptyAndDoesNotCallTheModelForAnUnknownCustomer() {
-        assertThat(agent(facts -> ASSESSMENT).describe("C-9999")).isEmpty();
+        assertThat(agent(facts -> ASSESSMENT).describe(CLAIM, "C-9999")).isEmpty();
         assertThat(prompts).isEmpty();
     }
 
@@ -166,7 +174,7 @@ class LlmCustomerViewerTest {
             return ASSESSMENT;
         }, Duration.ofMillis(100));
 
-        assertThatThrownBy(() -> slow.describe("C-1001")).isInstanceOf(CustomerViewException.class)
+        assertThatThrownBy(() -> slow.describe(CLAIM, "C-1001")).isInstanceOf(CustomerViewException.class)
                 .hasMessageContaining("did not answer");
 
         assertThat(done.await(5, TimeUnit.SECONDS)).isTrue();
@@ -180,7 +188,7 @@ class LlmCustomerViewerTest {
             throw failure;
         });
 
-        assertThatThrownBy(() -> failing.describe("C-1001")).isInstanceOf(CustomerViewException.class)
+        assertThatThrownBy(() -> failing.describe(CLAIM, "C-1001")).isInstanceOf(CustomerViewException.class)
                 .hasCause(failure);
     }
 
