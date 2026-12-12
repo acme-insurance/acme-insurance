@@ -80,6 +80,42 @@ class OutboxTest {
     }
 
     @Test
+    void addStoresOneRowForATypeOf200Characters() {
+        String type = "t".repeat(200 - 36) + UUID.randomUUID();
+
+        outbox.add(type, "{\"n\":1}");
+
+        assertThat(type).hasSize(200);
+        assertThat(eventsOf(type)).hasSize(1);
+    }
+
+    @Test
+    void addRejectsATypeOf201CharactersAndNamesTheLimit() {
+        String type = "t".repeat(201 - 36) + UUID.randomUUID();
+
+        assertThat(type).hasSize(201);
+        assertThatThrownBy(() -> outbox.add(type, "{\"n\":1}"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("200");
+        assertThat(eventsOf(type)).isEmpty();
+    }
+
+    @Test
+    void addRejectsATypeOf201CharactersInATransactionAndStoresNoRow() {
+        String type = "t".repeat(201 - 36) + UUID.randomUUID();
+
+        QuarkusTransaction.begin();
+        try {
+            assertThatThrownBy(() -> outbox.add(type, "{\"n\":1}"))
+                    .isInstanceOf(IllegalArgumentException.class);
+        } finally {
+            QuarkusTransaction.rollback();
+        }
+
+        assertThat(eventsOf(type)).isEmpty();
+    }
+
+    @Test
     void listedEventCarriesTheIdOfItsRow() {
         String type = uniqueType();
         outbox.add(type, "{\"n\":1}");

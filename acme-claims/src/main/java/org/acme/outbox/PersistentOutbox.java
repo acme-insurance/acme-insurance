@@ -13,11 +13,20 @@ import java.util.Objects;
 @ApplicationScoped
 public class PersistentOutbox implements Outbox {
 
+    /**
+     * Maximum length of an event type, the length of the database column.
+     */
+    static final int MAX_TYPE_LENGTH = 200;
+
     @Override
     @Transactional
     public void add(String type, String payload) {
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(payload, "payload");
+        if (type.length() > MAX_TYPE_LENGTH) {
+            throw new IllegalArgumentException(
+                    "type is longer than the limit of " + MAX_TYPE_LENGTH + " characters");
+        }
         OutboxEntity row = new OutboxEntity();
         row.type = type;
         row.payload = payload;
