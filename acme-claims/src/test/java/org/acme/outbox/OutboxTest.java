@@ -4,6 +4,8 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Instant;
 import java.util.List;
@@ -111,5 +113,48 @@ class OutboxTest {
         }
 
         assertThat(eventsOf(type)).isEmpty();
+    }
+
+    @Test
+    void listedEventCarriesTheIdOfItsRow() {
+        String type = uniqueType();
+        outbox.add(type, "{\"n\":1}");
+        outbox.add(type, "{\"n\":2}");
+
+        List<OutboxEvent> events = eventsOf(type);
+
+        assertThat(events).extracting(OutboxEvent::id).doesNotHaveDuplicates().allMatch(id -> id > 0);
+        assertThat(events.getFirst().id()).isLessThan(events.getLast().id());
+        QuarkusTransaction.requiringNew().run(() ->
+                assertThat(OutboxEntity.<OutboxEntity>findById(events.getFirst().id()).payload).isEqualTo("{\"n\":1}"));
+    }
+
+    @Test
+    void boundedListReturnsTheOldestEventsInInsertionOrder() {
+        QuarkusTransaction.requiringNew().run(() -> OutboxEntity.deleteAll());
+        String type = uniqueType();
+        for (int n = 1; n <= 5; n++) {
+            outbox.add(type, "{\"n\":" + n + "}");
+        }
+
+        assertThat(outbox.list(3)).extracting(OutboxEvent::payload)
+                .containsExactly("{\"n\":1}", "{\"n\":2}", "{\"n\":3}");
+    }
+
+    @Test
+    void boundedListReturnsEverythingWhenThereAreFewerEventsThanTheLimit() {
+        QuarkusTransaction.requiringNew().run(() -> OutboxEntity.deleteAll());
+        String type = uniqueType();
+        outbox.add(type, "{\"n\":1}");
+        outbox.add(type, "{\"n\":2}");
+
+        assertThat(outbox.list(10)).extracting(OutboxEvent::payload)
+                .containsExactly("{\"n\":1}", "{\"n\":2}");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1, Integer.MIN_VALUE})
+    void boundedListRejectsALimitBelowOne(int limit) {
+        assertThatThrownBy(() -> outbox.list(limit)).isInstanceOf(IllegalArgumentException.class);
     }
 }
