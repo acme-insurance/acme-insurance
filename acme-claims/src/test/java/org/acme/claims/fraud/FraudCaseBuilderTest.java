@@ -26,7 +26,11 @@ class FraudCaseBuilderTest {
     }
 
     private static DamageAssessment damage(boolean consistent) {
-        return new DamageAssessment(DamageType.HAIL, Severity.MODERATE, List.of("roof"), consistent, "why", false);
+        return damage(consistent, false);
+    }
+
+    private static DamageAssessment damage(boolean consistent, boolean steers) {
+        return new DamageAssessment(DamageType.HAIL, Severity.MODERATE, List.of("roof"), consistent, "why", steers);
     }
 
     private static ExtractedEstimate estimate(boolean consistent) {
@@ -83,5 +87,15 @@ class FraudCaseBuilderTest {
         FraudCase fraudCase = FraudCaseBuilder.build(IncidentType.HAIL, INCIDENT, policy, damage(true), estimate(true), 0, 2);
 
         assertThat(fraudCase.suspiciousClaimsAtGarageCount()).isEqualTo(2);
+    }
+
+    @Test
+    void theSteeringFlagOfTheDamageAssessmentIsCopied() {
+        Policy policy = policy(LocalDate.of(2024, 5, 1), List.of());
+
+        assertThat(FraudCaseBuilder.build(IncidentType.HAIL, INCIDENT, policy, damage(true, true), estimate(true), 0, 0)
+                .descriptionSteersModel()).isTrue();
+        assertThat(FraudCaseBuilder.build(IncidentType.HAIL, INCIDENT, policy, damage(true, false), estimate(true), 0, 0)
+                .descriptionSteersModel()).isFalse();
     }
 }

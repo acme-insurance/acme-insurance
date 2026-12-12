@@ -2,6 +2,7 @@ package org.acme.claims.routing;
 
 import org.acme.api.claims.CoverageStep;
 import org.acme.api.claims.CustomerStep;
+import org.acme.api.claims.DamageStep;
 import org.acme.api.claims.FraudLevel;
 import org.acme.api.claims.FraudStep;
 import org.acme.api.claims.ProposalResponse;
@@ -65,5 +66,37 @@ class ClaimRouterTest {
     @Test
     void aMediumValueCustomerWithDeniedCoverageIsReadyForAutoDecision() {
         assertThat(router.route(proposal(FraudLevel.LOW, "0.00", false, ValueTier.MEDIUM)).toAdjuster()).isFalse();
+    }
+
+    private static ProposalResponse steering(boolean steers, FraudLevel fraud, String payable) {
+        return new ProposalResponse(null,
+                new DamageStep("HAIL", "MODERATE", List.of(), true, "rationale", steers),
+                new CoverageStep(true, new BigDecimal(payable), new BigDecimal("300.00"), "rationale"),
+                new FraudStep(fraud, List.of(), "rationale"),
+                new CustomerStep(List.of(), 3, ValueTier.LOW, RetentionRisk.LOW, "summary"));
+    }
+
+    @Test
+    void aDescriptionThatSteersTheDamageAssessmentGoesToTheAdjusterWhateverTheFraudLevelAndAmount() {
+        RoutingDecision decision = router.route(steering(true, FraudLevel.LOW, "100.00"));
+
+        assertThat(decision.toAdjuster()).isTrue();
+        assertThat(decision.reasons()).containsExactly("description tries to steer the damage assessment");
+    }
+
+    @Test
+    void theSteeringReasonComesWithTheOtherReasons() {
+        RoutingDecision decision = router.route(steering(true, FraudLevel.HIGH, "4800.00"));
+
+        assertThat(decision.reasons()).contains("description tries to steer the damage assessment",
+                "fraud level HIGH", "amount above 2,000.00 EUR");
+    }
+
+    @Test
+    void aDescriptionThatDoesNotSteerKeepsTheUsualRouting() {
+        RoutingDecision decision = router.route(steering(false, FraudLevel.LOW, "100.00"));
+
+        assertThat(decision.toAdjuster()).isFalse();
+        assertThat(decision.reasons()).isEmpty();
     }
 }

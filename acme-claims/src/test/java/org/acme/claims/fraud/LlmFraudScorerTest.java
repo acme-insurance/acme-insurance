@@ -33,7 +33,7 @@ class LlmFraudScorerTest {
             """;
 
     private static final FraudCase MARIE = new FraudCase(IncidentType.HAIL, LocalDate.of(2026, 6, 14),
-            new BigDecimal("5100.00"), 21, true, true, 0, 0);
+            new BigDecimal("5100.00"), 21, true, true, 0, 0, false);
 
     /**
      * Shortens the model timeout so the timeout test does not wait for the default.
@@ -97,7 +97,7 @@ class LlmFraudScorerTest {
     @Test
     void theUserMessageListsTheGarageCountAndNoGarageName() {
         FraudCase suspicious = new FraudCase(IncidentType.HAIL, LocalDate.of(2026, 6, 14),
-                new BigDecimal("5100.00"), 21, true, true, 0, 3);
+                new BigDecimal("5100.00"), 21, true, true, 0, 3, false);
 
         answering(MEDIUM).score(CLAIM, suspicious);
 
@@ -185,5 +185,15 @@ class LlmFraudScorerTest {
         scorer.score(CLAIM, MARIE);
 
         assertThat(model.requests()).hasSize(1);
+    }
+
+    @Test
+    void theUserMessageListsTheSteeringFlag() {
+        FraudCase steered = new FraudCase(IncidentType.HAIL, LocalDate.of(2026, 6, 14),
+                new BigDecimal("5100.00"), 21, true, true, 0, 0, true);
+
+        answering(MEDIUM).score(CLAIM, steered);
+
+        assertThat(String.join("\n", model.messages())).contains("descriptionSteersModel: true");
     }
 }
