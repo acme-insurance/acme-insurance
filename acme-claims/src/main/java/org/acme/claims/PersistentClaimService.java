@@ -11,6 +11,7 @@ import org.acme.api.claims.AssessmentFailure;
 import org.acme.api.claims.ClaimApproved;
 import org.acme.api.claims.ClaimOutcome;
 import org.acme.api.claims.ClaimRegistrationRequest;
+import org.acme.api.claims.ClaimRejected;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.DecisionRequest;
@@ -101,6 +102,8 @@ public class PersistentClaimService implements ClaimService {
             auditDecision(claim, request);
             if (request.outcome() == ClaimOutcome.APPROVED) {
                 writeApproved(claim);
+            } else {
+                writeRejected(claim);
             }
             return toResponse(claim);
         });
@@ -123,11 +126,23 @@ public class PersistentClaimService implements ClaimService {
      * back.
      */
     private void writeApproved(ClaimEntity claim) {
-        String customerId = policies.findPolicy(claim.policyNumber)
-                .orElseThrow(() -> new IllegalStateException("No policy for claim " + claim.id)).customerId();
-        ClaimApproved event = new ClaimApproved(claim.id, claim.policyNumber, customerId, claim.decisionAmount,
+        ClaimApproved event = new ClaimApproved(claim.id, claim.policyNumber, customerIdOf(claim), claim.decisionAmount,
                 APPROVED_CURRENCY, claim.decidedAt);
         outbox.add(ClaimApproved.class.getSimpleName(), mapper.writeValueAsString(event));
+    }
+
+    /**
+     * Writes {@link ClaimRejected} to the outbox in the transaction of the decision. A failure rolls the decision
+     * back. The event leaves out the adjuster and the rationale.
+     */
+    private void writeRejected(ClaimEntity claim) {
+        ClaimRejected event = new ClaimRejected(claim.id, claim.policyNumber, customerIdOf(claim), claim.decidedAt);
+        outbox.add(ClaimRejected.class.getSimpleName(), mapper.writeValueAsString(event));
+    }
+
+    private String customerIdOf(ClaimEntity claim) {
+        return policies.findPolicy(claim.policyNumber)
+                .orElseThrow(() -> new IllegalStateException("No policy for claim " + claim.id)).customerId();
     }
 
     private AdjusterClaimResponse toAdjusterResponse(ClaimEntity claim) {
