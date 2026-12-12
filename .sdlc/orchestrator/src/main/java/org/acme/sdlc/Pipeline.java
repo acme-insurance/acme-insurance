@@ -432,7 +432,10 @@ public final class Pipeline {
 
     static Map<String, Integer> counters(String body) {
         var counters = new TreeMap<String, Integer>();
-        for (var token : body.substring(COUNTERS_MARKER.length()).replace("-->", "").trim().split("\\s+")) {
+        // Only the marker counts: the visible line after it is for people and may name the same keys.
+        var hidden = body.substring(COUNTERS_MARKER.length());
+        int end = hidden.indexOf("-->");
+        for (var token : (end < 0 ? hidden : hidden.substring(0, end)).trim().split("\\s+")) {
             var kv = token.split("=", 2);
             if (kv.length == 2 && kv[1].matches("\\d+")) {
                 counters.put(kv[0], Integer.parseInt(kv[1]));
@@ -441,10 +444,21 @@ public final class Pipeline {
         return counters;
     }
 
+    /**
+     * The hidden marker the orchestrator reads, then one visible line: a comment holding only the marker renders as
+     * "No description provided." on GitHub.
+     */
     static String countersBody(Map<String, Integer> counters) {
-        return COUNTERS_MARKER + " " + new TreeMap<>(counters).entrySet().stream()
-                .map(e -> e.getKey() + "=" + e.getValue()).collect(Collectors.joining(" ")) + " -->";
+        var sorted = new TreeMap<>(counters);
+        var hidden = sorted.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue()).collect(Collectors.joining(" "));
+        var visible = sorted.entrySet().stream()
+                .map(e -> e.getKey() + " " + e.getValue() + (CAPPED.contains(e.getKey()) ? "/" + CAP : ""))
+                .collect(Collectors.joining(", "));
+        return COUNTERS_MARKER + " " + hidden + " -->\n_sdlc bookkeeping, edited by the orchestrator: " + visible + "._";
     }
+
+    /** The counted stages that escalate once they reach CAP. */
+    private static final Set<String> CAPPED = Set.of("ci-fix", "rework");
 
     /** Changed lines outside tests, docs and generated code. */
     static int functionalLines(Map<String, Integer> changesByFile) {
