@@ -4,7 +4,9 @@ import java.util.List;
 import java.util.Map;
 
 import org.acme.api.claims.EstimateStep;
+import org.acme.api.claims.FraudStep;
 import org.acme.claims.estimate.ExtractedEstimate;
+import org.acme.claims.fraud.FraudAssessment;
 
 /**
  * Names, fixed failure reasons and output types of the assessment steps, shared by the assessor and the agents
@@ -83,5 +85,15 @@ public final class AssessmentSteps {
                 + (estimate.consistent() ? "consistent" : "not consistent") + " with the sum of the lines.";
         return new EstimateStep(estimate.garageName(), estimate.vehiclePlate(), items, estimate.total(),
                 estimate.currency(), estimate.consistent(), rationale);
+    }
+
+    /**
+     * Maps a fraud assessment to its proposal step.
+     *
+     * @param fraud the fraud assessment
+     * @return the fraud step
+     */
+    public static FraudStep toStep(FraudAssessment fraud) {
+        throw new UnsupportedOperationException("Not implemented yet");
     }
 }

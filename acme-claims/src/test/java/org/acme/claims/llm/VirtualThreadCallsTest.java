@@ -113,7 +113,7 @@ class VirtualThreadCallsTest {
             return FRAUD_JSON;
         });
 
-        scorer.score(CASE);
+        scorer.score(CLAIM, CASE);
 
         assertThat(virtual).isTrue();
     }
@@ -132,7 +132,7 @@ class VirtualThreadCallsTest {
     void theScorerFailsWithinTheTimeoutWhenTheAgentIsSlow() {
         model.answerWith(VirtualThreadCallsTest::sleepALot);
 
-        long elapsed = elapsedOf(() -> assertThatThrownBy(() -> scorer.score(CASE))
+        long elapsed = elapsedOf(() -> assertThatThrownBy(() -> scorer.score(CLAIM, CASE))
                 .isInstanceOf(FraudScoringException.class));
 
         assertThat(Duration.ofNanos(elapsed)).isLessThan(Duration.ofSeconds(3));
