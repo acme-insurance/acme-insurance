@@ -12,6 +12,7 @@ A demo of AI-infused application transformation for Acme, a fictitious European 
 - Imperative code on virtual threads. No reactive (Mutiny) code in the applications.
 - LLM calls: Quarkus LangChain4j with OpenAI. The key comes only from `OPENAI_API_KEY`.
 - Events between applications: Kafka, through Quarkus Messaging.
+- Events to other applications: the transactional outbox of quarkus-messaging-outbox ([ADR 0007](adr/0007-transactional-outbox-with-quarkus-messaging-outbox.md)).
 - Datastore: PostgreSQL. Redis for caching, only where needed. Dev Services in dev mode and tests, Docker Compose for "prod".
 - UI: Web Components (Lit) served with the Quarkus Web Bundler.
 

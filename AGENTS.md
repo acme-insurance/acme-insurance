@@ -33,6 +33,8 @@ Read [README.md](README.md) first: it describes Acme, its applications, the end-
 - Quarkus REST produces and consumes JSON by default: no `@Produces` or `@Consumes` for JSON.
 - Persistence with the Panache active record pattern (entities extend `PanacheEntity` and carry their queries), not repositories. Never build queries by string concatenation. `@Transactional` at clear boundaries.
 - Kafka channels: choose the acknowledgment and failure strategy (dead letter or retry) explicitly.
+- Send events to other applications with `OutboxEmitter<T>` (quarkus-messaging-outbox, ADR 0007), inside the business transaction, with `sendAndAwait`, from a virtual thread or a worker thread, never from the event loop. Never call `send` or `sendMessage`: they return a `Uni`, and an unsubscribed `Uni` stores nothing.
+- Kafka consumers deduplicate on the `outbox-id` header: delivery is at least once, so a message can arrive twice.
 - Never log PII, health data or secrets.
 - When reviewing code, apply [.sdlc/code-review-rules.md](.sdlc/code-review-rules.md).
 
