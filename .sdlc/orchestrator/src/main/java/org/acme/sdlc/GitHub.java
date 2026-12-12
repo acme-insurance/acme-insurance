@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 
 /**
@@ -112,11 +113,36 @@ public class GitHub {
             }
             functionalLines = Pipeline.functionalLines(changes);
         }
+        var labels = labels(issue.path("labels"));
+        var openDependencies = new TreeSet<Integer>();
+        if (labels.contains(Pipeline.READY)) {
+            Pipeline.dependencies(issue.path("body").asString("")).stream()
+                    .filter(n -> n != number && !done(n)).forEach(openDependencies::add);
+        }
         return new Item(number, pr, issue.path("state").asString().equals("open"), merged, issue.path("title").asString(),
-                branch, labels(issue.path("labels")), events, comments, ci, functionalLines);
+                branch, labels, events, comments, ci, functionalLines, openDependencies);
     }
 
+    /** Whether a dependency is closed, or is the open parent of a split whose sub-issues are all closed. */
+    private boolean done(int number) {
+        try {
+            var issue = json(gh("api", REPO + "/issues/" + number));
+            var subIssues = issue.path("sub_issues_summary");
+            int total = subIssues.path("total").asInt(0);
+            return issue.path("state").asString().equals("closed")
+                    || total > 0 && subIssues.path("completed").asInt(0) == total;
+        } catch (Shell.Failed e) {
+            // An unknown issue number must not stop the whole plan: the issue waits, and the report names the number.
+            return false;
+        }
+    }
+
+    /**
+     * Posts the comments first, then moves the labels. A failed comment then leaves the item in its old state, so the
+     * stage runs again; the other order could leave {@code sdlc:proposal-pending} with no proposal to approve.
+     */
     public void apply(Pipeline.Outcome outcome) {
+        outcome.comments().forEach(c -> comment(outcome.number(), c));
         var command = new ArrayList<>(List.of(outcome.pr() ? "pr" : "issue", "edit", String.valueOf(outcome.number())));
         if (outcome.state() != null) {
             command.addAll(List.of("--add-label", outcome.state()));
@@ -124,7 +150,6 @@ public class GitHub {
         outcome.add().forEach(l -> command.addAll(List.of("--add-label", l)));
         outcome.remove().forEach(l -> command.addAll(List.of("--remove-label", l)));
         gh(command.toArray(new String[0]));
-        outcome.comments().forEach(c -> comment(outcome.number(), c));
     }
 
     public void removeLabel(Item item, String label) {

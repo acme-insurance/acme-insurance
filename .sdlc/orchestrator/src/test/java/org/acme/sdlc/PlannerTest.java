@@ -51,7 +51,7 @@ class PlannerTest {
 
     static Item finishedPr(int number) {
         return new Item(number, true, false, true, "PR " + number, "sdlc/12-thing", Set.of(), List.of(),
-                List.of(countersComment(Map.of("followups", 1))), Ci.PASSED, 10);
+                List.of(countersComment(Map.of("followups", 1))), Ci.PASSED, 10, Set.of());
     }
 
     @Test
@@ -84,6 +84,19 @@ class PlannerTest {
     }
 
     @Test
+    void reloadsAnUnchangedIssueWhileADependencyIsOpen() {
+        // Closing the dependency does not change the updatedAt of the issue that waits for it.
+        put(new Item(160, false, true, false, "Issue 160", "", Set.of("sdlc:ready"), List.of(PipelineTest.admitted()),
+                List.of(), Ci.PENDING, 0, Set.of(159)), "t1");
+        var planner = planner(null);
+        assertThat(planner.plan()).extracting(Pipeline.Decision::stage).containsExactly((String) null);
+
+        put(issue(160, "sdlc:ready"), "t1");
+
+        assertThat(planner.plan()).extracting(Pipeline.Decision::stage).containsExactly("implement");
+    }
+
+    @Test
     void skipsFinishedMergedPrsInLaterRunsUntilTheyChange(@TempDir Path dir) {
         var file = dir.resolve("finished-prs.txt");
         put(finishedPr(30), "t1");
@@ -105,7 +118,7 @@ class PlannerTest {
     @Test
     void doesNotRememberAMergedPrWithFollowupsStillToRun(@TempDir Path dir) {
         var file = dir.resolve("finished-prs.txt");
-        put(new Item(30, true, false, true, "PR 30", "sdlc/12-thing", Set.of(), List.of(), List.of(), Ci.PASSED, 10), "t1");
+        put(new Item(30, true, false, true, "PR 30", "sdlc/12-thing", Set.of(), List.of(), List.of(), Ci.PASSED, 10, Set.of()), "t1");
         planner(file).plan();
         loads.clear();
 

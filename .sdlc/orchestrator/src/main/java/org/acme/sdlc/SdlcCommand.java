@@ -156,6 +156,9 @@ public class SdlcCommand {
                     }
                     run = isx.run(stage, number);
                     cost = run.cost();
+                    if (run.failure() != null) {
+                        throw new IllegalStateException(run.failure());
+                    }
                     outcomes = pipeline.after(item, stage, Json.lastObject(run.text()).orElse(null));
                 }
             } catch (RuntimeException e) {

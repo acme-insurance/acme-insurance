@@ -36,6 +36,8 @@ Each option is a complete decision that can be copied into the issue as is. Do n
 
 ### Output
 
+The JSON object goes at the end of your last message. Do not write it in an earlier message and then add a summary after it.
+
 End with exactly one JSON object, in the triage format from `.sdlc/README.md`, and nothing after it.
 
 **Rules:** `proposal.kind` is `none` for `ready` and `conflicts-architecture`. Each reason cites the issue text. Each conflict cites a spec file.

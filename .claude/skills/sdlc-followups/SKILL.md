@@ -32,6 +32,8 @@ Collect candidate follow-ups from the PR only:
 
 ### Output
 
+The JSON object goes at the end of your last message. Do not write it in an earlier message and then add a summary after it.
+
 End with exactly one JSON object and nothing after it, listing the issues you created (an empty list when none):
 
 ```json

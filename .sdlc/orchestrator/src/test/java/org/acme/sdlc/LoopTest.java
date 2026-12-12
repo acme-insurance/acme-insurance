@@ -92,7 +92,7 @@ class LoopTest {
                 counters.merge("ci-fix", 1, Integer::sum);
                 // CI fails again straight away: back to ci-failed with one more attempt counted.
                 items.put(45, new Item(45, true, true, false, "A PR", "sdlc/12-thing", item.labels(), List.of(),
-                        List.of(new Comment(2, BOT, Pipeline.countersBody(counters), T0)), Ci.FAILED, 10));
+                        List.of(new Comment(2, BOT, Pipeline.countersBody(counters), T0)), Ci.FAILED, 10, Set.of()));
             } else {
                 items.put(45, withState(item, "sdlc:needs-human"));
             }
@@ -106,7 +106,7 @@ class LoopTest {
     void reportNamesEachItemWithItsLinkAndTheHumanTask() {
         var escalated = new Item(46, true, true, false, "Another PR", "sdlc/13-other", Set.of("sdlc:needs-human"),
                 List.of(), List.of(new Comment(9, BOT, "@" + MAINTAINER + " needs a human: CI-fix cap reached (3 attempts)", T0)),
-                Ci.FAILED, 10);
+                Ci.FAILED, 10, Set.of());
         items.put(46, escalated);
         items.put(8, issue(8, "sdlc:needs-triage"));
 
@@ -130,18 +130,28 @@ class LoopTest {
     }
 
     static Item issue(int number, String state) {
-        return new Item(number, false, true, false, "Issue " + number, "", Set.of(state), List.of(admitted()), List.of(),
-                Ci.PENDING, 0);
+        return new Item(number, false, true, false, "Issue " + number, "", Set.of(state), List.of(admitted()),
+                proposalFor(state, List.of()), Ci.PENDING, 0, Set.of());
+    }
+
+    /** A proposal-pending issue carries the proposal that triage posted with the label. */
+    private static List<Comment> proposalFor(String state, List<Comment> comments) {
+        if (!state.equals(Pipeline.PROPOSAL_PENDING)) {
+            return comments;
+        }
+        var all = new ArrayList<>(comments);
+        all.add(new Comment(1, "bot", Pipeline.PROPOSAL_MARKER + "x -->\n**Triage: too-big**", PipelineTest.T0.plusSeconds(60)));
+        return all;
     }
 
     static Item pr(int number, String state) {
         return new Item(number, true, true, false, "PR " + number, "sdlc/12-thing", Set.of(state), List.of(), List.of(),
-                Ci.PASSED, 10);
+                Ci.PASSED, 10, Set.of());
     }
 
     static Item withState(Item item, String state) {
         return new Item(item.number(), item.pr(), item.open(), item.merged(), item.title(), item.branch(), Set.of(state),
-                item.events(), item.comments(), state.equals("sdlc:in-progress") ? Ci.PENDING : item.ci(),
-                item.functionalLines());
+                item.events(), proposalFor(state, item.comments()), state.equals("sdlc:in-progress") ? Ci.PENDING : item.ci(),
+                item.functionalLines(), item.openDependencies());
     }
 }

@@ -42,6 +42,8 @@ End with the `blocked` JSON below. The orchestrator escalates the issue to the m
 
 ### Output
 
+The JSON object goes at the end of your last message. Do not write it in an earlier message and then add a summary after it.
+
 End with exactly one JSON object and nothing after it. On success:
 
 ```json
