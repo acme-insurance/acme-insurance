@@ -5,11 +5,13 @@ import java.util.List;
 import dev.langchain4j.data.message.ImageContent;
 import dev.langchain4j.service.SystemMessage;
 import dev.langchain4j.service.UserMessage;
+import dev.langchain4j.service.guardrail.InputGuardrails;
 import io.quarkiverse.langchain4j.RegisterAiService;
 import jakarta.enterprise.context.ApplicationScoped;
 
 /**
- * AI Service that asks the chat model what damage the photos of a claim show.
+ * AI Service that asks the chat model what damage the photos of a claim show. {@link HealthTermGuardrail} removes
+ * health terms from the description before the request leaves the application.
  */
 @ApplicationScoped
 @RegisterAiService(chatMemoryProviderSupplier = RegisterAiService.NoChatMemoryProviderSupplier.class)
@@ -37,5 +39,6 @@ public interface DamageAgent {
             Description of the claim:
             {description}
             """)
+    @InputGuardrails(HealthTermGuardrail.class)
     DamageAssessment assess(String description, List<ImageContent> photos);
 }
