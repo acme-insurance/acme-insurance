@@ -50,6 +50,7 @@ class DecisionAuditRollbackTest {
             claim.incidentType = IncidentType.HAIL;
             claim.description = "Hail damaged the roof";
             claim.status = ClaimStatus.AWAITING_ADJUSTER;
+            claim.proposalJson = Proposals.generous();
             claim.persist();
             return claim.id;
         });
