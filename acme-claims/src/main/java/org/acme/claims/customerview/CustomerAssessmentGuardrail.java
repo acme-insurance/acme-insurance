@@ -1,11 +1,11 @@
 package org.acme.claims.customerview;
 
-import java.io.IOException;
+import tools.jackson.core.JacksonException;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.guardrail.OutputGuardrail;
 import dev.langchain4j.guardrail.OutputGuardrailResult;
@@ -23,13 +23,22 @@ public class CustomerAssessmentGuardrail implements OutputGuardrail {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
+    /**
+     * Creates the guardrail.
+     *
+     * @param mapper the project JSON mapper
+     */
+    public CustomerAssessmentGuardrail(ObjectMapper mapper) {
+        // not wired yet
+    }
+
     @Override
     public OutputGuardrailResult validate(AiMessage message) {
         String text = message.text();
         JsonNode answer;
         try {
             answer = text == null ? null : MAPPER.readTree(text);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             answer = null;
         }
         if (answer == null || !answer.isObject()) {
