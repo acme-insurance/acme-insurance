@@ -314,6 +314,61 @@ class PipelineTest {
     }
 
     @Test
+    void applyingASplitTakesTheParentOutOfThePipeline() {
+        var item = issue(Set.of("sdlc:proposal-pending", "sdlc:proposal-approved", "sdlc:triage/too-big", "sdlc:agent-proposed"),
+                List.of(admitted()), List.of(splitComment(1)));
+        var outcome = pipeline.after(item, "apply-proposal",
+                json("{\"stage\":\"apply-proposal\",\"issue\":12,\"issues\":[178,179]}")).getFirst();
+        assertThat(outcome.state()).isNull();
+        assertThat(outcome.add()).isEmpty();
+        assertThat(outcome.remove()).containsExactlyInAnyOrder("sdlc:proposal-pending", "sdlc:proposal-approved", "sdlc:triage/too-big");
+
+        var parent = issue(Set.of("sdlc:agent-proposed"), List.of(admitted()), List.of(splitComment(1)));
+        assertThat(pipeline.decide(parent).stage()).isNull();
+    }
+
+    @Test
+    void aSplitThatCreatedNoSubIssueFails() {
+        var item = issue(Set.of("sdlc:proposal-pending", "sdlc:proposal-approved"), List.of(admitted()), List.of(splitComment(1)));
+        assertThatThrownBy(() -> pipeline.after(item, "apply-proposal", json("{\"stage\":\"apply-proposal\",\"issue\":12}")))
+                .isInstanceOf(Pipeline.BadOutput.class).hasMessageContaining("no sub-issues");
+    }
+
+    // --- dependencies
+
+    @Test
+    void aReadyIssueWaitsForItsOpenDependencies() {
+        var item = new Item(160, false, true, false, "An issue", "", Set.of("sdlc:ready"), List.of(admitted()), List.of(),
+                Ci.PENDING, 0, Set.of(159, 158));
+        assertThat(pipeline.decide(item).stage()).isNull();
+        assertThat(pipeline.decide(item).reason()).isEqualTo("waiting for #158, #159 to be done");
+    }
+
+    @Test
+    void readsTheDependsOnSectionOnly() {
+        assertThat(Pipeline.dependencies("""
+                ### Context
+
+                Follows #130.
+
+                ### Depends on
+
+                #157, #178 (configuration).
+                - #185
+
+                <!-- TASK:DATA #999 -->
+                """)).containsExactly(157, 178, 185);
+        assertThat(Pipeline.dependencies("### Depends on\r\n\r\n#159\r\n\r\n### Notes\r\n\r\nSee #1.")).containsExactly(159);
+    }
+
+    @Test
+    void readsADependsOnLine() {
+        assertThat(Pipeline.dependencies("Some text about #3.\n\nDepends on: #12\n\nSee #4.")).containsExactly(12);
+        assertThat(Pipeline.dependencies("### Depends on\n\nNone")).isEmpty();
+        assertThat(Pipeline.dependencies("No such section, only #7.")).isEmpty();
+    }
+
+    @Test
     void implementMovesTheIssueAndItsNewPrToInProgress() {
         var item = issue(Set.of("sdlc:ready"), List.of(admitted()), List.of());
         var outcomes = pipeline.after(item, "implement", json("{\"stage\":\"implement\",\"issue\":12,\"pr\":45}"));
@@ -423,15 +478,15 @@ class PipelineTest {
     }
 
     static Item issue(Set<String> labels, List<LabelEvent> events, List<Comment> comments) {
-        return new Item(12, false, true, false, "An issue", "", labels, events, comments, Ci.PENDING, 0);
+        return new Item(12, false, true, false, "An issue", "", labels, events, comments, Ci.PENDING, 0, Set.of());
     }
 
     static Item pr(String state, Ci ci, int lines, List<Comment> comments) {
-        return new Item(45, true, true, false, "A PR", "sdlc/12-thing", Set.of(state), List.of(), comments, ci, lines);
+        return new Item(45, true, true, false, "A PR", "sdlc/12-thing", Set.of(state), List.of(), comments, ci, lines, Set.of());
     }
 
     static Item mergedPr(Set<String> labels, List<LabelEvent> events, List<Comment> comments) {
-        return new Item(45, true, false, true, "A PR", "sdlc/12-thing", labels, events, comments, Ci.PASSED, 10);
+        return new Item(45, true, false, true, "A PR", "sdlc/12-thing", labels, events, comments, Ci.PASSED, 10, Set.of());
     }
 
     /** A proposal comment as triage posts it, created at T0 + minutes. */
@@ -449,6 +504,15 @@ class PipelineTest {
         var body = pipeline.after(item, "triage", json("""
                 {"stage":"triage","issue":12,"verdict":"ambiguous","reasons":["Two readings"],
                  "proposal":{"kind":"rewrite","body":"Clearer text"}}
+                """)).getFirst().comments().getFirst();
+        return new Comment(1, BOT, body, T0.plusSeconds(60L * minutes));
+    }
+
+    Comment splitComment(int minutes) {
+        var item = issue(Set.of("sdlc:needs-triage"), List.of(admitted()), List.of());
+        var body = pipeline.after(item, "triage", json("""
+                {"stage":"triage","issue":12,"verdict":"too-big","reasons":["Two features"],
+                 "proposal":{"kind":"split","body":["First","Second"]}}
                 """)).getFirst().comments().getFirst();
         return new Comment(1, BOT, body, T0.plusSeconds(60L * minutes));
     }
