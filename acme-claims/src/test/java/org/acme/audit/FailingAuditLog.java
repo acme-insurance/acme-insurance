@@ -28,11 +28,11 @@ public class FailingAuditLog implements AuditLog {
     }
 
     /**
-     * Makes the writes of one actor fail from now on, and the writes of the others work.
+     * Makes the writes of one actor fail from now on, the writes of the others still work.
      *
-     * @param actor the actor whose writes fail
+     * @param actor the actor whose entries cannot be written
      */
-    public void failOnWriteOf(String actor) {
+    public void failOnWrite(String actor) {
         failingActor = actor;
     }
 

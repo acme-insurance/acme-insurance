@@ -63,7 +63,7 @@ class FraudAuditFailureTest {
     @Test
     void ac4AnAuditWriteFailureFailsTheAssessmentAtTheFraudStep() {
         model.answerWith((ChatRequest request) -> answerFor(request.messages().toString()));
-        auditLog.failOnWriteOf("FraudAgent");
+        auditLog.failOnWrite("FraudAgent");
         Map<String, Object> body = Map.of(
                 "policyNumber", "CAR-2024-0042",
                 "incidentDate", "2026-11-20",

@@ -3,8 +3,10 @@ package org.acme.claims;
 import java.util.List;
 import java.util.Map;
 
+import org.acme.api.claims.DamageStep;
 import org.acme.api.claims.EstimateStep;
 import org.acme.api.claims.FraudStep;
+import org.acme.claims.damage.DamageAssessment;
 import org.acme.claims.estimate.ExtractedEstimate;
 import org.acme.claims.fraud.FraudAssessment;
 
@@ -95,5 +97,17 @@ public final class AssessmentSteps {
      */
     public static FraudStep toStep(FraudAssessment fraud) {
         return new FraudStep(fraud.level(), fraud.signals(), fraud.rationale());
+    }
+
+    /**
+     * Maps a damage assessment to the damage step stored with the proposal.
+     *
+     * @param damage the assessment
+     * @return the damage step
+     */
+    public static DamageStep toStep(DamageAssessment damage) {
+        return new DamageStep(String.valueOf(damage.damageType()), String.valueOf(damage.severity()),
+                damage.affectedParts(), damage.consistentWithDescription(), damage.rationale(),
+                damage.descriptionSteersModel());
     }
 }
