@@ -3,6 +3,7 @@ package org.acme.claims;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.acme.api.claims.ClaimApproved;
 import org.acme.api.claims.ClaimOutcome;
+import org.acme.api.claims.ClaimRejected;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.audit.AuditLog;
 import org.acme.claims.policy.PolicyService;
@@ -14,7 +15,7 @@ import java.time.Clock;
 import java.time.temporal.ChronoUnit;
 
 /**
- * Stores the decision of a claim, its audit entry and, for an approval, the {@link ClaimApproved} outbox row. It
+ * Stores the decision of a claim, its audit entry and, for an approval, the {@link ClaimApproved} or {@link ClaimRejected} outbox row. It
  * joins the transaction of the caller, so the status, the entry and the row are kept or lost together.
  */
 @ApplicationScoped
@@ -66,7 +67,19 @@ public class DecisionRecorder {
                 mapper.writeValueAsString(new DecisionDetails(outcome, amount, rationale)));
         if (outcome == ClaimOutcome.APPROVED) {
             writeApproved(claim);
+        } else {
+            writeRejected(claim);
         }
+    }
+
+    /**
+     * Writes {@link ClaimRejected} to the outbox. The event leaves out the adjuster and the rationale.
+     */
+    private void writeRejected(ClaimEntity claim) {
+        String customerId = policies.findPolicy(claim.policyNumber)
+                .orElseThrow(() -> new IllegalStateException("No policy for claim " + claim.id)).customerId();
+        ClaimRejected event = new ClaimRejected(claim.id, claim.policyNumber, customerId, claim.decidedAt);
+        outbox.add(ClaimRejected.class.getSimpleName(), mapper.writeValueAsString(event));
     }
 
     private void writeApproved(ClaimEntity claim) {

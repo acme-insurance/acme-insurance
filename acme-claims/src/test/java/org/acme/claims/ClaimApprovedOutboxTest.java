@@ -7,6 +7,7 @@ import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
 import jakarta.inject.Inject;
 import org.acme.api.claims.ClaimApproved;
+import org.acme.api.claims.ClaimRejected;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.IncidentType;
@@ -46,6 +47,10 @@ class ClaimApprovedOutboxTest {
     }
 
     private static UUID awaitingAdjuster(String policyNumber) {
+        return awaitingAdjuster(policyNumber, Proposals.generous());
+    }
+
+    private static UUID awaitingAdjuster(String policyNumber, String proposalJson) {
         return QuarkusTransaction.requiringNew().call(() -> {
             ClaimEntity claim = new ClaimEntity();
             claim.policyNumber = policyNumber;
@@ -54,6 +59,7 @@ class ClaimApprovedOutboxTest {
             claim.incidentType = IncidentType.HAIL;
             claim.description = "Hail damaged the roof";
             claim.status = ClaimStatus.AWAITING_ADJUSTER;
+            claim.proposalJson = proposalJson;
             claim.persist();
             return claim.id;
         });
@@ -116,13 +122,49 @@ class ClaimApprovedOutboxTest {
     }
 
     @Test
-    void ac3ARejectionWritesNoOutboxRow() {
+    void ac3ARejectionStoresOneClaimRejectedRow() {
         UUID id = awaitingAdjuster("CAR-2024-0042");
 
         decide(id, rejection()).statusCode(200);
 
         assertThat(read(id).status()).isEqualTo(ClaimStatus.REJECTED);
-        assertThat(eventsOf(id)).isEmpty();
+        List<OutboxEvent> events = eventsOf(id);
+        assertThat(events).hasSize(1);
+        assertThat(events.getFirst().type()).isEqualTo("ClaimRejected");
+        ClaimRejected event = mapper.readValue(events.getFirst().payload(), ClaimRejected.class);
+        assertThat(event.claimId()).isEqualTo(id);
+        assertThat(event.policyNumber()).isEqualTo("CAR-2024-0042");
+        assertThat(event.customerId()).isEqualTo("C-1001");
+        assertThat(event.rejectedAt()).isEqualTo(read(id).decision().decidedAt());
+    }
+
+    @Test
+    void ac3RejectedPayloadHoldsNeitherTheAdjusterNorTheRationale() {
+        UUID id = awaitingAdjuster("CAR-2024-0042");
+
+        decide(id, rejection()).statusCode(200);
+
+        String payload = eventsOf(id).getFirst().payload();
+        assertThat(payload).doesNotContain("j.dupont").doesNotContain("The estimate does not match.");
+    }
+
+    @Test
+    void ac3AFailingOutboxFailsTheRejectionAndStoresNoDecision() {
+        UUID id = awaitingAdjuster("CAR-2024-0042");
+        ((FailingOutbox) outbox).failOnWrite();
+
+        decide(id, rejection()).statusCode(500);
+
+        assertNothingDecided(id);
+    }
+
+    @Test
+    void ac4ApprovingWritesNoClaimRejectedRow() {
+        UUID id = awaitingAdjuster("CAR-2024-0042");
+
+        decide(id, approval()).statusCode(200);
+
+        assertThat(eventsOf(id)).extracting(OutboxEvent::type).containsExactly("ClaimApproved");
     }
 
     @Test
@@ -130,6 +172,17 @@ class ClaimApprovedOutboxTest {
         UUID id = awaitingAdjuster("UNKNOWN-0000");
 
         decide(id, approval()).statusCode(500);
+
+        assertNothingDecided(id);
+    }
+
+    @Test
+    void ac1AnApprovalAboveTheEstimateGets400AndWritesNoOutboxRow() {
+        UUID id = awaitingAdjuster("CAR-2024-0042", Proposals.withEstimateTotal("5100.00", true));
+        Map<String, Object> body = new java.util.HashMap<>(approval());
+        body.put("amount", "5100.01");
+
+        decide(id, body).statusCode(400);
 
         assertNothingDecided(id);
     }
