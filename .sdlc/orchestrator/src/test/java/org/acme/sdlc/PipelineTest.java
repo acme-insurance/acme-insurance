@@ -202,6 +202,25 @@ class PipelineTest {
     }
 
     @Test
+    void countersCommentShowsTextOutsideTheMarker() {
+        var body = Pipeline.countersBody(Map.of("ci-fix", 2, "rework", 1));
+        var visible = body.substring(body.indexOf("-->") + 3).trim();
+        assertThat(visible).isEqualTo("_sdlc bookkeeping, edited by the orchestrator: ci-fix 2/3, rework 1/3._");
+    }
+
+    @Test
+    void countersReadOnlyTheMarker() {
+        assertThat(Pipeline.counters("<!-- sdlc:counters rework=1 -->\nrework=9 ci-fix=4"))
+                .containsExactlyInAnyOrderEntriesOf(Map.of("rework", 1));
+    }
+
+    @Test
+    void countersStillReadTheOldMarkerOnlyBody() {
+        assertThat(Pipeline.counters("<!-- sdlc:counters followups=1 rework=2 -->"))
+                .containsExactlyInAnyOrderEntriesOf(Map.of("followups", 1, "rework", 2));
+    }
+
+    @Test
     void classifiesTheStatusCheckRollup() {
         assertThat(Pipeline.ci(json("[]"))).isEqualTo(Ci.PENDING);
         assertThat(Pipeline.ci(json("""
