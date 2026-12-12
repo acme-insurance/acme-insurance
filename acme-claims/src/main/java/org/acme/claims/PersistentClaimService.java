@@ -18,10 +18,12 @@ import org.acme.api.claims.DecisionResponse;
 import org.acme.api.claims.FraudLevel;
 import org.acme.api.claims.ProposalResponse;
 import org.acme.api.claims.ValueTier;
+import org.acme.audit.AuditLog;
 import org.acme.claims.policy.PolicyService;
 import org.acme.outbox.Outbox;
 import tools.jackson.databind.ObjectMapper;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -43,15 +45,17 @@ public class PersistentClaimService implements ClaimService {
     private final AdjusterQueueConfig queue;
     private final Outbox outbox;
     private final PolicyService policies;
+    private final AuditLog auditLog;
 
     public PersistentClaimService(Signal<ClaimRegistered> registered, ObjectMapper mapper, Clock clock,
-            AdjusterQueueConfig queue, Outbox outbox, PolicyService policies) {
+            AdjusterQueueConfig queue, Outbox outbox, PolicyService policies, AuditLog auditLog) {
         this.registered = registered;
         this.mapper = mapper;
         this.clock = clock;
         this.queue = queue;
         this.outbox = outbox;
         this.policies = policies;
+        this.auditLog = auditLog;
     }
 
     /**
@@ -97,8 +101,21 @@ public class PersistentClaimService implements ClaimService {
             if (request.outcome() == ClaimOutcome.APPROVED) {
                 writeApproved(claim);
             }
+            auditDecision(claim, request);
             return toResponse(claim);
         });
+    }
+
+    private record DecisionDetails(ClaimOutcome outcome, BigDecimal amount, String rationale) {
+    }
+
+    /**
+     * Records the decision in the transaction of the decision, so the entry, the status and the outbox row are
+     * kept or lost together.
+     */
+    private void auditDecision(ClaimEntity claim, DecisionRequest request) {
+        auditLog.record(claim.id.toString(), request.adjuster(), "decision", mapper.writeValueAsString(
+                new DecisionDetails(request.outcome(), request.amount(), request.rationale())));
     }
 
     /**

@@ -7,6 +7,7 @@ import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.CoverageStep;
 import org.acme.api.claims.IncidentType;
 import org.acme.api.claims.ProposalResponse;
+import org.acme.audit.AuditLog;
 import org.acme.claims.coverage.CoverageChecker;
 import org.acme.claims.coverage.CoverageResult;
 import org.acme.claims.damage.DamageAssessment;
@@ -30,6 +31,7 @@ import org.jboss.logging.Logger;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Clock;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -52,6 +54,13 @@ public class ClaimAssessor {
     private record Proposed(ProposalResponse response, FraudLevel fraudLevel) {
     }
 
+    private record CoverageDetails(boolean covered, BigDecimal payableAmount, BigDecimal deductible,
+            String rationale) {
+    }
+
+    private record RoutingDetails(ClaimStatus status, List<String> reasons) {
+    }
+
     private static final class StepFailure extends Exception {
         private final String step;
 
@@ -69,12 +78,13 @@ public class ClaimAssessor {
     private final FraudScorer fraudScorer;
     private final CustomerViewer customerViewer;
     private final ClaimRouter router;
+    private final AuditLog auditLog;
     private final ObjectMapper mapper;
     private final Clock clock;
 
     public ClaimAssessor(DocumentService documents, PolicyService policies, EstimateExtractor extractor,
             DamageAssessor damageAssessor, CoverageChecker coverageChecker, FraudScorer fraudScorer,
-            CustomerViewer customerViewer, ClaimRouter router, ObjectMapper mapper,
+            CustomerViewer customerViewer, ClaimRouter router, AuditLog auditLog, ObjectMapper mapper,
             Clock clock) {
         this.documents = documents;
         this.policies = policies;
@@ -84,6 +94,7 @@ public class ClaimAssessor {
         this.fraudScorer = fraudScorer;
         this.customerViewer = customerViewer;
         this.router = router;
+        this.auditLog = auditLog;
         this.mapper = mapper;
         this.clock = clock;
     }
@@ -115,8 +126,11 @@ public class ClaimAssessor {
             RoutingDecision routing = router.route(proposal);
             ClaimStatus status = routing.toAdjuster() ? ClaimStatus.AWAITING_ADJUSTER
                     : ClaimStatus.READY_FOR_AUTO_DECISION;
-            QuarkusTransaction.requiringNew().run(() -> finish(claimId, status, json, routing.reasons(), null, null,
-                    proposal.estimate().garageName(), proposed.fraudLevel()));
+            QuarkusTransaction.requiringNew().run(() -> {
+                finish(claimId, status, json, routing.reasons(), null, null, proposal.estimate().garageName(),
+                        proposed.fraudLevel());
+                auditRouting(claimId, status, routing.reasons());
+            });
             LOG.infof("Claim %s proposed and routed to %s", claimId, status);
         } catch (StepFailure failure) {
             fail(claimId, failure);
@@ -139,6 +153,20 @@ public class ClaimAssessor {
         QuarkusTransaction.requiringNew().run(() -> finish(claimId, ClaimStatus.ASSESSMENT_FAILED, null,
                 List.of(), failure.step, failure.getMessage(), null, null));
         LOG.warnf("Claim %s assessment failed at step %s", claimId, failure.step);
+    }
+
+    /**
+     * Records the routing in the transaction that stores the status, so both are kept or both are lost.
+     */
+    private void auditRouting(UUID claimId, ClaimStatus status, List<String> reasons) {
+        auditLog.record(claimId.toString(), "ClaimRouter", "routing",
+                mapper.writeValueAsString(new RoutingDetails(status, reasons)));
+    }
+
+    private void auditCoverage(UUID claimId, CoverageResult coverage) {
+        auditLog.record(claimId.toString(), "CoverageChecker", "coverage", mapper.writeValueAsString(
+                new CoverageDetails(coverage.covered(), coverage.payableAmount(), coverage.deductible(),
+                        coverage.rationale())));
     }
 
     private Snapshot start(UUID claimId) {
@@ -184,6 +212,10 @@ public class ClaimAssessor {
                 .orElseThrow(() -> new StepFailure(AssessmentSteps.COVERAGE, "Unknown policy: " + claim.policyNumber()));
         CoverageResult coverage = run(AssessmentSteps.COVERAGE, () -> coverageChecker.check(policy, claim.incidentDate(),
                 claim.incidentType(), estimate.total()));
+        run(AssessmentSteps.COVERAGE, () -> {
+            auditCoverage(claim.id(), coverage);
+            return coverage;
+        });
         int previousClaims = run(AssessmentSteps.FRAUD, () -> QuarkusTransaction.requiringNew().call(() ->
                 ClaimEntity.countEarlierOnPolicies(claim.id(), policies.policiesOf(policy.customerId()).stream()
                         .map(Policy::number).toList())));

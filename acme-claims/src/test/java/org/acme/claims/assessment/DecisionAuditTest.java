@@ -6,7 +6,9 @@ import java.util.Map;
 import java.util.UUID;
 
 import dev.langchain4j.model.chat.request.ChatRequest;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
+import org.acme.claims.ClaimEntity;
 import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
 import org.acme.api.claims.ClaimResponse;
@@ -139,8 +141,8 @@ class DecisionAuditTest {
         assertThat(coverage.get("rationale").asString()).isEqualTo(claim.proposal().coverage().rationale());
         JsonNode routing = mapper.readTree(all.getLast().details());
         assertThat(routing.get("status").asString()).isEqualTo("AWAITING_ADJUSTER");
-        List<String> reasons = given().when().get("/adjuster/claims").then().statusCode(200).extract()
-                .jsonPath().getList("find { it.claimId == '" + id + "' }.routingReasons", String.class);
+        List<String> reasons = QuarkusTransaction.requiringNew().call(
+                () -> List.copyOf(ClaimEntity.<ClaimEntity>findById(id).routingReasons));
         assertThat(reasons).isNotEmpty();
         assertThat(mapper.treeToValue(routing.get("reasons"), String[].class)).containsExactlyElementsOf(reasons);
     }
