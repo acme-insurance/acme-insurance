@@ -64,8 +64,21 @@ class ClaimRouterTest {
     }
 
     @Test
-    void aMediumValueCustomerWithDeniedCoverageIsReadyForAutoDecision() {
-        assertThat(router.route(proposal(FraudLevel.LOW, "0.00", false, ValueTier.MEDIUM)).toAdjuster()).isFalse();
+    void aDeniedClaimOfANonHighValueCustomerGoesToTheAdjuster() {
+        for (ValueTier tier : List.of(ValueTier.LOW, ValueTier.MEDIUM)) {
+            RoutingDecision decision = router.route(proposal(FraudLevel.LOW, "0.00", false, tier));
+
+            assertThat(decision.toAdjuster()).isTrue();
+            assertThat(decision.reasons()).containsExactly("coverage denied");
+        }
+    }
+
+    @Test
+    void aCoveredClaimWithNothingToPayGoesToTheAdjuster() {
+        RoutingDecision decision = router.route(proposal(FraudLevel.LOW, "0.00", true, ValueTier.MEDIUM));
+
+        assertThat(decision.toAdjuster()).isTrue();
+        assertThat(decision.reasons()).containsExactly("nothing to pay");
     }
 
     private static ProposalResponse steering(boolean steers, FraudLevel fraud, String payable) {
