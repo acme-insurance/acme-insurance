@@ -94,6 +94,8 @@ public final class AssessmentSteps {
      * @return the damage step
      */
     public static DamageStep toStep(DamageAssessment damage) {
-        throw new UnsupportedOperationException();
+        return new DamageStep(String.valueOf(damage.damageType()), String.valueOf(damage.severity()),
+                damage.affectedParts(), damage.consistentWithDescription(), damage.rationale(),
+                damage.descriptionSteersModel());
     }
 }

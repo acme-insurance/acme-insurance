@@ -7,7 +7,6 @@ import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.CoverageStep;
 import org.acme.api.claims.CustomerStep;
 import org.acme.api.claims.FraudStep;
-import org.acme.api.claims.DamageStep;
 import org.acme.api.claims.IncidentType;
 import org.acme.api.claims.ProposalResponse;
 import org.acme.claims.coverage.CoverageChecker;
@@ -197,7 +196,7 @@ public class ClaimAssessor {
         FraudAssessment fraud = run(AssessmentSteps.FRAUD, () -> fraudScorer.score(fraudCase));
         CustomerView customer = run(AssessmentSteps.CUSTOMER, () -> customerViewer.describe(policy.customerId()))
                 .orElseThrow(() -> new StepFailure(AssessmentSteps.CUSTOMER, AssessmentSteps.reason(AssessmentSteps.CUSTOMER)));
-        ProposalResponse response = new ProposalResponse(AssessmentSteps.toStep(estimate), toStep(damage),
+        ProposalResponse response = new ProposalResponse(AssessmentSteps.toStep(estimate), AssessmentSteps.toStep(damage),
                 new CoverageStep(coverage.covered(), coverage.payableAmount(), coverage.deductible(),
                         coverage.rationale()), toStep(fraud), toStep(customer));
         return new Proposed(response, fraud.level());
@@ -219,12 +218,6 @@ public class ClaimAssessor {
             LOG.warnf("Step %s failed: %s", step, e.getClass().getName());
             throw new StepFailure(step, AssessmentSteps.reason(step));
         }
-    }
-
-    private static DamageStep toStep(DamageAssessment damage) {
-        return new DamageStep(String.valueOf(damage.damageType()), String.valueOf(damage.severity()),
-                damage.affectedParts(), damage.consistentWithDescription(), damage.rationale(),
-                damage.descriptionSteersModel());
     }
 
     private static FraudStep toStep(FraudAssessment fraud) {

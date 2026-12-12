@@ -1,5 +1,6 @@
 package org.acme.claims.damage;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -15,6 +16,7 @@ import jakarta.inject.Inject;
 import org.acme.audit.AuditLog;
 import org.acme.promptversion.PromptVersions;
 import tools.jackson.databind.ObjectMapper;
+import org.acme.claims.AssessmentSteps;
 import org.acme.claims.documents.Document;
 import org.acme.claims.llm.LlmCalls;
 import org.acme.claims.llm.LlmConfig;
@@ -28,6 +30,15 @@ public class LlmDamageAssessor implements DamageAssessor {
     private static final int MAX_PHOTOS = 5;
 
     private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png");
+
+    private static final String ACTOR = "DamageAgent";
+    private static final String ACTION = "agent-call";
+
+    private record Input(String description, List<String> documentIds) {
+    }
+
+    private record Details(String model, String promptVersion, Input input, Object output, long durationMs) {
+    }
 
     private final DamageAgent service;
     private final LlmCalls calls;
@@ -66,7 +77,33 @@ public class LlmDamageAssessor implements DamageAssessor {
         for (Document photo : photos) {
             images.add(ImageContent.from(Base64.getEncoder().encodeToString(photo.content()), photo.contentType()));
         }
-        return callModel(claimDescription, images);
+        long start = System.nanoTime();
+        DamageAssessment assessment;
+        try {
+            assessment = callModel(claimDescription, images);
+        } catch (RuntimeException e) {
+            audit(claimId, claimDescription, photos, AssessmentSteps.reason(AssessmentSteps.DAMAGE), start);
+            throw e;
+        }
+        audit(claimId, claimDescription, photos, AssessmentSteps.toStep(assessment), start);
+        return assessment;
+    }
+
+    /**
+     * Records the call. Only the document ids of the photos are stored, never their content. The exception of a
+     * failed write carries no message of the model or of the log.
+     */
+    private void audit(UUID claimId, String claimDescription, List<Document> photos, Object output,
+            long startNanos) {
+        try {
+            long durationMs = Duration.ofNanos(System.nanoTime() - startNanos).toMillis();
+            Input input = new Input(claimDescription, photos.stream().map(Document::id).toList());
+            String details = mapper.writeValueAsString(new Details(config.modelName(),
+                    promptVersions.of(DamageAgent.class), input, output, durationMs));
+            auditLog.record(claimId.toString(), ACTOR, ACTION, details);
+        } catch (RuntimeException e) {
+            throw new DamageAssessmentException("The damage call could not be recorded in the audit log");
+        }
     }
 
     private static void validate(List<Document> photos) {
