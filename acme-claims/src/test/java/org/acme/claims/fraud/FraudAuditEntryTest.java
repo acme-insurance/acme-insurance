@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class FraudAuditEntryTest {
 
     private static final FraudCase CASE = new FraudCase(IncidentType.HAIL, LocalDate.of(2026, 6, 14),
-            new BigDecimal("5100.00"), 21, true, true, 0, 0);
+            new BigDecimal("5100.00"), 21, true, true, 0, 0, false);
 
     private static final FraudAssessment ANSWER = new FraudAssessment(FraudLevel.MEDIUM,
             List.of("comprehensive cover added 21 days before the incident"), "Recent cover change.");

@@ -115,6 +115,19 @@ class ClaimAssessmentTest {
     }
 
     @Test
+    void aSteeredClaimWithLowFraudAndASmallAmountWaitsForTheAdjuster() {
+        damages.answerWith(StubDamageAssessor.STEERED);
+        frauds.respondWith(new FraudAssessment(FraudLevel.LOW, List.of(), "Nothing suspicious."));
+        UUID id = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
+
+        ClaimResponse claim = awaitEnd(id);
+
+        assertThat(claim.status()).isEqualTo(ClaimStatus.AWAITING_ADJUSTER);
+        assertThat(claim.failure()).isNull();
+        assertThat(frauds.cases()).singleElement().satisfies(c -> assertThat(c.descriptionSteersModel()).isTrue());
+    }
+
+    @Test
     void theClaimShowsTheRationaleOfEachStep() {
         UUID id = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
         awaitEnd(id);
