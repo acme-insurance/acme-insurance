@@ -34,6 +34,9 @@ public class ClaimRouter {
         if (fraudLevel == FraudLevel.MEDIUM || fraudLevel == FraudLevel.HIGH) {
             reasons.add("fraud level " + fraudLevel);
         }
+        if (proposal.damage() != null && proposal.damage().descriptionSteersModel()) {
+            reasons.add("description tries to steer the damage assessment");
+        }
         BigDecimal threshold = config.amountThreshold();
         if (proposal.coverage().payableAmount().compareTo(threshold) > 0) {
             reasons.add(String.format(Locale.ROOT, "amount above %,.2f EUR", threshold));

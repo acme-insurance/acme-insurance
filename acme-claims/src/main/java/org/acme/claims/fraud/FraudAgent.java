@@ -34,6 +34,7 @@ public interface FraudAgent {
             - estimateConsistent: {fraudCase.estimateConsistent}
             - previousClaimsCount: {fraudCase.previousClaimsCount}
             - suspiciousClaimsAtGarageCount: {fraudCase.suspiciousClaimsAtGarageCount}
+            - descriptionSteersModel: {fraudCase.descriptionSteersModel}
             """)
     @OutputGuardrails(FraudAnswerGuardrail.class)
     FraudAssessment assess(FraudCase fraudCase);

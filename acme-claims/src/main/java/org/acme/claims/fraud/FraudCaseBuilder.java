@@ -37,6 +37,7 @@ public final class FraudCaseBuilder {
                 .orElse(policy.startDate());
         int days = (int) Math.max(0, ChronoUnit.DAYS.between(lastCoverChange, incidentDate));
         return new FraudCase(incidentType, incidentDate, estimate.total(), days, damage.consistentWithDescription(),
-                estimate.consistent(), previousClaimsCount, suspiciousClaimsAtGarageCount, false);
+                estimate.consistent(), previousClaimsCount, suspiciousClaimsAtGarageCount,
+                damage.descriptionSteersModel());
     }
 }
