@@ -83,7 +83,7 @@ class ConcurrentAssessmentTest {
 
                 assertThat(estimates.calls()).as("agent calls in round %s", round).isEqualTo(1);
                 assertThat(statusOf(id)).as("status in round %s", round)
-                        .isIn(ClaimStatus.AWAITING_ADJUSTER, ClaimStatus.READY_FOR_AUTO_DECISION);
+                        .isIn(ClaimStatus.AWAITING_ADJUSTER, ClaimStatus.APPROVED);
             }
         } finally {
             executor.shutdownNow();
