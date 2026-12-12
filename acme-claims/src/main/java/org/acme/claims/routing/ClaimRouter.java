@@ -41,8 +41,12 @@ public class ClaimRouter {
         if (proposal.coverage().payableAmount().compareTo(threshold) > 0) {
             reasons.add(String.format(Locale.ROOT, "amount above %,.2f EUR", threshold));
         }
-        if (proposal.customer().valueTier() == ValueTier.HIGH && !proposal.coverage().covered()) {
-            reasons.add("high value customer and coverage denied");
+        if (!proposal.coverage().covered()) {
+            reasons.add(proposal.customer().valueTier() == ValueTier.HIGH
+                    ? "high value customer and coverage denied"
+                    : "coverage denied");
+        } else if (proposal.coverage().payableAmount().signum() == 0) {
+            reasons.add("nothing to pay");
         }
         return new RoutingDecision(!reasons.isEmpty(), reasons);
     }
