@@ -29,13 +29,20 @@ public class PersistentOutbox implements Outbox {
     @Transactional
     public List<OutboxEvent> list() {
         return OutboxEntity.listInsertionOrder().stream()
-                .map(row -> new OutboxEvent(0L, row.type, row.payload, row.createdAt))
+                .map(row -> toEvent(row))
                 .toList();
     }
 
     @Override
     @Transactional
     public List<OutboxEvent> list(int limit) {
-        throw new UnsupportedOperationException();
+        if (limit < 1) {
+            throw new IllegalArgumentException("limit must be at least 1, was " + limit);
+        }
+        return OutboxEntity.listInsertionOrder(limit).stream().map(PersistentOutbox::toEvent).toList();
+    }
+
+    private static OutboxEvent toEvent(OutboxEntity row) {
+        return new OutboxEvent(row.id, row.type, row.payload, row.createdAt);
     }
 }
