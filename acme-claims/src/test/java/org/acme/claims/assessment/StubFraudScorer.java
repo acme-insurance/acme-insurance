@@ -64,7 +64,7 @@ public class StubFraudScorer implements FraudScorer {
     }
 
     @Override
-    public FraudAssessment score(FraudCase fraudCase) {
+    public FraudAssessment score(java.util.UUID claimId, FraudCase fraudCase) {
         cases.add(fraudCase);
         if (failure != null) {
             throw failure;
