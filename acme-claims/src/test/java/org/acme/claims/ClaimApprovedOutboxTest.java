@@ -47,6 +47,10 @@ class ClaimApprovedOutboxTest {
     }
 
     private static UUID awaitingAdjuster(String policyNumber) {
+        return awaitingAdjuster(policyNumber, Proposals.generous());
+    }
+
+    private static UUID awaitingAdjuster(String policyNumber, String proposalJson) {
         return QuarkusTransaction.requiringNew().call(() -> {
             ClaimEntity claim = new ClaimEntity();
             claim.policyNumber = policyNumber;
@@ -55,6 +59,7 @@ class ClaimApprovedOutboxTest {
             claim.incidentType = IncidentType.HAIL;
             claim.description = "Hail damaged the roof";
             claim.status = ClaimStatus.AWAITING_ADJUSTER;
+            claim.proposalJson = proposalJson;
             claim.persist();
             return claim.id;
         });
@@ -167,6 +172,17 @@ class ClaimApprovedOutboxTest {
         UUID id = awaitingAdjuster("UNKNOWN-0000");
 
         decide(id, approval()).statusCode(500);
+
+        assertNothingDecided(id);
+    }
+
+    @Test
+    void ac1AnApprovalAboveTheEstimateGets400AndWritesNoOutboxRow() {
+        UUID id = awaitingAdjuster("CAR-2024-0042", Proposals.withEstimateTotal("5100.00", true));
+        Map<String, Object> body = new java.util.HashMap<>(approval());
+        body.put("amount", "5100.01");
+
+        decide(id, body).statusCode(400);
 
         assertNothingDecided(id);
     }

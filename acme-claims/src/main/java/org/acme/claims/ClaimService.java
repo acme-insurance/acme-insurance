@@ -25,7 +25,9 @@ public interface ClaimService {
      * @param request the decision
      * @return the decided claim
      * @throws jakarta.ws.rs.NotFoundException when the claim does not exist
-     * @throws jakarta.ws.rs.ClientErrorException with status 409 when the claim does not await an adjuster
+     * @throws jakarta.ws.rs.ClientErrorException with status 409 when the claim does not await an adjuster, or
+     *         when an approval finds no estimate in the proposal
+     * @throws jakarta.ws.rs.BadRequestException when an approved amount is above the estimate total
      */
     ClaimResponse decide(UUID id, DecisionRequest request);
 

@@ -3,6 +3,7 @@ package org.acme.claims;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.signals.Signal;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.core.Response;
@@ -92,6 +93,9 @@ public class PersistentClaimService implements ClaimService {
             if (claim.status != ClaimStatus.AWAITING_ADJUSTER) {
                 throw new ClientErrorException("The claim does not await an adjuster", Response.Status.CONFLICT);
             }
+            if (request.outcome() == ClaimOutcome.APPROVED) {
+                checkWithinEstimate(claim, request.amount());
+            }
             claim.status = request.outcome() == ClaimOutcome.APPROVED ? ClaimStatus.APPROVED : ClaimStatus.REJECTED;
             claim.decisionOutcome = request.outcome();
             claim.decisionAmount = request.amount();
@@ -107,6 +111,22 @@ public class PersistentClaimService implements ClaimService {
             }
             return toResponse(claim);
         });
+    }
+
+    /**
+     * Refuses an approval above the estimate total of the stored proposal. The estimate, not the payable amount,
+     * is the limit, so a goodwill payment stays possible when coverage is denied.
+     */
+    private void checkWithinEstimate(ClaimEntity claim, BigDecimal amount) {
+        ProposalResponse proposal = claim.proposalJson == null ? null
+                : mapper.readValue(claim.proposalJson, ProposalResponse.class);
+        if (proposal == null || proposal.estimate() == null || proposal.estimate().total() == null) {
+            throw new ClientErrorException("The claim has no estimate to check the amount against",
+                    Response.Status.CONFLICT);
+        }
+        if (amount.compareTo(proposal.estimate().total()) > 0) {
+            throw new BadRequestException("The amount is above the estimate total");
+        }
     }
 
     private record DecisionDetails(ClaimOutcome outcome, BigDecimal amount, String rationale) {

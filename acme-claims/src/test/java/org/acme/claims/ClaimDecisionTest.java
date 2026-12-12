@@ -33,6 +33,10 @@ class ClaimDecisionTest {
     }
 
     private static UUID claimWithStatus(ClaimStatus status) {
+        return claimWithProposal(status, Proposals.generous());
+    }
+
+    private static UUID claimWithProposal(ClaimStatus status, String proposalJson) {
         return QuarkusTransaction.requiringNew().call(() -> {
             ClaimEntity claim = new ClaimEntity();
             claim.policyNumber = "CAR-2024-0042";
@@ -41,6 +45,7 @@ class ClaimDecisionTest {
             claim.incidentType = IncidentType.HAIL;
             claim.description = "Hail damaged the roof";
             claim.status = status;
+            claim.proposalJson = proposalJson;
             claim.persist();
             return claim.id;
         });
@@ -254,5 +259,36 @@ class ClaimDecisionTest {
         UUID id = claimWithStatus(ClaimStatus.AWAITING_ADJUSTER);
 
         assertThat(read(id).decision()).isNull();
+    }
+
+    @Test
+    void ac1AnApprovalAboveTheEstimateGets400AndTheClaimIsUnchanged() {
+        UUID id = claimWithProposal(ClaimStatus.AWAITING_ADJUSTER, Proposals.withEstimateTotal("5100.00", true));
+        Map<String, Object> body = approval();
+        body.put("amount", "5100.01");
+
+        post(id, body).statusCode(400);
+
+        assertUnchanged(id, ClaimStatus.AWAITING_ADJUSTER);
+    }
+
+    @Test
+    void ac2AnApprovalEqualToTheEstimateIsAccepted() {
+        UUID id = claimWithProposal(ClaimStatus.AWAITING_ADJUSTER, Proposals.withEstimateTotal("5100.00", true));
+        Map<String, Object> body = approval();
+        body.put("amount", "5100.00");
+
+        post(id, body).statusCode(200);
+
+        assertThat(read(id).status()).isEqualTo(ClaimStatus.APPROVED);
+    }
+
+    @Test
+    void ac3AGoodwillApprovalIsAcceptedWhenCoverageIsDenied() {
+        UUID id = claimWithProposal(ClaimStatus.AWAITING_ADJUSTER, Proposals.withEstimateTotal("5100.00", false));
+
+        post(id, approval()).statusCode(200);
+
+        assertThat(read(id).status()).isEqualTo(ClaimStatus.APPROVED);
     }
 }
