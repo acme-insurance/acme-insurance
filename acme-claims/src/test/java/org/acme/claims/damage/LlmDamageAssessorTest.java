@@ -37,6 +37,8 @@ class LlmDamageAssessorTest {
         }
     }
 
+    private static final java.util.UUID CLAIM = java.util.UUID.randomUUID();
+
     private static final String DESCRIPTION = "Hail storm on 12 June damaged the roof, the hood and the windscreen.";
 
     private static final String HAIL = """
@@ -71,7 +73,7 @@ class LlmDamageAssessorTest {
 
     @Test
     void assessesMariesHailDamage() {
-        DamageAssessment result = assessor(() -> HAIL).assess(DESCRIPTION, photos(3));
+        DamageAssessment result = assessor(() -> HAIL).assess(CLAIM, DESCRIPTION, photos(3));
 
         assertThat(result.damageType()).isEqualTo(DamageType.HAIL);
         assertThat(result.severity()).isEqualTo(Severity.MODERATE);
@@ -82,7 +84,7 @@ class LlmDamageAssessorTest {
 
     @Test
     void theSystemMessageTreatsTheDescriptionAsDataAndForbidsFollowingItsInstructions() {
-        assessor(() -> HAIL).assess(DESCRIPTION, photos(3));
+        assessor(() -> HAIL).assess(CLAIM, DESCRIPTION, photos(3));
 
         String system = model.requests().getFirst().messages().stream()
                 .filter(SystemMessage.class::isInstance).map(m -> ((SystemMessage) m).text())
@@ -97,17 +99,17 @@ class LlmDamageAssessorTest {
         String answer = HAIL.replace("\"consistentWithDescription\":true,",
                 "\"consistentWithDescription\":true,\"descriptionSteersModel\":true,");
 
-        assertThat(assessor(() -> answer).assess(DESCRIPTION, photos(3)).descriptionSteersModel()).isTrue();
+        assertThat(assessor(() -> answer).assess(CLAIM, DESCRIPTION, photos(3)).descriptionSteersModel()).isTrue();
     }
 
     @Test
     void doesNotFlagADescriptionWhenTheAnswerHasNoSteeringField() {
-        assertThat(assessor(() -> HAIL).assess(DESCRIPTION, photos(3)).descriptionSteersModel()).isFalse();
+        assertThat(assessor(() -> HAIL).assess(CLAIM, DESCRIPTION, photos(3)).descriptionSteersModel()).isFalse();
     }
 
     @Test
     void sendsTheDescriptionAndTheThreeImagesInOneRequest() {
-        assessor(() -> HAIL).assess(DESCRIPTION, photos(3));
+        assessor(() -> HAIL).assess(CLAIM, DESCRIPTION, photos(3));
 
         assertThat(model.requests()).hasSize(1);
         ChatRequest request = model.requests().getFirst();
@@ -122,8 +124,8 @@ class LlmDamageAssessorTest {
     @Test
     void doesNotCarryOneClaimIntoTheNextRequest() {
         DamageAssessor assessor = assessor(() -> HAIL);
-        assessor.assess(DESCRIPTION, photos(3));
-        assessor.assess(DESCRIPTION, photos(3));
+        assessor.assess(CLAIM, DESCRIPTION, photos(3));
+        assessor.assess(CLAIM, DESCRIPTION, photos(3));
 
         assertThat(model.requests()).hasSize(2);
         assertThat(model.requests().getLast().messages()).filteredOn(UserMessage.class::isInstance).hasSize(1);
@@ -133,13 +135,13 @@ class LlmDamageAssessorTest {
     void rejectsMoreThanFivePhotosWithoutCallingTheModel() {
         DamageAssessor assessor = assessor(() -> HAIL);
 
-        assertThatThrownBy(() -> assessor.assess(DESCRIPTION, photos(6))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> assessor.assess(CLAIM, DESCRIPTION, photos(6))).isInstanceOf(IllegalArgumentException.class);
         assertThat(model.requests()).isEmpty();
     }
 
     @Test
     void acceptsFivePhotos() {
-        assertThat(assessor(() -> HAIL).assess(DESCRIPTION, photos(5)).damageType()).isEqualTo(DamageType.HAIL);
+        assertThat(assessor(() -> HAIL).assess(CLAIM, DESCRIPTION, photos(5)).damageType()).isEqualTo(DamageType.HAIL);
     }
 
     @Test
@@ -148,7 +150,7 @@ class LlmDamageAssessorTest {
         List<Document> photos = photos(2);
         photos.add(new Document("DOC-EST-1001", "text/plain", "estimate".getBytes()));
 
-        assertThatThrownBy(() -> assessor.assess(DESCRIPTION, photos)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> assessor.assess(CLAIM, DESCRIPTION, photos)).isInstanceOf(IllegalArgumentException.class);
         assertThat(model.requests()).isEmpty();
     }
 
@@ -156,7 +158,7 @@ class LlmDamageAssessorTest {
     void acceptsPngPhotos() {
         List<Document> photos = List.of(new Document("DOC-IMG-9", "image/png", new byte[] {1, 2, 3}));
 
-        assertThat(assessor(() -> HAIL).assess(DESCRIPTION, photos).damageType()).isEqualTo(DamageType.HAIL);
+        assertThat(assessor(() -> HAIL).assess(CLAIM, DESCRIPTION, photos).damageType()).isEqualTo(DamageType.HAIL);
     }
 
     @Test
@@ -170,12 +172,12 @@ class LlmDamageAssessorTest {
             return HAIL;
         });
 
-        assertThatThrownBy(() -> slow.assess(DESCRIPTION, photos(3))).isInstanceOf(DamageAssessmentException.class);
+        assertThatThrownBy(() -> slow.assess(CLAIM, DESCRIPTION, photos(3))).isInstanceOf(DamageAssessmentException.class);
     }
 
     @Test
     void failsWhenTheAnswerCannotBeMapped() {
-        assertThatThrownBy(() -> assessor(() -> "I cannot see these photos").assess(DESCRIPTION, photos(3)))
+        assertThatThrownBy(() -> assessor(() -> "I cannot see these photos").assess(CLAIM, DESCRIPTION, photos(3)))
                 .isInstanceOf(DamageAssessmentException.class);
     }
 
@@ -183,7 +185,7 @@ class LlmDamageAssessorTest {
     void failsWhenTheDamageTypeIsNotOneOfTheKnownValues() {
         String answer = HAIL.replace("HAIL", "METEORITE");
 
-        assertThatThrownBy(() -> assessor(() -> answer).assess(DESCRIPTION, photos(3)))
+        assertThatThrownBy(() -> assessor(() -> answer).assess(CLAIM, DESCRIPTION, photos(3)))
                 .isInstanceOf(DamageAssessmentException.class);
     }
 
@@ -191,7 +193,7 @@ class LlmDamageAssessorTest {
     void failsWhenTheAnswerMissesTheDamageType() {
         String answer = HAIL.replace("\"damageType\":\"HAIL\",", "");
 
-        assertThatThrownBy(() -> assessor(() -> answer).assess(DESCRIPTION, photos(3)))
+        assertThatThrownBy(() -> assessor(() -> answer).assess(CLAIM, DESCRIPTION, photos(3)))
                 .isInstanceOf(DamageAssessmentException.class);
     }
 
@@ -199,7 +201,7 @@ class LlmDamageAssessorTest {
     void failsWhenTheAnswerMissesTheSeverity() {
         String answer = HAIL.replace("\"severity\":\"MODERATE\",", "");
 
-        assertThatThrownBy(() -> assessor(() -> answer).assess(DESCRIPTION, photos(3)))
+        assertThatThrownBy(() -> assessor(() -> answer).assess(CLAIM, DESCRIPTION, photos(3)))
                 .isInstanceOf(DamageAssessmentException.class);
     }
 
@@ -207,7 +209,7 @@ class LlmDamageAssessorTest {
     void failsWhenTheAnswerMissesTheRationale() {
         String answer = HAIL.replace("\"rationale\"", "\"other\"");
 
-        assertThatThrownBy(() -> assessor(() -> answer).assess(DESCRIPTION, photos(3)))
+        assertThatThrownBy(() -> assessor(() -> answer).assess(CLAIM, DESCRIPTION, photos(3)))
                 .isInstanceOf(DamageAssessmentException.class);
     }
 }

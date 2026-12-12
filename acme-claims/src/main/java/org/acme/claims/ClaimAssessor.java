@@ -182,7 +182,7 @@ public class ClaimAssessor {
             throw new StepFailure(AssessmentSteps.DAMAGE, "The claim has no photo");
         }
         ExtractedEstimate estimate = run(AssessmentSteps.ESTIMATE, () -> extractor.extract(claim.id(), estimates.getFirst().text()));
-        DamageAssessment damage = run(AssessmentSteps.DAMAGE, () -> damageAssessor.assess(claim.description(), photos));
+        DamageAssessment damage = run(AssessmentSteps.DAMAGE, () -> damageAssessor.assess(claim.id(), claim.description(), photos));
         Policy policy = policies.findPolicy(claim.policyNumber())
                 .orElseThrow(() -> new StepFailure(AssessmentSteps.COVERAGE, "Unknown policy: " + claim.policyNumber()));
         CoverageResult coverage = run(AssessmentSteps.COVERAGE, () -> coverageChecker.check(policy, claim.incidentDate(),

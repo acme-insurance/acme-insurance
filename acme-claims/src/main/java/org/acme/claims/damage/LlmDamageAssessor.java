@@ -5,11 +5,16 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 
 import dev.langchain4j.data.message.ImageContent;
 import io.quarkus.virtual.threads.VirtualThreads;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import org.acme.audit.AuditLog;
+import org.acme.promptversion.PromptVersions;
+import tools.jackson.databind.ObjectMapper;
 import org.acme.claims.documents.Document;
 import org.acme.claims.llm.LlmCalls;
 import org.acme.claims.llm.LlmConfig;
@@ -26,21 +31,34 @@ public class LlmDamageAssessor implements DamageAssessor {
 
     private final DamageAgent service;
     private final LlmCalls calls;
+    private final LlmConfig config;
+    private final AuditLog auditLog;
+    private final PromptVersions promptVersions;
+    private final ObjectMapper mapper;
 
     /**
      * Creates the agent.
      *
      * @param service the AI Service that calls the model
-     * @param executor the Quarkus virtual-thread executor the call runs on
      * @param config LLM configuration, including the timeout
+     * @param executor the Quarkus virtual-thread executor the call runs on
+     * @param auditLog where the call is recorded
+     * @param promptVersions computes the prompt version of the agent
+     * @param mapper writes the details of the audit entry
      */
-    public LlmDamageAssessor(DamageAgent service, @VirtualThreads ExecutorService executor, LlmConfig config) {
+    @Inject
+    public LlmDamageAssessor(DamageAgent service, LlmConfig config, @VirtualThreads ExecutorService executor,
+            AuditLog auditLog, PromptVersions promptVersions, ObjectMapper mapper) {
         this.service = service;
         this.calls = new LlmCalls(config, executor);
+        this.config = config;
+        this.auditLog = auditLog;
+        this.promptVersions = promptVersions;
+        this.mapper = mapper;
     }
 
     @Override
-    public DamageAssessment assess(String claimDescription, List<Document> photos) {
+    public DamageAssessment assess(UUID claimId, String claimDescription, List<Document> photos) {
         Objects.requireNonNull(claimDescription, "claimDescription");
         Objects.requireNonNull(photos, "photos");
         validate(photos);

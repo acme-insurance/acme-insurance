@@ -9,6 +9,7 @@ import org.acme.claims.damage.Severity;
 import org.acme.claims.documents.Document;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Test double for the damage agent: a hail assessment by default, or a failure.
@@ -50,7 +51,7 @@ public class StubDamageAssessor implements DamageAssessor {
     }
 
     @Override
-    public DamageAssessment assess(String claimDescription, List<Document> photos) {
+    public DamageAssessment assess(UUID claimId, String claimDescription, List<Document> photos) {
         if (failure != null) {
             throw failure;
         }

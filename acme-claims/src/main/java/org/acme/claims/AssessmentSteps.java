@@ -3,7 +3,9 @@ package org.acme.claims;
 import java.util.List;
 import java.util.Map;
 
+import org.acme.api.claims.DamageStep;
 import org.acme.api.claims.EstimateStep;
+import org.acme.claims.damage.DamageAssessment;
 import org.acme.claims.estimate.ExtractedEstimate;
 
 /**
@@ -83,5 +85,15 @@ public final class AssessmentSteps {
                 + (estimate.consistent() ? "consistent" : "not consistent") + " with the sum of the lines.";
         return new EstimateStep(estimate.garageName(), estimate.vehiclePlate(), items, estimate.total(),
                 estimate.currency(), estimate.consistent(), rationale);
+    }
+
+    /**
+     * Maps a damage assessment to the damage step stored with the proposal.
+     *
+     * @param damage the assessment
+     * @return the damage step
+     */
+    public static DamageStep toStep(DamageAssessment damage) {
+        throw new UnsupportedOperationException();
     }
 }
