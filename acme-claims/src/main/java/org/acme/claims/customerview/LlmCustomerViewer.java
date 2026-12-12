@@ -1,21 +1,27 @@
 package org.acme.claims.customerview;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.Period;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 
 import io.quarkus.virtual.threads.VirtualThreads;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import org.acme.audit.AuditLog;
+import org.acme.claims.AssessmentSteps;
 import org.acme.claims.llm.LlmCalls;
 import org.acme.claims.llm.LlmConfig;
 import org.acme.claims.policy.Customer;
 import org.acme.claims.policy.Policy;
 import org.acme.claims.policy.PolicyService;
 import org.acme.claims.policy.PolicyType;
+import org.acme.promptversion.PromptVersions;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * {@link CustomerViewer} backed by the {@link CustomerViewAgent}. Code derives the products and the tenure; the
@@ -25,10 +31,20 @@ import org.acme.claims.policy.PolicyType;
 @ApplicationScoped
 public class LlmCustomerViewer implements CustomerViewer {
 
+    private static final String ACTOR = "CustomerViewAgent";
+    private static final String ACTION = "agent-call";
+
+    private record Details(String model, String promptVersion, CustomerFacts input, Object output, long durationMs) {
+    }
+
     private final PolicyService policyService;
     private final CustomerViewAgent agent;
     private final Clock clock;
     private final LlmCalls calls;
+    private final LlmConfig config;
+    private final AuditLog auditLog;
+    private final PromptVersions promptVersions;
+    private final ObjectMapper mapper;
 
     /**
      * Creates the viewer.
@@ -38,18 +54,26 @@ public class LlmCustomerViewer implements CustomerViewer {
      * @param clock         the clock used to compute the tenure
      * @param config        LLM configuration, including the timeout
      * @param executor      the Quarkus virtual-thread executor running the model call
+     * @param auditLog      where the call is recorded
+     * @param promptVersions computes the prompt version of the agent
+     * @param mapper        writes the details of the audit entry
      */
     @Inject
     public LlmCustomerViewer(PolicyService policyService, CustomerViewAgent agent, Clock clock,
-            LlmConfig config, @VirtualThreads ExecutorService executor) {
+            LlmConfig config, @VirtualThreads ExecutorService executor, AuditLog auditLog,
+            PromptVersions promptVersions, ObjectMapper mapper) {
         this.policyService = policyService;
         this.agent = agent;
         this.clock = clock;
         this.calls = new LlmCalls(config, executor);
+        this.config = config;
+        this.auditLog = auditLog;
+        this.promptVersions = promptVersions;
+        this.mapper = mapper;
     }
 
     @Override
-    public Optional<CustomerView> describe(String customerId) {
+    public Optional<CustomerView> describe(UUID claimId, String customerId) {
         Optional<Customer> found = policyService.findCustomer(customerId);
         if (found.isEmpty()) {
             return Optional.empty();
@@ -59,10 +83,33 @@ public class LlmCustomerViewer implements CustomerViewer {
         int tenureYears = Math.max(0, Period.between(found.get().customerSince(), today).getYears());
         List<PolicyType> products = policies.stream().map(Policy::type).distinct().toList();
 
-        CustomerAssessment assessment = calls.call(() -> agent.assess(facts(policies, tenureYears, today)),
-                CustomerViewException::new);
-        return Optional.of(new CustomerView(customerId, products, tenureYears, assessment.valueTier(),
-                assessment.retentionRisk(), assessment.summary()));
+        CustomerFacts facts = facts(policies, tenureYears, today);
+        long start = System.nanoTime();
+        CustomerAssessment assessment;
+        try {
+            assessment = calls.call(() -> agent.assess(facts), CustomerViewException::new);
+        } catch (RuntimeException e) {
+            audit(claimId, facts, AssessmentSteps.reason(AssessmentSteps.CUSTOMER), start);
+            throw e;
+        }
+        CustomerView view = new CustomerView(customerId, products, tenureYears, assessment.valueTier(),
+                assessment.retentionRisk(), assessment.summary());
+        audit(claimId, facts, AssessmentSteps.toStep(view), start);
+        return Optional.of(view);
+    }
+
+    /**
+     * Records the call. The exception of a failed write carries no message of the model or of the log.
+     */
+    private void audit(UUID claimId, CustomerFacts facts, Object output, long startNanos) {
+        try {
+            long durationMs = Duration.ofNanos(System.nanoTime() - startNanos).toMillis();
+            String details = mapper.writeValueAsString(new Details(config.modelName(),
+                    promptVersions.of(CustomerViewAgent.class), facts, output, durationMs));
+            auditLog.record(claimId.toString(), ACTOR, ACTION, details);
+        } catch (RuntimeException e) {
+            throw new CustomerViewException("The customer view call could not be recorded in the audit log");
+        }
     }
 
     private static CustomerFacts facts(List<Policy> policies, int tenureYears, LocalDate today) {

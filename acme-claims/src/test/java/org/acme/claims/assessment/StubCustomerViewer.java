@@ -10,6 +10,7 @@ import org.acme.claims.policy.PolicyType;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Test double for the customer viewer: a high-value view by default, an unknown customer, or a failure.
@@ -46,7 +47,7 @@ public class StubCustomerViewer implements CustomerViewer {
     }
 
     @Override
-    public Optional<CustomerView> describe(String customerId) {
+    public Optional<CustomerView> describe(UUID claimId, String customerId) {
         if (failure != null) {
             throw failure;
         }
