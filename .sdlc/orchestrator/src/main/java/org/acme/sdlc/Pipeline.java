@@ -8,6 +8,7 @@ import org.acme.sdlc.Item.LabelEvent;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -120,7 +121,9 @@ public final class Pipeline {
         }
         return switch (state.get()) {
             case NEEDS_TRIAGE -> new Decision(item, "triage", "admitted by a maintainer");
-            case PROPOSAL_PENDING -> !labels.contains(PROPOSAL_APPROVED)
+            case PROPOSAL_PENDING -> currentProposal(item).isEmpty()
+                    ? new Decision(item, "triage", "proposal pending but no proposal was posted since the last triage")
+                    : !labels.contains(PROPOSAL_APPROVED)
                     ? waiting(item, "waiting for a maintainer to approve the proposal")
                     : approvalProblem(item)
                     .map(problem -> waiting(item, "approval does not count: " + problem))
@@ -197,7 +200,7 @@ public final class Pipeline {
         if (approval.isEmpty()) {
             return Optional.of("no label event for " + PROPOSAL_APPROVED);
         }
-        var proposal = item.comments().reversed().stream().filter(c -> c.body().startsWith(PROPOSAL_MARKER)).findFirst();
+        var proposal = currentProposal(item);
         if (proposal.isEmpty()) {
             return Optional.of("no proposal comment");
         }
@@ -208,6 +211,18 @@ public final class Pipeline {
             return Optional.of("approved before the current proposal was posted");
         }
         return Optional.empty();
+    }
+
+    /**
+     * The proposal posted by the last triage: the newest proposal comment posted after {@code sdlc:needs-triage} was
+     * last added. Empty when that triage posted none, for example when its comment failed after the labels moved.
+     */
+    private static Optional<Comment> currentProposal(Item item) {
+        var triaged = lastAdded(item, NEEDS_TRIAGE).map(LabelEvent::at).orElse(Instant.MIN);
+        return item.comments().reversed().stream()
+                .filter(c -> c.body().startsWith(PROPOSAL_MARKER))
+                .filter(c -> !c.createdAt().isBefore(triaged))
+                .findFirst();
     }
 
     private static boolean proposalIntact(Comment comment) {

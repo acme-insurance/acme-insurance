@@ -129,6 +129,29 @@ class PipelineTest {
         assertThat(pipeline.decide(item).reason()).contains("waiting");
     }
 
+    @Test
+    void triagesAgainWhenTheProposalWasNeverPosted() {
+        var item = issue(Set.of("sdlc:proposal-pending", "sdlc:triage/too-big"), List.of(admitted()), List.of());
+        var decision = pipeline.decide(item);
+        assertThat(decision.stage()).isEqualTo("triage");
+        assertThat(decision.reason()).contains("no proposal");
+    }
+
+    @Test
+    void triagesAgainWhenTheOnlyProposalPredatesTheLastTriage() {
+        // apply-proposal sent the issue back to triage, which moved the labels but failed to post its new proposal.
+        var item = issue(Set.of("sdlc:proposal-pending", "sdlc:triage/too-big"),
+                List.of(admitted(), added("sdlc:needs-triage", BOT, 5)), List.of(proposalComment(1)));
+        assertThat(pipeline.decide(item).stage()).isEqualTo("triage");
+    }
+
+    @Test
+    void triagesAgainWhenApprovedButNoProposalWasPosted() {
+        var item = issue(Set.of("sdlc:proposal-pending", "sdlc:proposal-approved"),
+                List.of(admitted(), added("sdlc:proposal-approved", MAINTAINER, 2)), List.of());
+        assertThat(pipeline.decide(item).stage()).isEqualTo("triage");
+    }
+
     // --- PR routing, caps and size
 
     @Test

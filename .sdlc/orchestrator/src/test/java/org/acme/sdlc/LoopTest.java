@@ -130,8 +130,18 @@ class LoopTest {
     }
 
     static Item issue(int number, String state) {
-        return new Item(number, false, true, false, "Issue " + number, "", Set.of(state), List.of(admitted()), List.of(),
-                Ci.PENDING, 0);
+        return new Item(number, false, true, false, "Issue " + number, "", Set.of(state), List.of(admitted()),
+                proposalFor(state, List.of()), Ci.PENDING, 0);
+    }
+
+    /** A proposal-pending issue carries the proposal that triage posted with the label. */
+    private static List<Comment> proposalFor(String state, List<Comment> comments) {
+        if (!state.equals(Pipeline.PROPOSAL_PENDING)) {
+            return comments;
+        }
+        var all = new ArrayList<>(comments);
+        all.add(new Comment(1, "bot", Pipeline.PROPOSAL_MARKER + "x -->\n**Triage: too-big**", PipelineTest.T0.plusSeconds(60)));
+        return all;
     }
 
     static Item pr(int number, String state) {
@@ -141,7 +151,7 @@ class LoopTest {
 
     static Item withState(Item item, String state) {
         return new Item(item.number(), item.pr(), item.open(), item.merged(), item.title(), item.branch(), Set.of(state),
-                item.events(), item.comments(), state.equals("sdlc:in-progress") ? Ci.PENDING : item.ci(),
+                item.events(), proposalFor(state, item.comments()), state.equals("sdlc:in-progress") ? Ci.PENDING : item.ci(),
                 item.functionalLines());
     }
 }

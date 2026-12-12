@@ -116,7 +116,12 @@ public class GitHub {
                 branch, labels(issue.path("labels")), events, comments, ci, functionalLines);
     }
 
+    /**
+     * Posts the comments first, then moves the labels. A failed comment then leaves the item in its old state, so the
+     * stage runs again; the other order could leave {@code sdlc:proposal-pending} with no proposal to approve.
+     */
     public void apply(Pipeline.Outcome outcome) {
+        outcome.comments().forEach(c -> comment(outcome.number(), c));
         var command = new ArrayList<>(List.of(outcome.pr() ? "pr" : "issue", "edit", String.valueOf(outcome.number())));
         if (outcome.state() != null) {
             command.addAll(List.of("--add-label", outcome.state()));
@@ -124,7 +129,6 @@ public class GitHub {
         outcome.add().forEach(l -> command.addAll(List.of("--add-label", l)));
         outcome.remove().forEach(l -> command.addAll(List.of("--remove-label", l)));
         gh(command.toArray(new String[0]));
-        outcome.comments().forEach(c -> comment(outcome.number(), c));
     }
 
     public void removeLabel(Item item, String label) {
