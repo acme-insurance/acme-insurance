@@ -48,4 +48,9 @@ public class FailingOutbox implements Outbox {
     public List<OutboxEvent> list() {
         return delegate.list();
     }
+
+    @Override
+    public List<OutboxEvent> list(int limit) {
+        return delegate.list(limit);
+    }
 }
