@@ -120,6 +120,7 @@ public final class AssessmentSteps {
      * @return the customer step
      */
     public static CustomerStep toStep(CustomerView customer) {
-        throw new UnsupportedOperationException();
+        return new CustomerStep(customer.productsHeld().stream().map(String::valueOf).toList(),
+                customer.tenureYears(), customer.valueTier(), customer.retentionRisk(), customer.summary());
     }
 }

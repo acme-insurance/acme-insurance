@@ -5,7 +5,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.OptimisticLockException;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.CoverageStep;
-import org.acme.api.claims.CustomerStep;
 import org.acme.api.claims.IncidentType;
 import org.acme.api.claims.ProposalResponse;
 import org.acme.claims.coverage.CoverageChecker;
@@ -197,7 +196,7 @@ public class ClaimAssessor {
                 .orElseThrow(() -> new StepFailure(AssessmentSteps.CUSTOMER, AssessmentSteps.reason(AssessmentSteps.CUSTOMER)));
         ProposalResponse response = new ProposalResponse(AssessmentSteps.toStep(estimate), AssessmentSteps.toStep(damage),
                 new CoverageStep(coverage.covered(), coverage.payableAmount(), coverage.deductible(),
-                        coverage.rationale()), AssessmentSteps.toStep(fraud), toStep(customer));
+                        coverage.rationale()), AssessmentSteps.toStep(fraud), AssessmentSteps.toStep(customer));
         return new Proposed(response, fraud.level());
     }
 
@@ -217,11 +216,5 @@ public class ClaimAssessor {
             LOG.warnf("Step %s failed: %s", step, e.getClass().getName());
             throw new StepFailure(step, AssessmentSteps.reason(step));
         }
-    }
-
-    private static CustomerStep toStep(CustomerView customer) {
-        return new CustomerStep(customer.productsHeld().stream().map(String::valueOf).toList(),
-                customer.tenureYears(), customer.valueTier(),
-                customer.retentionRisk(), customer.summary());
     }
 }

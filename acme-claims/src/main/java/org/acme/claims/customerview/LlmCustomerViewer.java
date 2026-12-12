@@ -1,6 +1,7 @@
 package org.acme.claims.customerview;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.Period;
 import java.util.List;
@@ -12,6 +13,7 @@ import io.quarkus.virtual.threads.VirtualThreads;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.acme.audit.AuditLog;
+import org.acme.claims.AssessmentSteps;
 import org.acme.claims.llm.LlmCalls;
 import org.acme.claims.llm.LlmConfig;
 import org.acme.claims.policy.Customer;
@@ -28,6 +30,12 @@ import tools.jackson.databind.ObjectMapper;
  */
 @ApplicationScoped
 public class LlmCustomerViewer implements CustomerViewer {
+
+    private static final String ACTOR = "CustomerViewAgent";
+    private static final String ACTION = "agent-call";
+
+    private record Details(String model, String promptVersion, CustomerFacts input, Object output, long durationMs) {
+    }
 
     private final PolicyService policyService;
     private final CustomerViewAgent agent;
@@ -75,10 +83,33 @@ public class LlmCustomerViewer implements CustomerViewer {
         int tenureYears = Math.max(0, Period.between(found.get().customerSince(), today).getYears());
         List<PolicyType> products = policies.stream().map(Policy::type).distinct().toList();
 
-        CustomerAssessment assessment = calls.call(() -> agent.assess(facts(policies, tenureYears, today)),
-                CustomerViewException::new);
-        return Optional.of(new CustomerView(customerId, products, tenureYears, assessment.valueTier(),
-                assessment.retentionRisk(), assessment.summary()));
+        CustomerFacts facts = facts(policies, tenureYears, today);
+        long start = System.nanoTime();
+        CustomerAssessment assessment;
+        try {
+            assessment = calls.call(() -> agent.assess(facts), CustomerViewException::new);
+        } catch (RuntimeException e) {
+            audit(claimId, facts, AssessmentSteps.reason(AssessmentSteps.CUSTOMER), start);
+            throw e;
+        }
+        CustomerView view = new CustomerView(customerId, products, tenureYears, assessment.valueTier(),
+                assessment.retentionRisk(), assessment.summary());
+        audit(claimId, facts, AssessmentSteps.toStep(view), start);
+        return Optional.of(view);
+    }
+
+    /**
+     * Records the call. The exception of a failed write carries no message of the model or of the log.
+     */
+    private void audit(UUID claimId, CustomerFacts facts, Object output, long startNanos) {
+        try {
+            long durationMs = Duration.ofNanos(System.nanoTime() - startNanos).toMillis();
+            String details = mapper.writeValueAsString(new Details(config.modelName(),
+                    promptVersions.of(CustomerViewAgent.class), facts, output, durationMs));
+            auditLog.record(claimId.toString(), ACTOR, ACTION, details);
+        } catch (RuntimeException e) {
+            throw new CustomerViewException("The customer view call could not be recorded in the audit log");
+        }
     }
 
     private static CustomerFacts facts(List<Policy> policies, int tenureYears, LocalDate today) {
