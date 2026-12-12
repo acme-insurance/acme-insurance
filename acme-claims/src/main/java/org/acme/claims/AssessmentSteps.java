@@ -94,6 +94,6 @@ public final class AssessmentSteps {
      * @return the fraud step
      */
     public static FraudStep toStep(FraudAssessment fraud) {
-        throw new UnsupportedOperationException("Not implemented yet");
+        return new FraudStep(fraud.level(), fraud.signals(), fraud.rationale());
     }
 }

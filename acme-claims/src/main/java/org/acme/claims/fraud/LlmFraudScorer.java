@@ -1,5 +1,6 @@
 package org.acme.claims.fraud;
 
+import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 
@@ -7,6 +8,7 @@ import io.quarkus.virtual.threads.VirtualThreads;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.acme.audit.AuditLog;
+import org.acme.claims.AssessmentSteps;
 import org.acme.claims.llm.LlmCalls;
 import org.acme.claims.llm.LlmConfig;
 import org.acme.promptversion.PromptVersions;
@@ -18,6 +20,12 @@ import tools.jackson.databind.ObjectMapper;
  */
 @ApplicationScoped
 public class LlmFraudScorer implements FraudScorer {
+
+    private static final String ACTOR = "FraudAgent";
+    private static final String ACTION = "agent-call";
+
+    private record Details(String model, String promptVersion, FraudCase input, Object output, long durationMs) {
+    }
 
     private final FraudAgent agent;
     private final LlmCalls calls;
@@ -49,6 +57,29 @@ public class LlmFraudScorer implements FraudScorer {
 
     @Override
     public FraudAssessment score(UUID claimId, FraudCase fraudCase) {
-        return calls.call(() -> agent.assess(fraudCase), FraudScoringException::new);
+        long start = System.nanoTime();
+        FraudAssessment assessment;
+        try {
+            assessment = calls.call(() -> agent.assess(fraudCase), FraudScoringException::new);
+        } catch (RuntimeException e) {
+            audit(claimId, fraudCase, AssessmentSteps.reason(AssessmentSteps.FRAUD), start);
+            throw e;
+        }
+        audit(claimId, fraudCase, AssessmentSteps.toStep(assessment), start);
+        return assessment;
+    }
+
+    /**
+     * Records the call. The exception of a failed write carries no message of the model or of the log.
+     */
+    private void audit(UUID claimId, FraudCase fraudCase, Object output, long startNanos) {
+        try {
+            long durationMs = Duration.ofNanos(System.nanoTime() - startNanos).toMillis();
+            String details = mapper.writeValueAsString(new Details(config.modelName(),
+                    promptVersions.of(FraudAgent.class), fraudCase, output, durationMs));
+            auditLog.record(claimId.toString(), ACTOR, ACTION, details);
+        } catch (RuntimeException e) {
+            throw new FraudScoringException("The fraud call could not be recorded in the audit log");
+        }
     }
 }
