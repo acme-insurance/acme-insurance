@@ -71,8 +71,9 @@ final class Planner {
             var futures = new ArrayList<Future<Item>>();
             for (var l : listed) {
                 var cached = loaded.get(l.number());
-                // CI results do not change updatedAt: an open PR is always loaded again.
-                if (cached != null && cached.updatedAt().equals(l.updatedAt()) && !(l.pr() && !l.merged())) {
+                // CI results and the end of a dependency do not change updatedAt: load an open PR and a blocked issue again.
+                if (cached != null && cached.updatedAt().equals(l.updatedAt()) && !(l.pr() && !l.merged())
+                        && cached.item().openDependencies().isEmpty()) {
                     futures.add(CompletableFuture.completedFuture(cached.item()));
                 } else {
                     futures.add(executor.submit(() -> {

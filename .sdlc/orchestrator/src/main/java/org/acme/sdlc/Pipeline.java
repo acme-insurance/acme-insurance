@@ -21,6 +21,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
@@ -128,7 +129,10 @@ public final class Pipeline {
                     : approvalProblem(item)
                     .map(problem -> waiting(item, "approval does not count: " + problem))
                     .orElseGet(() -> new Decision(item, "apply-proposal", "proposal approved by a maintainer"));
-            case READY -> new Decision(item, "implement", "triage passed");
+            case READY -> item.openDependencies().isEmpty()
+                    ? new Decision(item, "implement", "triage passed")
+                    : waiting(item, "waiting for " + item.openDependencies().stream().sorted().map(n -> "#" + n)
+                    .collect(Collectors.joining(", ")) + " to be done");
             default -> waiting(item, state.get());
         };
     }
@@ -225,6 +229,28 @@ public final class Pipeline {
                 .findFirst();
     }
 
+    /** Whether the proposal's first line, after the marker, names the split kind. */
+    private static boolean isSplit(Comment proposal) {
+        return proposal.body().lines().skip(1).findFirst().filter(l -> l.endsWith("(proposal: split)")).isPresent();
+    }
+
+    private static final Pattern ISSUE_REF = Pattern.compile("#(\\d+)");
+
+    /** The issue numbers named in the "Depends on" section of an issue body, or on a "Depends on:" line. */
+    static Set<Integer> dependencies(String body) {
+        var numbers = new TreeSet<Integer>();
+        boolean section = false;
+        for (var line : body.lines().toList()) {
+            if (line.matches("#{1,6} .*") || line.startsWith("<!--")) {
+                section = line.matches("(?i)#+ +depends on\\b.*");
+            }
+            if (section || line.matches("(?i)depends on\\b.*")) {
+                ISSUE_REF.matcher(line).results().forEach(m -> numbers.add(Integer.parseInt(m.group(1))));
+            }
+        }
+        return numbers;
+    }
+
     private static boolean proposalIntact(Comment comment) {
         var body = comment.body();
         int end = body.indexOf(" -->");
@@ -243,6 +269,14 @@ public final class Pipeline {
                 check(out, stage, "issue", item);
                 var remove = triageLabels(item);
                 remove.add(PROPOSAL_APPROVED);
+                if (currentProposal(item).filter(Pipeline::isSplit).isPresent()) {
+                    if (out.path("issues").isEmpty()) {
+                        throw new BadOutput("apply-proposal: the split created no sub-issues");
+                    }
+                    // The work is now in the sub-issues. Triage would only ask what to do with a body that lists them.
+                    remove.add(PROPOSAL_PENDING);
+                    yield List.of(new Outcome(item.number(), false, null, Set.of(), remove, List.of()));
+                }
                 yield List.of(outcome(item, NEEDS_TRIAGE, Set.of(), remove, List.of()));
             }
             case "implement" -> {

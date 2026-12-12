@@ -9,7 +9,7 @@ The labels, and what each one means, are defined in [create-labels.sh](create-la
 | Stage | Runs on | Does | Ends in |
 |-------|---------|------|---------|
 | `sdlc-triage` | `sdlc:needs-triage` | Checks the issue against the [triage rubric](#triage-rubric); writes a proposal when it fails | `sdlc:ready`, `sdlc:proposal-pending`, or `sdlc:needs-human` (architecture conflict) |
-| `sdlc-apply-proposal` | `sdlc:proposal-approved`, added by a maintainer | Rewrites the issue body or creates the sub-issues | `sdlc:needs-triage` again, so the result is re-checked |
+| `sdlc-apply-proposal` | `sdlc:proposal-approved`, added by a maintainer | Rewrites the issue body or creates the sub-issues | `sdlc:needs-triage` again, so the result is re-checked; after a split, no state label: the parent only tracks its sub-issues |
 | `sdlc-implement` | `sdlc:ready` | Explores, plans, pushes `sdlc/<n>-<slug>` with commit 1 = failing tests, commit 2 = code, opens the PR | `sdlc:in-progress`, then `sdlc:in-review` or `sdlc:ci-failed` once CI ends |
 | `sdlc-ci-fix` | `sdlc:ci-failed` | Reads the logs, decides real failure vs flaky, pushes a fix | Back to CI; cap 3 |
 | `sdlc-review` | `sdlc:in-review` | Fresh context: checks the diff against the acceptance criteria, the spec and [code-review-rules.md](code-review-rules.md); comments, each tagged blocking or not | `sdlc:review-approved` or `sdlc:changes-requested` |
@@ -62,6 +62,7 @@ Agents of these stages do their own Git and GitHub work (push, open the PR, crea
 {"stage": "implement", "issue": 123, "pr": 45}
 {"stage": "implement", "issue": 123, "blocked": "why it stopped"}
 {"stage": "apply-proposal", "issue": 123}
+{"stage": "apply-proposal", "issue": 123, "issues": [124, 125]}
 {"stage": "ci-fix | rework | doc-update", "pr": 45}
 {"stage": "followups", "pr": 45, "issues": [101, 102]}
 ```
@@ -110,7 +111,9 @@ How it works:
 
 - Each agent stage runs `/sdlc-<stage> <number>` with `claude -p --output-format stream-json` in a fresh isx instance branched from `tpl-acme-insurance`, then destroys it. The orchestrator reads the last JSON object with a `stage` field across all the agent's messages, not only the last one, and applies labels and comments from it. A run that ends in error (for example `error_max_turns`) goes to `sdlc:needs-human` with that reason.
 - `ci` and `escalate` are plain-code stages: `ci` moves a PR from `sdlc:in-progress` to `sdlc:in-review` or `sdlc:ci-failed` once its checks end; `escalate` sets `sdlc:needs-human`.
-- Entry gate: an issue is picked up only if a maintainer added `sdlc:needs-triage` at some point. The orchestrator itself sets it again after `apply-proposal`.
+- Entry gate: an issue is picked up only if a maintainer added `sdlc:needs-triage` at some point. The orchestrator itself sets it again after `apply-proposal`, except after a split.
+- Split: the parent leaves the pipeline and stays open as a tracking issue. A maintainer admits each sub-issue and closes the parent at the end. A split that reports no sub-issue goes to `sdlc:needs-human`.
+- Dependencies: a `sdlc:ready` issue waits until every issue named under `### Depends on` (or on a `Depends on:` line) is closed. A split parent also counts as done once all its sub-issues are closed. Triage does not wait.
 - `sdlc:proposal-approved` and `sdlc:arch-change` count only when the last one to add them is a maintainer; `run` removes such a label otherwise, with a comment.
 - The proposal comment starts with `<!-- sdlc:proposal sha=... -->`, a hash of its content. An edit, or an approval older than the proposal, voids the approval.
 - Caps and run-once stages are counted in a hidden `<!-- sdlc:counters ... -->` comment on the PR.
