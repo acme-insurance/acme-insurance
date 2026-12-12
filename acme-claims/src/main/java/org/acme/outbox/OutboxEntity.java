@@ -33,4 +33,14 @@ public class OutboxEntity extends PanacheEntity {
     public static List<OutboxEntity> listInsertionOrder() {
         return listAll(Sort.by("id"));
     }
+
+    /**
+     * Lists the oldest rows in insertion order.
+     *
+     * @param limit the maximum number of rows
+     * @return at most {@code limit} rows, empty when there are none
+     */
+    public static List<OutboxEntity> listInsertionOrder(int limit) {
+        return findAll(Sort.by("id")).page(0, limit).list();
+    }
 }
