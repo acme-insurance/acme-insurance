@@ -7,7 +7,6 @@ import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.CoverageStep;
 import org.acme.api.claims.CustomerStep;
 import org.acme.api.claims.FraudStep;
-import org.acme.api.claims.DamageStep;
 import org.acme.api.claims.IncidentType;
 import org.acme.api.claims.ProposalResponse;
 import org.acme.claims.coverage.CoverageChecker;
@@ -182,7 +181,7 @@ public class ClaimAssessor {
             throw new StepFailure(AssessmentSteps.DAMAGE, "The claim has no photo");
         }
         ExtractedEstimate estimate = run(AssessmentSteps.ESTIMATE, () -> extractor.extract(claim.id(), estimates.getFirst().text()));
-        DamageAssessment damage = run(AssessmentSteps.DAMAGE, () -> damageAssessor.assess(claim.description(), photos));
+        DamageAssessment damage = run(AssessmentSteps.DAMAGE, () -> damageAssessor.assess(claim.id(), claim.description(), photos));
         Policy policy = policies.findPolicy(claim.policyNumber())
                 .orElseThrow(() -> new StepFailure(AssessmentSteps.COVERAGE, "Unknown policy: " + claim.policyNumber()));
         CoverageResult coverage = run(AssessmentSteps.COVERAGE, () -> coverageChecker.check(policy, claim.incidentDate(),
@@ -197,7 +196,7 @@ public class ClaimAssessor {
         FraudAssessment fraud = run(AssessmentSteps.FRAUD, () -> fraudScorer.score(fraudCase));
         CustomerView customer = run(AssessmentSteps.CUSTOMER, () -> customerViewer.describe(policy.customerId()))
                 .orElseThrow(() -> new StepFailure(AssessmentSteps.CUSTOMER, AssessmentSteps.reason(AssessmentSteps.CUSTOMER)));
-        ProposalResponse response = new ProposalResponse(AssessmentSteps.toStep(estimate), toStep(damage),
+        ProposalResponse response = new ProposalResponse(AssessmentSteps.toStep(estimate), AssessmentSteps.toStep(damage),
                 new CoverageStep(coverage.covered(), coverage.payableAmount(), coverage.deductible(),
                         coverage.rationale()), toStep(fraud), toStep(customer));
         return new Proposed(response, fraud.level());
@@ -219,12 +218,6 @@ public class ClaimAssessor {
             LOG.warnf("Step %s failed: %s", step, e.getClass().getName());
             throw new StepFailure(step, AssessmentSteps.reason(step));
         }
-    }
-
-    private static DamageStep toStep(DamageAssessment damage) {
-        return new DamageStep(String.valueOf(damage.damageType()), String.valueOf(damage.severity()),
-                damage.affectedParts(), damage.consistentWithDescription(), damage.rationale(),
-                damage.descriptionSteersModel());
     }
 
     private static FraudStep toStep(FraudAssessment fraud) {

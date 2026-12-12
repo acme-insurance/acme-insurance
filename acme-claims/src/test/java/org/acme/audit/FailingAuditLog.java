@@ -14,6 +14,7 @@ public class FailingAuditLog implements AuditLog {
 
     private final PersistentAuditLog delegate;
     private volatile boolean failing;
+    private volatile String failingActor;
 
     public FailingAuditLog(PersistentAuditLog delegate) {
         this.delegate = delegate;
@@ -27,15 +28,25 @@ public class FailingAuditLog implements AuditLog {
     }
 
     /**
+     * Makes the writes of one actor fail from now on, the writes of the others still work.
+     *
+     * @param actor the actor whose entries cannot be written
+     */
+    public void failOnWrite(String actor) {
+        failingActor = actor;
+    }
+
+    /**
      * Makes writes work again.
      */
     public void reset() {
         failing = false;
+        failingActor = null;
     }
 
     @Override
     public void record(String subject, String actor, String action, String details) {
-        if (failing) {
+        if (failing || actor.equals(failingActor)) {
             throw new IllegalStateException("The audit log cannot write");
         }
         delegate.record(subject, actor, action, details);

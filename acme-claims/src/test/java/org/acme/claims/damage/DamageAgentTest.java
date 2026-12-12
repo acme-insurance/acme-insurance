@@ -22,9 +22,11 @@ class DamageAgentTest {
         DamageAgent agent = (description, photos) -> expected;
         try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
             LlmConfig config = TestLlmConfig.of(Duration.ofSeconds(5));
-            DamageAssessor assessor = new LlmDamageAssessor(agent, executor, config);
+            DamageAssessor assessor = new LlmDamageAssessor(agent, config, executor,
+                    new org.acme.audit.RecordingAuditLog(), new org.acme.promptversion.HashedPromptVersions(),
+                    new tools.jackson.databind.ObjectMapper());
 
-            DamageAssessment result = assessor.assess("Hail on 12 June.",
+            DamageAssessment result = assessor.assess(java.util.UUID.randomUUID(), "Hail on 12 June.",
                     List.of(new Document("DOC-IMG-1", "image/jpeg", new byte[] {1})));
 
             assertThat(result).isEqualTo(expected);
