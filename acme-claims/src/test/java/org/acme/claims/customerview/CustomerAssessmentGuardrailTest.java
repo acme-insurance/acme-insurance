@@ -50,4 +50,39 @@ class CustomerAssessmentGuardrailTest {
     void repromptsWithABlankSummary() {
         assertReprompt("{\"valueTier\":\"HIGH\",\"retentionRisk\":\"LOW\",\"summary\":\"  \"}", "summary");
     }
+
+    private void assertNotAJsonObject(String answer) {
+        OutputGuardrailResult result = validate(answer);
+
+        assertThat(result.isReprompt()).isTrue();
+        assertThat(result.failures()).hasSize(1);
+        assertThat(result.failures().get(0).message()).contains("not a JSON object");
+    }
+
+    @Test
+    void repromptsWithANonJsonAnswer() {
+        assertNotAJsonObject("not json");
+    }
+
+    @Test
+    void repromptsWithAJsonArray() {
+        assertNotAJsonObject("[{\"valueTier\":\"HIGH\"}]");
+    }
+
+    @Test
+    void repromptsWithAnUnknownValueTier() {
+        assertReprompt("{\"valueTier\":\"GOLD\",\"retentionRisk\":\"LOW\",\"summary\":\"Loyal customer.\"}",
+                "valueTier");
+    }
+
+    @Test
+    void repromptsWithAnUnknownRetentionRisk() {
+        assertReprompt("{\"valueTier\":\"HIGH\",\"retentionRisk\":\"EXTREME\",\"summary\":\"Loyal customer.\"}",
+                "retentionRisk");
+    }
+
+    @Test
+    void repromptsWithANullSummary() {
+        assertReprompt("{\"valueTier\":\"HIGH\",\"retentionRisk\":\"LOW\",\"summary\":null}", "summary");
+    }
 }
