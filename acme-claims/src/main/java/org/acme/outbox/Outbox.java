@@ -22,4 +22,13 @@ public interface Outbox {
      * @return the events in insertion order, empty when there are none
      */
     List<OutboxEvent> list();
+
+    /**
+     * Lists the oldest stored events, at most {@code limit} of them.
+     *
+     * @param limit the maximum number of events, at least 1
+     * @return the oldest events in insertion order, empty when there are none
+     * @throws IllegalArgumentException when the limit is below 1
+     */
+    List<OutboxEvent> list(int limit);
 }
