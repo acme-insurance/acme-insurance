@@ -29,7 +29,7 @@ class LlmCallsTest {
     }
 
     private static LlmCalls calls(Duration timeout) {
-        return new LlmCalls(() -> timeout, EXECUTOR);
+        return new LlmCalls(TestLlmConfig.of(timeout), EXECUTOR);
     }
 
     @Test

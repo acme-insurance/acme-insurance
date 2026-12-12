@@ -18,6 +18,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @QuarkusTest
 class EstimateAnswerDeserializationTest {
 
+    private static final java.util.UUID CLAIM = java.util.UUID.randomUUID();
+
     private static final String ESTIMATE = "CARROSSERIE MARTIN - Lyon\nTOTAL: 100.00 EUR";
 
     private static final String TEMPLATE = """
@@ -45,7 +47,7 @@ class EstimateAnswerDeserializationTest {
     void acceptsAnAnswerWithStringFields() {
         modelAnswers("\"Carrosserie Martin\"", "\"AB-123-CD\"", "\"EUR\"");
 
-        assertThat(extractor.extract(ESTIMATE).vehiclePlate()).isEqualTo("AB-123-CD");
+        assertThat(extractor.extract(CLAIM, ESTIMATE).vehiclePlate()).isEqualTo("AB-123-CD");
     }
 
     @ParameterizedTest
@@ -53,7 +55,7 @@ class EstimateAnswerDeserializationTest {
     void rejectsAVehiclePlateThatIsNotAString(String plate) {
         modelAnswers("\"Carrosserie Martin\"", plate, "\"EUR\"");
 
-        assertThatThrownBy(() -> extractor.extract(ESTIMATE)).isInstanceOf(EstimateExtractionException.class);
+        assertThatThrownBy(() -> extractor.extract(CLAIM, ESTIMATE)).isInstanceOf(EstimateExtractionException.class);
     }
 
     @ParameterizedTest
@@ -61,7 +63,7 @@ class EstimateAnswerDeserializationTest {
     void rejectsAGarageNameThatIsNotAString(String garage) {
         modelAnswers(garage, "\"AB-123-CD\"", "\"EUR\"");
 
-        assertThatThrownBy(() -> extractor.extract(ESTIMATE)).isInstanceOf(EstimateExtractionException.class);
+        assertThatThrownBy(() -> extractor.extract(CLAIM, ESTIMATE)).isInstanceOf(EstimateExtractionException.class);
     }
 
     @ParameterizedTest
@@ -69,6 +71,6 @@ class EstimateAnswerDeserializationTest {
     void rejectsACurrencyThatIsNotAString(String currency) {
         modelAnswers("\"Carrosserie Martin\"", "\"AB-123-CD\"", currency);
 
-        assertThatThrownBy(() -> extractor.extract(ESTIMATE)).isInstanceOf(EstimateExtractionException.class);
+        assertThatThrownBy(() -> extractor.extract(CLAIM, ESTIMATE)).isInstanceOf(EstimateExtractionException.class);
     }
 }

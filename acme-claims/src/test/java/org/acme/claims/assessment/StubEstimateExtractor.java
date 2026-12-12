@@ -8,6 +8,7 @@ import org.acme.claims.estimate.ExtractedEstimate;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -81,7 +82,7 @@ public class StubEstimateExtractor implements EstimateExtractor {
     }
 
     @Override
-    public ExtractedEstimate extract(String estimateText) {
+    public ExtractedEstimate extract(UUID claimId, String estimateText) {
         calls.incrementAndGet();
         CountDownLatch waiting = gate;
         if (waiting != null) {

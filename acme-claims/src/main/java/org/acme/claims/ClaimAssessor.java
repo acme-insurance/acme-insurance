@@ -8,7 +8,6 @@ import org.acme.api.claims.CoverageStep;
 import org.acme.api.claims.CustomerStep;
 import org.acme.api.claims.FraudStep;
 import org.acme.api.claims.DamageStep;
-import org.acme.api.claims.EstimateStep;
 import org.acme.api.claims.IncidentType;
 import org.acme.api.claims.ProposalResponse;
 import org.acme.claims.coverage.CoverageChecker;
@@ -37,7 +36,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -49,22 +47,6 @@ import java.util.UUID;
 public class ClaimAssessor {
 
     private static final Logger LOG = Logger.getLogger(ClaimAssessor.class);
-
-    private static final String STEP_DOCUMENTS = "documents";
-    private static final String STEP_ESTIMATE = "estimate";
-    private static final String STEP_DAMAGE = "damage";
-    private static final String STEP_COVERAGE = "coverage";
-    private static final String STEP_FRAUD = "fraud";
-    private static final String STEP_CUSTOMER = "customer";
-    private static final String STEP_PROPOSAL = "proposal";
-
-    private static final Map<String, String> REASONS = Map.of(
-            STEP_DOCUMENTS, "The documents could not be read",
-            STEP_ESTIMATE, "The estimate could not be extracted",
-            STEP_DAMAGE, "The photos could not be assessed",
-            STEP_COVERAGE, "The coverage could not be checked",
-            STEP_FRAUD, "The fraud score could not be computed",
-            STEP_CUSTOMER, "The customer view could not be built");
 
     private record Snapshot(UUID id, String policyNumber, LocalDate incidentDate, IncidentType incidentType,
             String description, List<String> documentIds) {
@@ -143,7 +125,7 @@ public class ClaimAssessor {
             fail(claimId, failure);
         } catch (Exception e) {
             LOG.errorf("Claim %s assessment failed unexpectedly: %s", claimId, e.getClass().getName());
-            fail(claimId, new StepFailure(STEP_PROPOSAL, "The proposal could not be built"));
+            fail(claimId, new StepFailure(AssessmentSteps.PROPOSAL, "The proposal could not be built"));
         }
     }
 
@@ -189,33 +171,33 @@ public class ClaimAssessor {
         List<Document> estimates = new ArrayList<>();
         List<Document> photos = new ArrayList<>();
         for (String id : claim.documentIds()) {
-            Document document = run(STEP_DOCUMENTS, () -> documents.find(id))
-                    .orElseThrow(() -> new StepFailure(STEP_DOCUMENTS, "Unknown document: " + id));
+            Document document = run(AssessmentSteps.DOCUMENTS, () -> documents.find(id))
+                    .orElseThrow(() -> new StepFailure(AssessmentSteps.DOCUMENTS, "Unknown document: " + id));
             (document.contentType().startsWith("image/") ? photos : estimates).add(document);
         }
         if (estimates.isEmpty()) {
-            throw new StepFailure(STEP_ESTIMATE, "The claim has no estimate document");
+            throw new StepFailure(AssessmentSteps.ESTIMATE, "The claim has no estimate document");
         }
         if (photos.isEmpty()) {
-            throw new StepFailure(STEP_DAMAGE, "The claim has no photo");
+            throw new StepFailure(AssessmentSteps.DAMAGE, "The claim has no photo");
         }
-        ExtractedEstimate estimate = run(STEP_ESTIMATE, () -> extractor.extract(estimates.getFirst().text()));
-        DamageAssessment damage = run(STEP_DAMAGE, () -> damageAssessor.assess(claim.description(), photos));
+        ExtractedEstimate estimate = run(AssessmentSteps.ESTIMATE, () -> extractor.extract(claim.id(), estimates.getFirst().text()));
+        DamageAssessment damage = run(AssessmentSteps.DAMAGE, () -> damageAssessor.assess(claim.description(), photos));
         Policy policy = policies.findPolicy(claim.policyNumber())
-                .orElseThrow(() -> new StepFailure(STEP_COVERAGE, "Unknown policy: " + claim.policyNumber()));
-        CoverageResult coverage = run(STEP_COVERAGE, () -> coverageChecker.check(policy, claim.incidentDate(),
+                .orElseThrow(() -> new StepFailure(AssessmentSteps.COVERAGE, "Unknown policy: " + claim.policyNumber()));
+        CoverageResult coverage = run(AssessmentSteps.COVERAGE, () -> coverageChecker.check(policy, claim.incidentDate(),
                 claim.incidentType(), estimate.total()));
-        int previousClaims = run(STEP_FRAUD, () -> QuarkusTransaction.requiringNew().call(() ->
+        int previousClaims = run(AssessmentSteps.FRAUD, () -> QuarkusTransaction.requiringNew().call(() ->
                 ClaimEntity.countEarlierOnPolicies(claim.id(), policies.policiesOf(policy.customerId()).stream()
                         .map(Policy::number).toList())));
-        int suspiciousAtGarage = run(STEP_FRAUD, () -> QuarkusTransaction.requiringNew().call(() ->
+        int suspiciousAtGarage = run(AssessmentSteps.FRAUD, () -> QuarkusTransaction.requiringNew().call(() ->
                 ClaimEntity.countSuspiciousAtGarage(claim.id(), estimate.garageName())));
         FraudCase fraudCase = FraudCaseBuilder.build(claim.incidentType(), claim.incidentDate(), policy, damage,
                 estimate, previousClaims, suspiciousAtGarage);
-        FraudAssessment fraud = run(STEP_FRAUD, () -> fraudScorer.score(fraudCase));
-        CustomerView customer = run(STEP_CUSTOMER, () -> customerViewer.describe(policy.customerId()))
-                .orElseThrow(() -> new StepFailure(STEP_CUSTOMER, REASONS.get(STEP_CUSTOMER)));
-        ProposalResponse response = new ProposalResponse(toStep(estimate), toStep(damage),
+        FraudAssessment fraud = run(AssessmentSteps.FRAUD, () -> fraudScorer.score(fraudCase));
+        CustomerView customer = run(AssessmentSteps.CUSTOMER, () -> customerViewer.describe(policy.customerId()))
+                .orElseThrow(() -> new StepFailure(AssessmentSteps.CUSTOMER, AssessmentSteps.reason(AssessmentSteps.CUSTOMER)));
+        ProposalResponse response = new ProposalResponse(AssessmentSteps.toStep(estimate), toStep(damage),
                 new CoverageStep(coverage.covered(), coverage.payableAmount(), coverage.deductible(),
                         coverage.rationale()), toStep(fraud), toStep(customer));
         return new Proposed(response, fraud.level());
@@ -235,18 +217,8 @@ public class ClaimAssessor {
             return action.run();
         } catch (RuntimeException e) {
             LOG.warnf("Step %s failed: %s", step, e.getClass().getName());
-            throw new StepFailure(step, REASONS.get(step));
+            throw new StepFailure(step, AssessmentSteps.reason(step));
         }
-    }
-
-    private static EstimateStep toStep(ExtractedEstimate estimate) {
-        List<EstimateStep.LineItem> items = estimate.lineItems().stream()
-                .map(item -> new EstimateStep.LineItem(item.description(), item.amount())).toList();
-        String rationale = "Extracted " + items.size() + " line items from the garage estimate, total "
-                + estimate.total() + " " + estimate.currency() + ", "
-                + (estimate.consistent() ? "consistent" : "not consistent") + " with the sum of the lines.";
-        return new EstimateStep(estimate.garageName(), estimate.vehiclePlate(), items, estimate.total(),
-                estimate.currency(), estimate.consistent(), rationale);
     }
 
     private static DamageStep toStep(DamageAssessment damage) {

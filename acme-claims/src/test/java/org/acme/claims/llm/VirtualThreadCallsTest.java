@@ -31,6 +31,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @TestProfile(VirtualThreadCallsTest.ShortTimeout.class)
 class VirtualThreadCallsTest {
 
+    private static final java.util.UUID CLAIM = java.util.UUID.randomUUID();
+
     private static final String ESTIMATE = "CARROSSERIE MARTIN - Lyon\nTOTAL: 100.00 EUR";
 
     private static final String ESTIMATE_JSON = """
@@ -98,7 +100,7 @@ class VirtualThreadCallsTest {
             return ESTIMATE_JSON;
         });
 
-        extractor.extract(ESTIMATE);
+        extractor.extract(CLAIM, ESTIMATE);
 
         assertThat(virtual).isTrue();
     }
@@ -120,7 +122,7 @@ class VirtualThreadCallsTest {
     void theExtractorFailsWithinTheTimeoutWhenTheModelIsSlow() {
         model.answerWith(VirtualThreadCallsTest::sleepALot);
 
-        long elapsed = elapsedOf(() -> assertThatThrownBy(() -> extractor.extract(ESTIMATE))
+        long elapsed = elapsedOf(() -> assertThatThrownBy(() -> extractor.extract(CLAIM, ESTIMATE))
                 .isInstanceOf(EstimateExtractionException.class));
 
         assertThat(Duration.ofNanos(elapsed)).isLessThan(Duration.ofSeconds(3));

@@ -21,6 +21,7 @@ import org.acme.claims.policy.Customer;
 import org.acme.claims.policy.Policy;
 import org.acme.claims.policy.PolicyService;
 import org.acme.claims.policy.PolicyType;
+import org.acme.claims.llm.TestLlmConfig;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 
@@ -81,7 +82,7 @@ class LlmCustomerViewerTest {
             prompts.add(facts);
             return answer.apply(facts);
         };
-        return new LlmCustomerViewer(POLICIES, aiService, CLOCK, () -> timeout, EXECUTOR);
+        return new LlmCustomerViewer(POLICIES, aiService, CLOCK, TestLlmConfig.of(timeout), EXECUTOR);
     }
 
     @Test
@@ -137,7 +138,7 @@ class LlmCustomerViewerTest {
             return ASSESSMENT;
         };
 
-        new LlmCustomerViewer(policies, capture, CLOCK, () -> Duration.ofSeconds(5), EXECUTOR).describe("C-1001");
+        new LlmCustomerViewer(policies, capture, CLOCK, TestLlmConfig.of(Duration.ofSeconds(5)), EXECUTOR).describe("C-1001");
 
         assertThat(prompts.getFirst().policies()).containsExactly(
                 new PolicyFacts(PolicyType.CAR, PolicyStatus.EXPIRED),

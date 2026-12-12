@@ -7,6 +7,7 @@ import java.util.concurrent.Executors;
 
 import org.acme.claims.documents.Document;
 import org.acme.claims.llm.LlmConfig;
+import org.acme.claims.llm.TestLlmConfig;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -20,7 +21,7 @@ class DamageAgentTest {
                 "Small round dents on the roof.", false);
         DamageAgent agent = (description, photos) -> expected;
         try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
-            LlmConfig config = () -> Duration.ofSeconds(5);
+            LlmConfig config = TestLlmConfig.of(Duration.ofSeconds(5));
             DamageAssessor assessor = new LlmDamageAssessor(agent, executor, config);
 
             DamageAssessment result = assessor.assess("Hail on 12 June.",
