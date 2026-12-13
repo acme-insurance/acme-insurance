@@ -129,7 +129,7 @@ class ClaimAuditTrailTest {
     }
 
     @Test
-    void ac1TheTrailListsTheAgentsThenCoverageRoutingAndDecisionInRecordingOrder() {
+    void ac1TheTrailListsAgentsCoverageRoutingAndDecisionInRecordingOrder() {
         UUID id = registerMarie();
         awaitEnd(id);
         given().contentType(ContentType.JSON).body(Map.of("outcome", "APPROVED", "amount", "4800.00",
@@ -138,11 +138,14 @@ class ClaimAuditTrailTest {
 
         List<AuditEntryResponse> entries = trail(id);
 
-        assertThat(entries.stream().map(AuditEntryResponse::actor).toList().subList(0, 4))
-                .containsExactlyInAnyOrder("EstimateAgent", "DamageAgent", "FraudAgent", "CustomerViewAgent");
-        assertThat(entries.stream().map(AuditEntryResponse::action).toList().subList(4, 7))
-                .containsExactly("coverage", "routing", "decision");
-        assertThat(entries.get(6).actor()).isEqualTo("j.dupont");
+        List<String> actors = entries.stream().map(AuditEntryResponse::actor).toList();
+        assertThat(entries).hasSize(7);
+        assertThat(actors.subList(0, 3)).containsExactly("EstimateAgent", "DamageAgent", "CoverageChecker");
+        assertThat(actors.subList(3, 5)).containsExactlyInAnyOrder("FraudAgent", "CustomerViewAgent");
+        assertThat(entries.stream().map(AuditEntryResponse::action).toList().subList(5, 7))
+                .containsExactly("routing", "decision");
+        assertThat(entries.get(2).action()).isEqualTo("coverage");
+        assertThat(actors.get(6)).isEqualTo("j.dupont");
         assertThat(entries).allSatisfy(entry -> {
             assertThat(entry.actor()).isNotBlank();
             assertThat(entry.action()).isNotBlank();

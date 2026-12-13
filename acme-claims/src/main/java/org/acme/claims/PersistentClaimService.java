@@ -19,6 +19,7 @@ import org.acme.api.claims.DecisionResponse;
 import org.acme.api.claims.FraudLevel;
 import org.acme.api.claims.ProposalResponse;
 import org.acme.api.claims.ValueTier;
+import org.acme.audit.AuditLog;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
@@ -36,14 +37,16 @@ public class PersistentClaimService implements ClaimService {
     private final Clock clock;
     private final AdjusterQueueConfig queue;
     private final DecisionRecorder decisions;
+    private final AuditLog auditLog;
 
     public PersistentClaimService(Signal<ClaimRegistered> registered, ObjectMapper mapper, Clock clock,
-            AdjusterQueueConfig queue, DecisionRecorder decisions) {
+            AdjusterQueueConfig queue, DecisionRecorder decisions, AuditLog auditLog) {
         this.registered = registered;
         this.mapper = mapper;
         this.clock = clock;
         this.queue = queue;
         this.decisions = decisions;
+        this.auditLog = auditLog;
     }
 
     /**
@@ -71,7 +74,15 @@ public class PersistentClaimService implements ClaimService {
 
     @Override
     public List<AuditEntryResponse> auditTrail(UUID id) {
-        throw new UnsupportedOperationException();
+        return QuarkusTransaction.requiringNew().call(() -> {
+            if (ClaimEntity.findById(id) == null) {
+                throw new NotFoundException();
+            }
+            return auditLog.entriesOf(id.toString()).stream()
+                    .map(entry -> new AuditEntryResponse(entry.actor(), entry.action(), entry.details(),
+                            entry.recordedAt()))
+                    .toList();
+        });
     }
 
     @Override
