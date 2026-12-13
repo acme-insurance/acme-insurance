@@ -51,9 +51,13 @@ public class ClaimApprovedConsumer {
                 LOG.debugf("Duplicate payment request ignored, outbox-id=%s", outboxId);
             }
         } catch (RuntimeException e) {
-            if (!payments.paymentsOf(event.claimId()).isEmpty()) {
-                // A concurrent delivery of the same message won the race on the unique constraint.
-                return message.ack();
+            try {
+                if (!payments.paymentsOf(event.claimId()).isEmpty()) {
+                    // A concurrent delivery of the same message won the race on the unique constraint.
+                    return message.ack();
+                }
+            } catch (RuntimeException lookupFailure) {
+                e.addSuppressed(lookupFailure);
             }
             LOG.errorf(e, "Cannot pay claim %s", event.claimId());
             return message.nack(e);
