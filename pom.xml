@@ -12,6 +12,7 @@
 
     <modules>
         <module>acme-api</module>
+        <module>acme-middleware</module>
         <module>acme-claims</module>
         <module>acme-crm</module>
     </modules>
@@ -55,6 +56,17 @@
                 <groupId>org.acme</groupId>
                 <artifactId>acme-api</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.acme</groupId>
+                <artifactId>acme-middleware</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.acme</groupId>
+                <artifactId>acme-middleware</artifactId>
+                <version>${project.version}</version>
+                <type>test-jar</type>
             </dependency>
         </dependencies>
     </dependencyManagement>

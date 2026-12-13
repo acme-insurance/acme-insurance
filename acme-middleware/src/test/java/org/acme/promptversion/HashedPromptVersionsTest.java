@@ -2,13 +2,7 @@ package org.acme.promptversion;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.HashSet;
-import java.util.List;
 
-import org.acme.claims.customerview.CustomerViewAgent;
-import org.acme.claims.damage.DamageAgent;
-import org.acme.claims.estimate.EstimateAgent;
-import org.acme.claims.fraud.FraudAgent;
 import org.junit.jupiter.api.Test;
 
 import dev.langchain4j.service.SystemMessage;
@@ -59,24 +53,5 @@ class HashedPromptVersionsTest {
     @Test
     void differentUserMessagesGiveDifferentVersions() {
         assertThat(versions.of(OtherUserAgent.class)).isNotEqualTo(versions.of(BaseAgent.class));
-    }
-
-    @Test
-    void everyAgentHasANonBlankVersion() {
-        assertThat(versions.of(EstimateAgent.class)).isNotBlank();
-        assertThat(versions.of(DamageAgent.class)).isNotBlank();
-        assertThat(versions.of(FraudAgent.class)).isNotBlank();
-        assertThat(versions.of(CustomerViewAgent.class)).isNotBlank();
-    }
-
-    @Test
-    void agentVersionsDifferFromEachOther() {
-        List<String> all = List.of(
-                versions.of(EstimateAgent.class),
-                versions.of(DamageAgent.class),
-                versions.of(FraudAgent.class),
-                versions.of(CustomerViewAgent.class));
-
-        assertThat(new HashSet<>(all)).hasSameSizeAs(all);
     }
 }
