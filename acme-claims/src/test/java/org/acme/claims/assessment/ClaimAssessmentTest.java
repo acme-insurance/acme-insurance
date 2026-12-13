@@ -82,7 +82,7 @@ class ClaimAssessmentTest {
 
     private static ClaimResponse awaitEnd(UUID id) {
         await().atMost(Duration.ofSeconds(15)).pollInterval(Duration.ofMillis(50)).untilAsserted(() ->
-                assertThat(read(id).status()).isIn(ClaimStatus.AWAITING_ADJUSTER, ClaimStatus.READY_FOR_AUTO_DECISION,
+                assertThat(read(id).status()).isIn(ClaimStatus.AWAITING_ADJUSTER, ClaimStatus.APPROVED,
                         ClaimStatus.ASSESSMENT_FAILED));
         return read(id);
     }
@@ -102,6 +102,16 @@ class ClaimAssessmentTest {
         assertThat(claim.proposal().damage().affectedParts()).containsExactly("roof", "hood", "windscreen");
         assertThat(claim.proposal().coverage().covered()).isTrue();
         assertThat(claim.proposal().coverage().payableAmount()).isEqualByComparingTo(new BigDecimal("4800.00"));
+    }
+
+    @Test
+    void ac1MarieClaimAwaitingAnAdjusterReservesThePayableAmount() {
+        UUID id = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
+
+        ClaimResponse claim = awaitEnd(id);
+
+        assertThat(claim.status()).isEqualTo(ClaimStatus.AWAITING_ADJUSTER);
+        assertThat(claim.reserveAmount()).isEqualByComparingTo("4800.00");
     }
 
     @Test

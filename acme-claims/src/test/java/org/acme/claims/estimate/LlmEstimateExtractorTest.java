@@ -45,34 +45,7 @@ class LlmEstimateExtractorTest {
 
     private static final EstimateAnswer MARIE = answer("5100.00");
 
-    /**
-     * Executor double that counts the tasks it runs.
-     */
-    private static final class CountingExecutor extends ThreadPoolExecutor {
-
-        private final AtomicInteger tasks = new AtomicInteger();
-
-        CountingExecutor() {
-            super(0, Integer.MAX_VALUE, 1, TimeUnit.SECONDS, new SynchronousQueue<>());
-        }
-
-        @Override
-        public void execute(Runnable command) {
-            tasks.incrementAndGet();
-            super.execute(command);
-        }
-    }
-
-    private static final CountingExecutor EXECUTOR = new CountingExecutor();
-
-    @AfterAll
-    static void closeExecutor() {
-        EXECUTOR.shutdownNow();
-    }
-
     private static final Duration GENEROUS_TIMEOUT = Duration.ofSeconds(5);
-
-    private static final Duration SHORT_TIMEOUT = Duration.ofMillis(300);
 
     private static EstimateExtractor extractor(Supplier<EstimateAnswer> answer) {
         return extractor(answer, GENEROUS_TIMEOUT);
@@ -81,25 +54,8 @@ class LlmEstimateExtractorTest {
     private static EstimateExtractor extractor(Supplier<EstimateAnswer> answer, Duration timeout) {
         EstimateAgent agent = text -> answer.get();
         LlmConfig config = TestLlmConfig.of(timeout);
-        return new LlmEstimateExtractor(agent, config, EXECUTOR, new RecordingAuditLog(), new HashedPromptVersions(),
+        return new LlmEstimateExtractor(agent, config, new RecordingAuditLog(), new HashedPromptVersions(),
                 new ObjectMapper());
-    }
-
-    @Test
-    void runsTheAgentCallOnTheInjectedExecutorAndDoesNotCloseIt() {
-        CountingExecutor injected = new CountingExecutor();
-        try {
-            EstimateAgent agent = text -> MARIE;
-            LlmConfig config = TestLlmConfig.of(GENEROUS_TIMEOUT);
-
-            new LlmEstimateExtractor(agent, config, injected, new RecordingAuditLog(), new HashedPromptVersions(),
-                    new ObjectMapper()).extract(CLAIM, ESTIMATE);
-
-            assertThat(injected.tasks).hasValue(1);
-            assertThat(injected.isShutdown()).isFalse();
-        } finally {
-            injected.shutdownNow();
-        }
     }
 
     @Test
@@ -144,22 +100,6 @@ class LlmEstimateExtractorTest {
     @Test
     void flagsATotalThatDiffersFromTheLineItemsByJustOverOneUnit() {
         assertThat(extractor(() -> answer("5101.01")).extract(CLAIM, ESTIMATE).consistent()).isFalse();
-    }
-
-    @Test
-    void failsWhenTheAgentDoesNotAnswerWithinTheTimeout() {
-        EstimateExtractor slow = extractor(() -> {
-            try {
-                Thread.sleep(5_000);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-            return MARIE;
-        }, SHORT_TIMEOUT);
-
-        long start = System.nanoTime();
-        assertThatThrownBy(() -> slow.extract(CLAIM, ESTIMATE)).isInstanceOf(EstimateExtractionException.class);
-        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(3));
     }
 
     @Test

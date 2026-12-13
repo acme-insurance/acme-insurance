@@ -21,11 +21,12 @@ A demo of AI-infused application transformation for Acme, a fictitious European 
 | Module         | Responsibility                                              | May depend on |
 |----------------|-------------------------------------------------------------|---------------|
 | `acme-api`     | Types shared between applications: event payloads, API DTOs | none          |
-| `acme-claims`  | Registers claims, checks coverage, adjuster work, decisions. Port 8080 | `acme-api` |
-| `acme-pricing` | Risk models, tariffs, renewal prices. Port 8085             | `acme-api`    |
-| `acme-crm`     | Customer 360, offers, retention, next-best offer. Port 8090 | `acme-api`    |
+| `acme-middleware` | Middleware used by more than one application: audit log, prompt versions ([ADR 0008](adr/0008-shared-middleware-module.md)) | none |
+| `acme-claims`  | Registers claims, checks coverage, adjuster work, decisions. Port 8080 | `acme-api`, `acme-middleware` |
+| `acme-pricing` | Risk models, tariffs, renewal prices. Port 8085             | `acme-api`, `acme-middleware`    |
+| `acme-crm`     | Customer 360, offers, retention, next-best offer. Port 8090 | `acme-api`, `acme-middleware`    |
 
-Applications never depend on each other's code: they talk over Kafka events and REST. Policy, Payments and Documents are in-process fake implementations for now.
+Applications never depend on each other's code: they talk over Kafka events and REST. Claim events carry typed facts only, never free text ([ADR 0009](adr/0009-typed-facts-in-claim-events.md)). The payment saga is a Quarkus Flow workflow ([ADR 0010](adr/0010-payment-saga-with-quarkus-flow.md)). Policy, Payments and Documents are in-process fake implementations for now.
 
 Inside each application:
 

@@ -7,10 +7,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
 
 import dev.langchain4j.data.message.ImageContent;
-import io.quarkus.virtual.threads.VirtualThreads;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.acme.audit.AuditLog;
@@ -18,7 +16,6 @@ import org.acme.promptversion.PromptVersions;
 import tools.jackson.databind.ObjectMapper;
 import org.acme.claims.AssessmentSteps;
 import org.acme.claims.documents.Document;
-import org.acme.claims.llm.LlmCalls;
 import org.acme.claims.llm.LlmConfig;
 
 /**
@@ -41,7 +38,6 @@ public class LlmDamageAssessor implements DamageAssessor {
     }
 
     private final DamageAgent service;
-    private final LlmCalls calls;
     private final LlmConfig config;
     private final AuditLog auditLog;
     private final PromptVersions promptVersions;
@@ -51,17 +47,15 @@ public class LlmDamageAssessor implements DamageAssessor {
      * Creates the agent.
      *
      * @param service the AI Service that calls the model
-     * @param config LLM configuration, including the timeout
-     * @param executor the Quarkus virtual-thread executor the call runs on
+     * @param config LLM configuration, for the model name
      * @param auditLog where the call is recorded
      * @param promptVersions computes the prompt version of the agent
      * @param mapper writes the details of the audit entry
      */
     @Inject
-    public LlmDamageAssessor(DamageAgent service, LlmConfig config, @VirtualThreads ExecutorService executor,
+    public LlmDamageAssessor(DamageAgent service, LlmConfig config,
             AuditLog auditLog, PromptVersions promptVersions, ObjectMapper mapper) {
         this.service = service;
-        this.calls = new LlmCalls(config, executor);
         this.config = config;
         this.auditLog = auditLog;
         this.promptVersions = promptVersions;
@@ -119,6 +113,10 @@ public class LlmDamageAssessor implements DamageAssessor {
     }
 
     private DamageAssessment callModel(String claimDescription, List<ImageContent> images) {
-        return calls.call(() -> service.assess(claimDescription, images), DamageAssessmentException::new);
+        try {
+            return service.assess(claimDescription, images);
+        } catch (RuntimeException e) {
+            throw new DamageAssessmentException("The model call failed or its answer cannot be mapped", e);
+        }
     }
 }

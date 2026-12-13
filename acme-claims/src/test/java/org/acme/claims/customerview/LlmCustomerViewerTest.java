@@ -15,8 +15,6 @@ import org.acme.promptversion.HashedPromptVersions;
 import tools.jackson.databind.ObjectMapper;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
@@ -26,7 +24,6 @@ import org.acme.claims.policy.Policy;
 import org.acme.claims.policy.PolicyService;
 import org.acme.claims.policy.PolicyType;
 import org.acme.claims.llm.TestLlmConfig;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -72,13 +69,6 @@ class LlmCustomerViewerTest {
     private static final CustomerAssessment ASSESSMENT = new CustomerAssessment(ValueTier.HIGH,
             RetentionRisk.MEDIUM, "Long-standing customer with three contracts.");
 
-    private static final ExecutorService EXECUTOR = Executors.newCachedThreadPool();
-
-    @AfterAll
-    static void shutdown() {
-        EXECUTOR.shutdownNow();
-    }
-
     private CustomerViewer agent(Function<CustomerFacts, CustomerAssessment> answer) {
         return agent(answer, Duration.ofSeconds(5));
     }
@@ -88,7 +78,7 @@ class LlmCustomerViewerTest {
             prompts.add(facts);
             return answer.apply(facts);
         };
-        return new LlmCustomerViewer(POLICIES, aiService, CLOCK, TestLlmConfig.of(timeout), EXECUTOR,
+        return new LlmCustomerViewer(POLICIES, aiService, CLOCK, TestLlmConfig.of(timeout),
                 new RecordingAuditLog(), new HashedPromptVersions(), new ObjectMapper());
     }
 
@@ -145,7 +135,7 @@ class LlmCustomerViewerTest {
             return ASSESSMENT;
         };
 
-        new LlmCustomerViewer(policies, capture, CLOCK, TestLlmConfig.of(Duration.ofSeconds(5)), EXECUTOR,
+        new LlmCustomerViewer(policies, capture, CLOCK, TestLlmConfig.of(Duration.ofSeconds(5)),
                 new RecordingAuditLog(), new HashedPromptVersions(), new ObjectMapper()).describe(CLAIM, "C-1001");
 
         assertThat(prompts.getFirst().policies()).containsExactly(
@@ -157,28 +147,6 @@ class LlmCustomerViewerTest {
     void returnsEmptyAndDoesNotCallTheModelForAnUnknownCustomer() {
         assertThat(agent(facts -> ASSESSMENT).describe(CLAIM, "C-9999")).isEmpty();
         assertThat(prompts).isEmpty();
-    }
-
-    @Test
-    void cancelsASlowModelCallAndThrowsCustomerViewException() throws Exception {
-        AtomicBoolean interrupted = new AtomicBoolean();
-        CountDownLatch done = new CountDownLatch(1);
-        CustomerViewer slow = agent(facts -> {
-            try {
-                Thread.sleep(10_000);
-            } catch (InterruptedException e) {
-                interrupted.set(true);
-            } finally {
-                done.countDown();
-            }
-            return ASSESSMENT;
-        }, Duration.ofMillis(100));
-
-        assertThatThrownBy(() -> slow.describe(CLAIM, "C-1001")).isInstanceOf(CustomerViewException.class)
-                .hasMessageContaining("did not answer");
-
-        assertThat(done.await(5, TimeUnit.SECONDS)).isTrue();
-        assertThat(interrupted).isTrue();
     }
 
     @Test

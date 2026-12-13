@@ -7,14 +7,11 @@ import java.time.Period;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
 
-import io.quarkus.virtual.threads.VirtualThreads;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.acme.audit.AuditLog;
 import org.acme.claims.AssessmentSteps;
-import org.acme.claims.llm.LlmCalls;
 import org.acme.claims.llm.LlmConfig;
 import org.acme.claims.policy.Customer;
 import org.acme.claims.policy.Policy;
@@ -40,7 +37,6 @@ public class LlmCustomerViewer implements CustomerViewer {
     private final PolicyService policyService;
     private final CustomerViewAgent agent;
     private final Clock clock;
-    private final LlmCalls calls;
     private final LlmConfig config;
     private final AuditLog auditLog;
     private final PromptVersions promptVersions;
@@ -52,20 +48,17 @@ public class LlmCustomerViewer implements CustomerViewer {
      * @param policyService source of the customer and policy data
      * @param agent         the AI Service that calls the model
      * @param clock         the clock used to compute the tenure
-     * @param config        LLM configuration, including the timeout
-     * @param executor      the Quarkus virtual-thread executor running the model call
+     * @param config        LLM configuration, for the model name
      * @param auditLog      where the call is recorded
      * @param promptVersions computes the prompt version of the agent
      * @param mapper        writes the details of the audit entry
      */
     @Inject
     public LlmCustomerViewer(PolicyService policyService, CustomerViewAgent agent, Clock clock,
-            LlmConfig config, @VirtualThreads ExecutorService executor, AuditLog auditLog,
-            PromptVersions promptVersions, ObjectMapper mapper) {
+            LlmConfig config, AuditLog auditLog, PromptVersions promptVersions, ObjectMapper mapper) {
         this.policyService = policyService;
         this.agent = agent;
         this.clock = clock;
-        this.calls = new LlmCalls(config, executor);
         this.config = config;
         this.auditLog = auditLog;
         this.promptVersions = promptVersions;
@@ -87,7 +80,7 @@ public class LlmCustomerViewer implements CustomerViewer {
         long start = System.nanoTime();
         CustomerAssessment assessment;
         try {
-            assessment = calls.call(() -> agent.assess(facts), CustomerViewException::new);
+            assessment = call(facts);
         } catch (RuntimeException e) {
             audit(claimId, facts, AssessmentSteps.reason(AssessmentSteps.CUSTOMER), start);
             throw e;
@@ -96,6 +89,14 @@ public class LlmCustomerViewer implements CustomerViewer {
                 assessment.retentionRisk(), assessment.summary());
         audit(claimId, facts, AssessmentSteps.toStep(view), start);
         return Optional.of(view);
+    }
+
+    private CustomerAssessment call(CustomerFacts facts) {
+        try {
+            return agent.assess(facts);
+        } catch (RuntimeException e) {
+            throw new CustomerViewException("The model call failed or its answer cannot be mapped", e);
+        }
     }
 
     /**

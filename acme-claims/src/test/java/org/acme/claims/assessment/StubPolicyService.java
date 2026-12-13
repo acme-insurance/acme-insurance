@@ -19,6 +19,7 @@ public class StubPolicyService implements PolicyService {
 
     private final FakePolicyService sample;
     private volatile boolean denying;
+    private volatile int lookupsLeft = Integer.MAX_VALUE;
 
     public StubPolicyService(FakePolicyService sample) {
         this.sample = sample;
@@ -32,14 +33,28 @@ public class StubPolicyService implements PolicyService {
     }
 
     /**
+     * Makes {@link #findPolicy} find nothing once it has been called the given number of times.
+     *
+     * @param lookups how many calls still find their policy
+     */
+    public void forgetPoliciesAfter(int lookups) {
+        lookupsLeft = lookups;
+    }
+
+    /**
      * Restores the sample policies.
      */
     public void reset() {
         denying = false;
+        lookupsLeft = Integer.MAX_VALUE;
     }
 
     @Override
     public Optional<Policy> findPolicy(String policyNumber) {
+        if (lookupsLeft <= 0) {
+            return Optional.empty();
+        }
+        lookupsLeft--;
         return sample.findPolicy(policyNumber).map(this::served);
     }
 

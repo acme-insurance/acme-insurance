@@ -146,6 +146,12 @@ public class ClaimEntity extends PanacheEntityBase {
     public Instant decidedAt;
 
     /**
+     * The money set aside for the claim, in euros, {@code null} until the claim is proposed.
+     */
+    @Column(precision = 12, scale = 2)
+    public BigDecimal reserveAmount;
+
+    /**
      * Counts the claims at the same garage as the given name that were registered before one claim and scored
      * {@code MEDIUM} or {@code HIGH}. Garage names are equal ignoring case and surrounding spaces. Claims
      * registered at the same instant are ordered by the database order of their id, so exactly one of two tied
@@ -215,6 +221,39 @@ public class ClaimEntity extends PanacheEntityBase {
      */
     public static List<ClaimEntity> assessingSince(Instant cutoff) {
         return list("status = ?1 and assessingSince < ?2", ClaimStatus.ASSESSING, cutoff);
+    }
+
+    /**
+     * Lists the ids of the claims that have been {@code REGISTERED} since before a given instant, oldest first.
+     *
+     * @param cutoff the instant before which the claim must have been registered
+     * @return the ids, empty when there are none
+     */
+    public static List<UUID> registeredBefore(Instant cutoff) {
+        return getEntityManager().createQuery(
+                "select c.id from ClaimEntity c where c.status = :status and c.registeredAt < :cutoff "
+                        + "order by c.registeredAt, c.id", UUID.class)
+                .setParameter("status", ClaimStatus.REGISTERED)
+                .setParameter("cutoff", cutoff)
+                .getResultList();
+    }
+
+    /**
+     * Moves a claim from {@code REGISTERED} to {@code ASSESSING} in one conditional update, so only one caller wins.
+     *
+     * @param id the claim id
+     * @param since the start of the assessment
+     * @return {@code true} when this call moved the claim, {@code false} when it was not {@code REGISTERED}
+     */
+    public static boolean startAssessment(UUID id, Instant since) {
+        return getEntityManager().createQuery(
+                "update versioned ClaimEntity set status = :assessing, assessingSince = :since "
+                        + "where id = :id and status = :registered")
+                .setParameter("assessing", ClaimStatus.ASSESSING)
+                .setParameter("since", since)
+                .setParameter("id", id)
+                .setParameter("registered", ClaimStatus.REGISTERED)
+                .executeUpdate() == 1;
     }
 
     /**

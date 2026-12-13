@@ -9,8 +9,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 import org.acme.api.claims.RetentionRisk;
 import org.acme.api.claims.ValueTier;
@@ -66,24 +64,15 @@ class CustomerAuditEntryTest {
     private final RecordingAuditLog auditLog = new RecordingAuditLog();
     private final UUID claim = UUID.randomUUID();
     private final List<CustomerFacts> sent = new ArrayList<>();
-    private ExecutorService executor;
 
-    @BeforeEach
-    void startExecutor() {
-        executor = Executors.newCachedThreadPool();
-    }
 
-    @AfterEach
-    void stopExecutor() {
-        executor.shutdownNow();
-    }
 
     private CustomerViewer viewer(CustomerViewAgent agent) {
         CustomerViewAgent recording = facts -> {
             sent.add(facts);
             return agent.assess(facts);
         };
-        return new LlmCustomerViewer(POLICIES, recording, CLOCK, TestLlmConfig.of(Duration.ofSeconds(5)), executor,
+        return new LlmCustomerViewer(POLICIES, recording, CLOCK, TestLlmConfig.of(Duration.ofSeconds(5)),
                 auditLog, versions, mapper);
     }
 
@@ -147,7 +136,7 @@ class CustomerAuditEntryTest {
             }
         };
         CustomerViewer viewer = new LlmCustomerViewer(none, facts -> ANSWER, CLOCK,
-                TestLlmConfig.of(Duration.ofSeconds(5)), executor, auditLog, versions, mapper);
+                TestLlmConfig.of(Duration.ofSeconds(5)), auditLog, versions, mapper);
 
         assertThat(viewer.describe(claim, "C-9999")).isEmpty();
         assertThat(auditLog.entriesOf(claim.toString())).isEmpty();

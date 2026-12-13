@@ -2,8 +2,6 @@ package org.acme.claims.damage;
 
 import java.time.Duration;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 import org.acme.claims.documents.Document;
 import org.acme.claims.llm.LlmConfig;
@@ -20,9 +18,9 @@ class DamageAgentTest {
         DamageAssessment expected = new DamageAssessment(DamageType.HAIL, Severity.MODERATE, List.of("roof"), true,
                 "Small round dents on the roof.", false);
         DamageAgent agent = (description, photos) -> expected;
-        try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
+        {
             LlmConfig config = TestLlmConfig.of(Duration.ofSeconds(5));
-            DamageAssessor assessor = new LlmDamageAssessor(agent, config, executor,
+            DamageAssessor assessor = new LlmDamageAssessor(agent, config,
                     new org.acme.audit.RecordingAuditLog(), new org.acme.promptversion.HashedPromptVersions(),
                     new tools.jackson.databind.ObjectMapper());
 

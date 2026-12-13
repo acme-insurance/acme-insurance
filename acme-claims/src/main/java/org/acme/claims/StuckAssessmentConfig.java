@@ -6,13 +6,13 @@ import io.smallrye.config.WithDefault;
 import java.time.Duration;
 
 /**
- * Settings of the recovery of claims stuck in {@code ASSESSING}.
+ * Settings of the recovery of claims stuck in {@code REGISTERED} or {@code ASSESSING}.
  */
 @ConfigMapping(prefix = "acme.claims")
 public interface StuckAssessmentConfig {
 
     /**
-     * How long a claim may stay in {@code ASSESSING} before the recovery job fails it.
+     * How long a claim may stay in {@code REGISTERED} before the recovery job assesses it, or in {@code ASSESSING} before it fails it.
      */
     @WithDefault("10m")
     Duration assessmentTimeout();

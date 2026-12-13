@@ -88,7 +88,7 @@ class ClaimResourceTest {
             claim.incidentDate = LocalDate.now().minusDays(2);
             claim.incidentType = IncidentType.HAIL;
             claim.description = "Hail dented the roof of my car";
-            claim.status = ClaimStatus.READY_FOR_AUTO_DECISION;
+            claim.status = ClaimStatus.AWAITING_ADJUSTER;
             claim.proposalJson = oldProposal;
             claim.persist();
             return claim.id;
