@@ -42,6 +42,7 @@ public class LlmDamageAssessor implements DamageAssessor {
     private final AuditLog auditLog;
     private final PromptVersions promptVersions;
     private final ObjectMapper mapper;
+    private final HealthTermRedactor redactor;
 
     /**
      * Creates the agent.
@@ -51,15 +52,18 @@ public class LlmDamageAssessor implements DamageAssessor {
      * @param auditLog where the call is recorded
      * @param promptVersions computes the prompt version of the agent
      * @param mapper writes the details of the audit entry
+     * @param redactor removes the health terms from the description stored in the audit entry
      */
     @Inject
     public LlmDamageAssessor(DamageAgent service, LlmConfig config,
-            AuditLog auditLog, PromptVersions promptVersions, ObjectMapper mapper) {
+            AuditLog auditLog, PromptVersions promptVersions, ObjectMapper mapper,
+            HealthTermRedactor redactor) {
         this.service = service;
         this.config = config;
         this.auditLog = auditLog;
         this.promptVersions = promptVersions;
         this.mapper = mapper;
+        this.redactor = redactor;
     }
 
     @Override
