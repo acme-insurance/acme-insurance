@@ -2,9 +2,7 @@ package org.acme.claims;
 
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.junit.TestProfile;
 import io.restassured.http.ContentType;
-import jakarta.inject.Inject;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.IncidentType;
@@ -26,24 +24,23 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The reserve follows the decision of an adjuster and commits with it.
  */
 @QuarkusTest
-@TestProfile(OutboxProfile.class)
 class ClaimReserveTest {
-
-    @Inject
-    org.acme.outbox.Outbox outbox;
 
     @BeforeEach
     @AfterEach
     void clean() {
-        ((FailingOutbox) outbox).reset();
         QuarkusTransaction.requiringNew().run(() ->
                 ClaimEntity.<ClaimEntity>listAll().forEach(ClaimEntity::delete));
     }
 
     private static UUID awaitingClaimWithReserve4800() {
+        return awaitingClaimWithReserve4800("CAR-2024-0042");
+    }
+
+    private static UUID awaitingClaimWithReserve4800(String policyNumber) {
         return QuarkusTransaction.requiringNew().call(() -> {
             ClaimEntity claim = new ClaimEntity();
-            claim.policyNumber = "CAR-2024-0042";
+            claim.policyNumber = policyNumber;
             claim.registeredAt = Instant.parse("2026-11-21T10:00:00Z");
             claim.incidentDate = LocalDate.parse("2026-11-20");
             claim.incidentType = IncidentType.HAIL;
@@ -92,9 +89,8 @@ class ClaimReserveTest {
     }
 
     @Test
-    void ac4AnEventThatCannotBeStoredLeavesTheReserveAtItsValue() {
-        UUID id = awaitingClaimWithReserve4800();
-        ((FailingOutbox) outbox).failOnWrite();
+    void ac4AFailureAfterTheReserveUpdateLeavesTheReserveAtItsValue() {
+        UUID id = awaitingClaimWithReserve4800("UNKNOWN-0000");
 
         given().contentType(ContentType.JSON).body(decision("APPROVED", "4500.00")).when()
                 .post("/claims/{id}/decision", id).then().statusCode(500);
