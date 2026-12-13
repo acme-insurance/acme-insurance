@@ -69,7 +69,14 @@ public class DecidedClaimConsumer {
 
     private CompletionStage<Void> store(Message<?> message, String customerId, java.util.UUID claimId,
             String policyNumber, InteractionOutcome outcome, java.time.Instant decidedAt) {
-        String outboxId = outboxId(message);
+        String outboxId;
+        try {
+            outboxId = outboxId(message);
+        } catch (IllegalArgumentException e) {
+            LOG.errorf("Claim decision of claim %s without %s header, sent to the dead-letter topic", claimId,
+                    OUTBOX_ID_HEADER);
+            return message.nack(e);
+        }
         try {
             boolean stored = recorder.record(outboxId, customerId, claimId, policyNumber, outcome, decidedAt);
             if (!stored) {

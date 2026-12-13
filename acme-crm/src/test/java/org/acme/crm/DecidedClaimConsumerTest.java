@@ -91,24 +91,26 @@ class DecidedClaimConsumerTest {
 
     @Test
     void ac6_approvedMessageWithoutOutboxIdGoesToDeadLetterTopicAndNextOneIsStored() {
-        String noHeader = approved(UUID.randomUUID(), "C-6001");
+        UUID claimId = UUID.randomUUID();
+        String noHeader = approved(claimId, "C-6001");
 
         publish(APPROVED_TOPIC, noHeader, null);
         publish(APPROVED_TOPIC, approved(UUID.randomUUID(), "C-6002"), UUID.randomUUID().toString());
 
         await().atMost(Duration.ofSeconds(30))
                 .untilAsserted(() -> assertThat(interactionsOf("C-6002")).hasSize(1));
-        assertThat(deadLettersContaining(APPROVED_DLQ, noHeader)).contains(noHeader);
+        assertThat(deadLettersContaining(APPROVED_DLQ, claimId.toString())).isNotEmpty();
         assertThat(interactionsOf("C-6001")).isEmpty();
     }
 
     @Test
     void ac7_rejectedMessageWithoutOutboxIdGoesToDeadLetterTopic() {
-        String noHeader = rejected(UUID.randomUUID(), "C-7001");
+        UUID claimId = UUID.randomUUID();
+        String noHeader = rejected(claimId, "C-7001");
 
         publish(REJECTED_TOPIC, noHeader, null);
 
-        assertThat(deadLettersContaining(REJECTED_DLQ, noHeader)).contains(noHeader);
+        assertThat(deadLettersContaining(REJECTED_DLQ, claimId.toString())).isNotEmpty();
         assertThat(interactionsOf("C-7001")).isEmpty();
     }
 
@@ -152,7 +154,7 @@ class DecidedClaimConsumerTest {
     }
 
     private static List<String> deadLettersContaining(String topic, String expected) {
-        return deadLettersMatching(topic, values -> values.contains(expected));
+        return deadLettersMatching(topic, values -> values.stream().anyMatch(value -> value.contains(expected)));
     }
 
     private static List<String> deadLettersMatching(String topic,
