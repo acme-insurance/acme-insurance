@@ -4,6 +4,7 @@ import io.quarkus.picocli.runtime.annotations.TopCommand;
 import org.acme.sdlc.Pipeline.Decision;
 import org.acme.sdlc.Pipeline.Outcome;
 import picocli.CommandLine.Command;
+import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
 
 import java.io.IOException;
@@ -196,6 +197,10 @@ public class SdlcCommand {
             + " or on CI are left; then report what ran and what each pending item needs.")
     static class Drain implements Runnable {
 
+        @Option(names = {"-p", "--parallel"}, defaultValue = "1",
+                description = "Stages run at once, each on a different item (default: ${DEFAULT-VALUE}).")
+        int parallel;
+
         private final GitHub github;
         private final Planner planner;
         private final Run run;
@@ -211,7 +216,7 @@ public class SdlcCommand {
             var report = Loop.drain(planner::plan, d -> {
                 var result = run.execute(d.item().number(), d.stage());
                 return result == null ? "not run" : result;
-            });
+            }, parallel);
             System.out.printf("%n%s", report.format(github.repoUrl()));
         }
     }

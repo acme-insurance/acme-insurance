@@ -16,6 +16,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 
 /**
@@ -25,6 +28,26 @@ import java.util.TreeSet;
 public class GitHub {
 
     private static final String REPO = "repos/{owner}/{repo}";
+
+    /**
+     * Waits between attempts of a gh call that failed for a transient reason. About two and a half minutes in all,
+     * past the minute GitHub asks for after a secondary rate limit.
+     */
+    static final List<Duration> RETRY_DELAYS = List.of(Duration.ofSeconds(5), Duration.ofSeconds(15),
+            Duration.ofSeconds(45), Duration.ofSeconds(90));
+
+    /**
+     * Failures where GitHub never acted on the request: safe to retry any call, a comment included.
+     */
+    private static final Pattern NOT_SENT = Pattern.compile(
+            "TLS handshake timeout|connection refused|no such host|rate limit|HTTP 429", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Failures that can pass: safe to retry a call that does the same thing twice (a read, a label edit, a PATCH).
+     */
+    private static final Pattern TRANSIENT = Pattern.compile(NOT_SENT.pattern()
+            + "|i/o timeout|connection reset|unexpected EOF|context deadline exceeded|Client\\.Timeout"
+            + "|HTTP 5\\d\\d|status code:? 5\\d\\d|timed out after", Pattern.CASE_INSENSITIVE);
 
     /**
      * An item as listed: enough for status, not for a decision. updatedAt changes with labels, comments and pushes,
@@ -157,7 +180,8 @@ public class GitHub {
     }
 
     public void comment(int number, String body) {
-        gh(Duration.ofMinutes(2), body, "api", REPO + "/issues/" + number + "/comments", "-F", "body=@-");
+        // A POST that failed after GitHub received it may have created the comment: retried only when never sent.
+        gh(false, Duration.ofMinutes(2), body, "api", REPO + "/issues/" + number + "/comments", "-F", "body=@-");
     }
 
     /**
@@ -169,7 +193,7 @@ public class GitHub {
         var body = Pipeline.countersBody(counters);
         var marker = item.comments().stream().filter(c -> c.body().startsWith(Pipeline.COUNTERS_MARKER)).findFirst();
         if (marker.isPresent()) {
-            gh(Duration.ofMinutes(2), body, "api", "-X", "PATCH",
+            gh(true, Duration.ofMinutes(2), body, "api", "-X", "PATCH",
                     REPO + "/issues/comments/" + marker.get().id(), "-F", "body=@-");
         } else {
             comment(item.number(), body);
@@ -200,13 +224,44 @@ public class GitHub {
         }
     }
 
-    private String gh(Duration timeout, String stdin, String... args) {
+    private String gh(boolean idempotent, Duration timeout, String stdin, String... args) {
         var command = new ArrayList<>(List.of("gh"));
         command.addAll(List.of(args));
-        return shell.runWithEnv(Map.of("GH_TOKEN", token), timeout, stdin, command);
+        return retrying(() -> shell.runWithEnv(Map.of("GH_TOKEN", token), timeout, stdin, command), idempotent,
+                GitHub::sleep);
     }
 
     private String gh(String... args) {
-        return gh(Duration.ofMinutes(2), null, args);
+        return gh(true, Duration.ofMinutes(2), null, args);
+    }
+
+    /**
+     * Calls again after each of {@link #RETRY_DELAYS} while the call fails for a network error, a GitHub server
+     * error or a rate limit; any other failure, such as a 404, is thrown at once. A call that is not idempotent is
+     * retried only when the request never reached GitHub.
+     */
+    static <T> T retrying(Supplier<T> call, boolean idempotent, Consumer<Duration> sleep) {
+        var retryable = idempotent ? TRANSIENT : NOT_SENT;
+        for (int attempt = 0; ; attempt++) {
+            try {
+                return call.get();
+            } catch (Shell.Failed e) {
+                if (attempt == RETRY_DELAYS.size() || !retryable.matcher(e.getMessage() + "\n" + e.stderr()).find()) {
+                    throw e;
+                }
+                var delay = RETRY_DELAYS.get(attempt);
+                System.err.printf("%s; transient, retrying in %ds%n", e.getMessage(), delay.toSeconds());
+                sleep.accept(delay);
+            }
+        }
+    }
+
+    private static void sleep(Duration delay) {
+        try {
+            Thread.sleep(delay);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new Shell.Failed("interrupted while waiting to retry gh");
+        }
     }
 }
