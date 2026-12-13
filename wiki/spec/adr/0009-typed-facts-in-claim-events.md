@@ -23,6 +23,7 @@ Events reach agents in other applications. Text written by a customer or a garag
 | CRM | `POST /offers/{id}/decision` | A sales rep approves or rejects an offer |
 | CRM | `GET /retention-tasks` | Open retention tasks |
 | Claims | `POST /claims/{id}/payment/iban` | A corrected IBAN after the bank rejected a payment |
+| Claims | `GET /claims/{id}/audit` | The audit trail of a claim, in recording order, for an adjuster, the customer or the regulator |
 
 - Request and response types of these endpoints go in `acme-api`.
 
