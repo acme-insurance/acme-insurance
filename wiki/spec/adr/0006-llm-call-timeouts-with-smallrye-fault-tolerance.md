@@ -53,5 +53,6 @@ With the prod values (60 s call, 30 s request) a hung call can last about 90 sec
 ### Consequences
 
 - #248 implements this on the four agents. #235 then checks that a hung request ends at `acme.llm.call-timeout` with a single HTTP request.
+- A timed-out attempt is not retried, so a hung model costs one `acme.llm.call-timeout`, not one per retry.
 - Closing the abandoned connection at the interrupt needs a fix in the Quarkus REST client (cancel the request and restore the interrupt flag). It is upstream work, not in this repository.
 - The OpenAI client builds its timeout with `Duration.toSeconds()`, so an `acme.llm.timeout` below one second becomes 0. Tests that use sub-second values with the real client must keep that in mind.
