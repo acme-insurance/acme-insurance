@@ -12,6 +12,11 @@ import java.util.List;
 @ApplicationScoped
 public class PersistentAuditLog implements AuditLog {
 
+    /**
+     * Length of the subject, actor and action columns in {@link AuditEntryEntity}.
+     */
+    static final int MAX_LENGTH = 200;
+
     @Override
     @Transactional
     public void record(String subject, String actor, String action, String details) {
@@ -41,6 +46,9 @@ public class PersistentAuditLog implements AuditLog {
     private static void requireText(String value, String name) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(name + " must not be blank");
+        }
+        if (value.length() > MAX_LENGTH) {
+            throw new IllegalArgumentException(name + " must not be longer than " + MAX_LENGTH + " characters");
         }
     }
 }

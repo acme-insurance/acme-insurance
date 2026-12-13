@@ -41,7 +41,7 @@ class DamageAuditEntryTest {
 
     private DamageAssessor assessor(DamageAgent agent) {
         return new LlmDamageAssessor(agent, TestLlmConfig.of(Duration.ofSeconds(5)), auditLog, versions,
-                mapper);
+                mapper, new HealthTermRedactor(() -> List.of()));
     }
 
     private JsonNode onlyDetails() {

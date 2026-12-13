@@ -20,6 +20,7 @@ import org.acme.api.claims.FraudLevel;
 import org.acme.api.claims.ProposalResponse;
 import org.acme.api.claims.ValueTier;
 import org.acme.audit.AuditLog;
+import org.jboss.logging.Logger;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
@@ -31,6 +32,8 @@ import java.util.UUID;
 
 @ApplicationScoped
 public class PersistentClaimService implements ClaimService {
+
+    private static final Logger LOG = Logger.getLogger(PersistentClaimService.class);
 
     private final Signal<ClaimRegistered> registered;
     private final ObjectMapper mapper;
@@ -69,7 +72,7 @@ public class PersistentClaimService implements ClaimService {
     @Override
     public List<AdjusterClaimResponse> awaitingAdjuster(int page) {
         return QuarkusTransaction.requiringNew().call(() -> ClaimEntity.awaitingAdjuster(page, queue.adjusterPageSize()).stream()
-                .map(this::toAdjusterResponse).toList());
+                .map(this::toAdjusterResponse).flatMap(Optional::stream).toList());
     }
 
     @Override
@@ -119,12 +122,20 @@ public class PersistentClaimService implements ClaimService {
         }
     }
 
-    private AdjusterClaimResponse toAdjusterResponse(ClaimEntity claim) {
+    /**
+     * Maps a queued claim. A claim without a stored proposal is skipped with a warning, so one bad row does not
+     * hide the whole queue.
+     */
+    private Optional<AdjusterClaimResponse> toAdjusterResponse(ClaimEntity claim) {
+        if (claim.proposalJson == null) {
+            LOG.warnf("Claim %s awaits an adjuster but has no stored proposal: skipped in the queue", claim.id);
+            return Optional.empty();
+        }
         ProposalResponse proposal = mapper.readValue(claim.proposalJson, ProposalResponse.class);
         FraudLevel fraudLevel = proposal.fraud() == null ? null : proposal.fraud().level();
         ValueTier valueTier = proposal.customer() == null ? null : proposal.customer().valueTier();
-        return new AdjusterClaimResponse(claim.id, proposal.coverage().payableAmount(), fraudLevel, valueTier,
-                List.copyOf(claim.routingReasons));
+        return Optional.of(new AdjusterClaimResponse(claim.id, proposal.coverage().payableAmount(), fraudLevel,
+                valueTier, List.copyOf(claim.routingReasons)));
     }
 
     private ClaimResponse store(ClaimRegistrationRequest request) {

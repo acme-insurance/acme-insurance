@@ -94,6 +94,35 @@ class AuditLogTest {
     }
 
     @Test
+    void aSubjectActorOrActionOf201CharactersIsRefusedAndNothingIsStored() {
+        String subject = uniqueSubject();
+        String tooLong = "x".repeat(201);
+        String longSubject = tooLong;
+
+        assertThatThrownBy(() -> auditLog.record(longSubject, "actor", "action", "{}"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> auditLog.record(subject, tooLong, "action", "{}"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> auditLog.record(subject, "actor", tooLong, "{}"))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(auditLog.entriesOf(subject)).isEmpty();
+        assertThat(auditLog.entriesOf(longSubject)).isEmpty();
+    }
+
+    @Test
+    void aSubjectActorAndActionOfExactly200CharactersAreStored() {
+        String subject = "s".repeat(200);
+        String actor = "a".repeat(200);
+        String action = "c".repeat(200);
+
+        auditLog.record(subject, actor, action, "{}");
+
+        assertThat(auditLog.entriesOf(subject)).extracting(AuditEntry::actor, AuditEntry::action)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(actor, action));
+    }
+
+    @Test
     void theLogOffersOnlyRecordAndRead() {
         assertThat(Arrays.stream(AuditLog.class.getDeclaredMethods()).map(Method::getName))
                 .containsExactlyInAnyOrder("record", "entriesOf");
