@@ -5,6 +5,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.persistence.Entity;
+import org.acme.api.claims.AuditEntryResponse;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
@@ -172,8 +173,14 @@ class ClaimResourceTest {
             if (RestResponse.class.isAssignableFrom(returned)) {
                 returned = (Class<?>) ((ParameterizedType) method.getGenericReturnType()).getActualTypeArguments()[0];
             }
+            if (List.class.isAssignableFrom(returned)) {
+                returned = (Class<?>) ((ParameterizedType) method.getGenericReturnType()).getActualTypeArguments()[0];
+                assertThat(returned).as(method.getName()).isEqualTo(AuditEntryResponse.class);
+            }
             assertThat(returned.isAnnotationPresent(Entity.class)).as(method.getName()).isFalse();
-            assertThat(returned).isEqualTo(ClaimResponse.class);
+            if (!returned.equals(AuditEntryResponse.class)) {
+                assertThat(returned).isEqualTo(ClaimResponse.class);
+            }
         }
     }
 }

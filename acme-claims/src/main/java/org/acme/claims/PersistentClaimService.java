@@ -9,6 +9,7 @@ import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.core.Response;
 import org.acme.api.claims.AdjusterClaimResponse;
 import org.acme.api.claims.AssessmentFailure;
+import org.acme.api.claims.AuditEntryResponse;
 import org.acme.api.claims.ClaimOutcome;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
@@ -18,6 +19,7 @@ import org.acme.api.claims.DecisionResponse;
 import org.acme.api.claims.FraudLevel;
 import org.acme.api.claims.ProposalResponse;
 import org.acme.api.claims.ValueTier;
+import org.acme.audit.AuditLog;
 import org.jboss.logging.Logger;
 import tools.jackson.databind.ObjectMapper;
 
@@ -38,14 +40,16 @@ public class PersistentClaimService implements ClaimService {
     private final Clock clock;
     private final AdjusterQueueConfig queue;
     private final DecisionRecorder decisions;
+    private final AuditLog auditLog;
 
     public PersistentClaimService(Signal<ClaimRegistered> registered, ObjectMapper mapper, Clock clock,
-            AdjusterQueueConfig queue, DecisionRecorder decisions) {
+            AdjusterQueueConfig queue, DecisionRecorder decisions, AuditLog auditLog) {
         this.registered = registered;
         this.mapper = mapper;
         this.clock = clock;
         this.queue = queue;
         this.decisions = decisions;
+        this.auditLog = auditLog;
     }
 
     /**
@@ -69,6 +73,19 @@ public class PersistentClaimService implements ClaimService {
     public List<AdjusterClaimResponse> awaitingAdjuster(int page) {
         return QuarkusTransaction.requiringNew().call(() -> ClaimEntity.awaitingAdjuster(page, queue.adjusterPageSize()).stream()
                 .map(this::toAdjusterResponse).flatMap(Optional::stream).toList());
+    }
+
+    @Override
+    public List<AuditEntryResponse> auditTrail(UUID id) {
+        return QuarkusTransaction.requiringNew().call(() -> {
+            if (ClaimEntity.findById(id) == null) {
+                throw new NotFoundException();
+            }
+            return auditLog.entriesOf(id.toString()).stream()
+                    .map(entry -> new AuditEntryResponse(entry.actor(), entry.action(), entry.details(),
+                            entry.recordedAt()))
+                    .toList();
+        });
     }
 
     @Override

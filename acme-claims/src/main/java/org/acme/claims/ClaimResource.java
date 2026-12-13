@@ -9,12 +9,14 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.core.UriBuilder;
+import org.acme.api.claims.AuditEntryResponse;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.DecisionRequest;
 import org.jboss.resteasy.reactive.RestResponse;
 
 import java.net.URI;
+import java.util.List;
 import java.util.UUID;
 
 @Path("/claims")
@@ -51,5 +53,17 @@ public class ClaimResource {
     @Path("{id}/decision")
     public ClaimResponse decide(@PathParam("id") UUID id, @Valid @NotNull DecisionRequest request) {
         return claims.decide(id, request);
+    }
+
+    /**
+     * Reads the audit trail of a claim.
+     *
+     * @param id the claim id
+     * @return the entries in the order they were recorded, empty when the claim is not assessed yet
+     */
+    @GET
+    @Path("{id}/audit")
+    public List<AuditEntryResponse> audit(@PathParam("id") UUID id) {
+        return claims.auditTrail(id);
     }
 }
