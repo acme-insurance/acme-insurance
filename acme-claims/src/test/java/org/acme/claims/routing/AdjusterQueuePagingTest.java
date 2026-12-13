@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -109,5 +110,78 @@ class AdjusterQueuePagingTest {
 
         assertThat(page(0)).containsExactlyElementsOf(ids.subList(0, size));
         assertThat(page(1)).containsExactlyElementsOf(ids.subList(size, size + 3));
+    }
+
+    private List<UUID> storeListable(int count) {
+        Instant start = Instant.parse("2026-01-01T00:00:00Z");
+        List<UUID> ids = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            ids.add(store(start.plusSeconds(i), PROPOSAL));
+        }
+        return ids;
+    }
+
+    @Test
+    void withoutPageTheFirstPageIsListedOldestFirst() {
+        int size = config.adjusterPageSize();
+        List<UUID> ids = storeListable(size + 1);
+
+        List<UUID> unpaged = List.of(given().when().get("/adjuster/claims").then().statusCode(200)
+                .extract().as(AdjusterClaimResponse[].class)).stream().map(AdjusterClaimResponse::id).toList();
+
+        assertThat(unpaged).containsExactlyElementsOf(ids.subList(0, size));
+    }
+
+    @Test
+    void theQueueIsOrderedByRegisteredAtThenByIdWhateverTheInsertionOrder() {
+        int size = config.adjusterPageSize();
+        Instant base = Instant.parse("2026-11-21T10:00:00Z");
+        UUID late = store(base.plusSeconds(60), PROPOSAL);
+        List<UUID> tied = new ArrayList<>();
+        for (int i = 0; i < size; i++) {
+            tied.add(store(base, PROPOSAL));
+        }
+        // The database compares UUIDs byte by byte, which is the order of their lowercase hex text.
+        List<UUID> sortedTied = tied.stream().sorted(Comparator.comparing(UUID::toString)).toList();
+
+        assertThat(page(0)).containsExactlyElementsOf(sortedTied);
+        assertThat(page(1)).containsExactly(late);
+    }
+
+    @Test
+    void pageOneIsTheSecondPage() {
+        int size = config.adjusterPageSize();
+        List<UUID> ids = storeListable(size + 1);
+
+        assertThat(page(1)).containsExactly(ids.get(size));
+    }
+
+    @Test
+    void aPagePastTheLastPageIsEmpty() {
+        storeListable(config.adjusterPageSize() + 1);
+
+        assertThat(page(2)).isEmpty();
+    }
+
+    @Test
+    void aVeryLargePageIsEmpty() {
+        storeListable(config.adjusterPageSize() + 1);
+
+        assertThat(page(999999999)).isEmpty();
+    }
+
+    @Test
+    void noClaimAwaitingGivesAnEmptyList() {
+        assertThat(page(0)).isEmpty();
+    }
+
+    @Test
+    void aNegativePageIsRejected() {
+        given().when().get("/adjuster/claims?page=-1").then().statusCode(400);
+    }
+
+    @Test
+    void aNonNumericPageIsRejected() {
+        given().when().get("/adjuster/claims?page=abc").then().statusCode(400);
     }
 }
