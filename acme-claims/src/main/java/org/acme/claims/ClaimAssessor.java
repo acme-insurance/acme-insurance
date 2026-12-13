@@ -196,12 +196,10 @@ public class ClaimAssessor {
     }
 
     private Snapshot start(UUID claimId) {
-        ClaimEntity claim = ClaimEntity.findById(claimId);
-        if (claim == null || claim.status != ClaimStatus.REGISTERED) {
+        if (!ClaimEntity.startAssessment(claimId, clock.instant())) {
             return null;
         }
-        claim.status = ClaimStatus.ASSESSING;
-        claim.assessingSince = clock.instant();
+        ClaimEntity claim = ClaimEntity.findById(claimId);
         return new Snapshot(claim.id, claim.policyNumber, claim.incidentDate, claim.incidentType, claim.description,
                 List.copyOf(claim.documentIds));
     }

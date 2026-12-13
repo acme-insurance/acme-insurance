@@ -12,8 +12,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Periodic job that fails the claims whose assessment never finished, for example when the write of
- * {@code ASSESSMENT_FAILED} itself failed. It does not retry the assessment.
+ * Periodic job that recovers two kinds of claims. It starts the assessment of a claim left in {@code REGISTERED}, for
+ * example when the application stopped before the assessment began. It fails the claims whose assessment never
+ * finished, for example when the write of {@code ASSESSMENT_FAILED} itself failed. It does not retry that assessment.
  */
 @ApplicationScoped
 public class StuckAssessmentRecovery {
@@ -25,19 +26,41 @@ public class StuckAssessmentRecovery {
 
     private final StuckAssessmentConfig config;
     private final Clock clock;
+    private final ClaimAssessor assessor;
 
-    public StuckAssessmentRecovery(StuckAssessmentConfig config, Clock clock) {
+    public StuckAssessmentRecovery(StuckAssessmentConfig config, Clock clock, ClaimAssessor assessor) {
         this.config = config;
         this.clock = clock;
+        this.assessor = assessor;
     }
 
     /**
-     * Fails every claim in {@code ASSESSING} since longer than the configured timeout. Each claim is failed in its
+     * Starts the assessment of every claim in {@code REGISTERED} since longer than the configured timeout, counted
+     * from its registration. The assessor moves the claim with a conditional update, so when several runs meet on a
+     * claim only one assesses it. A claim whose start throws stays {@code REGISTERED} for the next run; the claim id
+     * and the exception class are logged, never the message. Then fails every claim in {@code ASSESSING} since longer than the configured timeout. Each claim is failed in its
      * own transaction, so one failure does not stop the others. A claim that finished meanwhile is left alone.
      */
     @Scheduled(every = "{acme.claims.recovery-interval}", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
     @RunOnVirtualThread
     public void recover() {
+        assessOverdueRegistered();
+        failStuckAssessing();
+    }
+
+    private void assessOverdueRegistered() {
+        List<UUID> overdue = QuarkusTransaction.requiringNew().call(() ->
+                ClaimEntity.registeredBefore(clock.instant().minus(config.assessmentTimeout())));
+        for (UUID id : overdue) {
+            try {
+                assessor.assess(id);
+            } catch (RuntimeException e) {
+                LOG.warnf("Claim %s could not be assessed, left registered: %s", id, e.getClass().getName());
+            }
+        }
+    }
+
+    private void failStuckAssessing() {
         List<UUID> stuck = QuarkusTransaction.requiringNew().call(() ->
                 ClaimEntity.assessingSince(clock.instant().minus(config.assessmentTimeout())).stream()
                         .map(claim -> claim.id).toList());
