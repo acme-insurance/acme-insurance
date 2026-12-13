@@ -22,7 +22,7 @@ class ClaimApprovedLookupFailureTest {
     private static final String DEAD_LETTER_TOPIC = "claim-approved-payments-dlq";
 
     @Inject
-    FakePaymentService recorded;
+    LookupFailingPaymentService payments;
 
     @Test
     void ac1AndAc2AFailedLookupGoesToTheDeadLetterTopicAndNothingIsRecorded() {
@@ -32,6 +32,7 @@ class ClaimApprovedLookupFailureTest {
 
         await().atMost(Duration.ofSeconds(60)).untilAsserted(
                 () -> assertThat(KafkaTopic.recordsWithKey(DEAD_LETTER_TOPIC, claimId.toString())).hasSize(1));
-        assertThat(recorded.paymentsOf(claimId)).isEmpty();
+        assertThat(payments.attemptsFor(claimId)).isEqualTo(1);
+        assertThat(payments.committed()).isEmpty();
     }
 }
