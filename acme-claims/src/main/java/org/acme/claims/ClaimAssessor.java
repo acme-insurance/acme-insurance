@@ -140,6 +140,7 @@ public class ClaimAssessor {
             QuarkusTransaction.requiringNew().run(() -> {
                 finish(claimId, status, json, routing.reasons(), null, null, proposal.estimate().garageName(),
                         proposed.fraudLevel());
+                ClaimEntity.<ClaimEntity>findById(claimId).reserveAmount = proposal.coverage().payableAmount();
                 auditRouting(claimId, status, routing.reasons());
                 if (!routing.toAdjuster()) {
                     approve(claimId, proposal, proposed.fraudLevel());
