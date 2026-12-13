@@ -65,6 +65,7 @@ public class DecisionRecorder {
         claim.status = outcome == ClaimOutcome.APPROVED ? ClaimStatus.APPROVED : ClaimStatus.REJECTED;
         claim.decisionOutcome = outcome;
         claim.decisionAmount = amount;
+        claim.reserveAmount = outcome == ClaimOutcome.APPROVED ? amount : BigDecimal.ZERO.setScale(2);
         claim.decisionAdjuster = adjuster;
         claim.decisionRationale = rationale;
         // PostgreSQL keeps microseconds: truncate so the event carries the stored decision time.

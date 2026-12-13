@@ -140,6 +140,7 @@ public class ClaimAssessor {
             QuarkusTransaction.requiringNew().run(() -> {
                 finish(claimId, status, json, routing.reasons(), null, null, proposal.estimate().garageName(),
                         proposed.fraudLevel());
+                ClaimEntity.<ClaimEntity>findById(claimId).reserveAmount = proposal.coverage().payableAmount();
                 auditRouting(claimId, status, routing.reasons());
                 if (!routing.toAdjuster()) {
                     approve(claimId, proposal, proposed.fraudLevel());
@@ -195,12 +196,10 @@ public class ClaimAssessor {
     }
 
     private Snapshot start(UUID claimId) {
-        ClaimEntity claim = ClaimEntity.findById(claimId);
-        if (claim == null || claim.status != ClaimStatus.REGISTERED) {
+        if (!ClaimEntity.startAssessment(claimId, clock.instant())) {
             return null;
         }
-        claim.status = ClaimStatus.ASSESSING;
-        claim.assessingSince = clock.instant();
+        ClaimEntity claim = ClaimEntity.findById(claimId);
         return new Snapshot(claim.id, claim.policyNumber, claim.incidentDate, claim.incidentType, claim.description,
                 List.copyOf(claim.documentIds));
     }

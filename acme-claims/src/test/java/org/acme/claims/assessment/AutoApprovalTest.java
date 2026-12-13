@@ -131,6 +131,15 @@ class AutoApprovalTest {
     }
 
     @Test
+    void ac5AnAutomaticApprovalReservesTheApprovedAmount() {
+        lowRiskClaim();
+
+        ClaimResponse claim = awaitEnd(register());
+
+        assertThat(claim.reserveAmount()).isEqualByComparingTo("900.00");
+    }
+
+    @Test
     void ac2AnAutomaticApprovalSendsOneClaimApprovedMessage() {
         lowRiskClaim();
         UUID id = register();

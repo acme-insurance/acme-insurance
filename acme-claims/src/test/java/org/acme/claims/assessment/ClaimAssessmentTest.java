@@ -105,6 +105,16 @@ class ClaimAssessmentTest {
     }
 
     @Test
+    void ac1MarieClaimAwaitingAnAdjusterReservesThePayableAmount() {
+        UUID id = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
+
+        ClaimResponse claim = awaitEnd(id);
+
+        assertThat(claim.status()).isEqualTo(ClaimStatus.AWAITING_ADJUSTER);
+        assertThat(claim.reserveAmount()).isEqualByComparingTo("4800.00");
+    }
+
+    @Test
     void theProposalCarriesTheFlagOfADescriptionThatSteersTheModel() {
         damages.answerWith(StubDamageAssessor.STEERED);
         UUID id = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
