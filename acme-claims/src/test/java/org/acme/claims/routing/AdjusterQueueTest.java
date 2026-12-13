@@ -80,7 +80,7 @@ class AdjusterQueueTest {
 
     private static ClaimStatus awaitRouted(UUID id) {
         await().atMost(Duration.ofSeconds(15)).pollInterval(Duration.ofMillis(50)).untilAsserted(() ->
-                assertThat(statusOf(id)).isIn(ClaimStatus.AWAITING_ADJUSTER, ClaimStatus.READY_FOR_AUTO_DECISION,
+                assertThat(statusOf(id)).isIn(ClaimStatus.AWAITING_ADJUSTER, ClaimStatus.APPROVED,
                         ClaimStatus.ASSESSMENT_FAILED));
         return statusOf(id);
     }
@@ -108,14 +108,14 @@ class AdjusterQueueTest {
     }
 
     @Test
-    void aLowFraudSmallClaimWithGrantedCoverageIsReadyForAutoDecision() {
+    void aLowFraudSmallClaimWithGrantedCoverageIsApprovedWithoutAnAdjuster() {
         estimates.respondWith(new ExtractedEstimate("Carrosserie Martin", "AB-123-CD",
                 List.of(new EstimateLineItem("Repair", new BigDecimal("1200.00"))), new BigDecimal("1200.00"),
                 "EUR", true));
         frauds.respondWith(new FraudAssessment(FraudLevel.LOW, List.of(), "No signal."));
         UUID id = register();
 
-        assertThat(awaitRouted(id)).isEqualTo(ClaimStatus.READY_FOR_AUTO_DECISION);
+        assertThat(awaitRouted(id)).isEqualTo(ClaimStatus.APPROVED);
         assertThat(storedReasons(id)).isEmpty();
         assertThat(queue()).isEmpty();
     }

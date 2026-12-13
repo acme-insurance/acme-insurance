@@ -9,10 +9,8 @@ import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.core.Response;
 import org.acme.api.claims.AdjusterClaimResponse;
 import org.acme.api.claims.AssessmentFailure;
-import org.acme.api.claims.ClaimApproved;
 import org.acme.api.claims.ClaimOutcome;
 import org.acme.api.claims.ClaimRegistrationRequest;
-import org.acme.api.claims.ClaimRejected;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.DecisionRequest;
@@ -20,14 +18,10 @@ import org.acme.api.claims.DecisionResponse;
 import org.acme.api.claims.FraudLevel;
 import org.acme.api.claims.ProposalResponse;
 import org.acme.api.claims.ValueTier;
-import org.acme.audit.AuditLog;
-import org.acme.claims.policy.PolicyService;
-import org.acme.outbox.Outbox;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -36,28 +30,19 @@ import java.util.UUID;
 @ApplicationScoped
 public class PersistentClaimService implements ClaimService {
 
-    /**
-     * Decision amounts are in euros.
-     */
-    private static final String APPROVED_CURRENCY = "EUR";
-
     private final Signal<ClaimRegistered> registered;
     private final ObjectMapper mapper;
     private final Clock clock;
     private final AdjusterQueueConfig queue;
-    private final Outbox outbox;
-    private final PolicyService policies;
-    private final AuditLog auditLog;
+    private final DecisionRecorder decisions;
 
     public PersistentClaimService(Signal<ClaimRegistered> registered, ObjectMapper mapper, Clock clock,
-            AdjusterQueueConfig queue, Outbox outbox, PolicyService policies, AuditLog auditLog) {
+            AdjusterQueueConfig queue, DecisionRecorder decisions) {
         this.registered = registered;
         this.mapper = mapper;
         this.clock = clock;
         this.queue = queue;
-        this.outbox = outbox;
-        this.policies = policies;
-        this.auditLog = auditLog;
+        this.decisions = decisions;
     }
 
     /**
@@ -96,19 +81,7 @@ public class PersistentClaimService implements ClaimService {
             if (request.outcome() == ClaimOutcome.APPROVED) {
                 checkWithinEstimate(claim, request.amount());
             }
-            claim.status = request.outcome() == ClaimOutcome.APPROVED ? ClaimStatus.APPROVED : ClaimStatus.REJECTED;
-            claim.decisionOutcome = request.outcome();
-            claim.decisionAmount = request.amount();
-            claim.decisionAdjuster = request.adjuster();
-            claim.decisionRationale = request.rationale();
-            // PostgreSQL keeps microseconds: truncate so the event carries the stored decision time.
-            claim.decidedAt = clock.instant().truncatedTo(ChronoUnit.MICROS);
-            auditDecision(claim, request);
-            if (request.outcome() == ClaimOutcome.APPROVED) {
-                writeApproved(claim);
-            } else {
-                writeRejected(claim);
-            }
+            decisions.record(claim, request.outcome(), request.amount(), request.adjuster(), request.rationale());
             return toResponse(claim);
         });
     }
@@ -127,42 +100,6 @@ public class PersistentClaimService implements ClaimService {
         if (amount.compareTo(proposal.estimate().total()) > 0) {
             throw new BadRequestException("The amount is above the estimate total");
         }
-    }
-
-    private record DecisionDetails(ClaimOutcome outcome, BigDecimal amount, String rationale) {
-    }
-
-    /**
-     * Records the decision in the transaction of the decision, so the entry, the status and the outbox row are
-     * kept or lost together.
-     */
-    private void auditDecision(ClaimEntity claim, DecisionRequest request) {
-        auditLog.record(claim.id.toString(), request.adjuster(), "decision", mapper.writeValueAsString(
-                new DecisionDetails(request.outcome(), request.amount(), request.rationale())));
-    }
-
-    /**
-     * Writes {@link ClaimApproved} to the outbox in the transaction of the decision. A failure rolls the decision
-     * back.
-     */
-    private void writeApproved(ClaimEntity claim) {
-        ClaimApproved event = new ClaimApproved(claim.id, claim.policyNumber, customerIdOf(claim), claim.decisionAmount,
-                APPROVED_CURRENCY, claim.decidedAt);
-        outbox.add(ClaimApproved.class.getSimpleName(), mapper.writeValueAsString(event));
-    }
-
-    /**
-     * Writes {@link ClaimRejected} to the outbox in the transaction of the decision. A failure rolls the decision
-     * back. The event leaves out the adjuster and the rationale.
-     */
-    private void writeRejected(ClaimEntity claim) {
-        ClaimRejected event = new ClaimRejected(claim.id, claim.policyNumber, customerIdOf(claim), claim.decidedAt);
-        outbox.add(ClaimRejected.class.getSimpleName(), mapper.writeValueAsString(event));
-    }
-
-    private String customerIdOf(ClaimEntity claim) {
-        return policies.findPolicy(claim.policyNumber)
-                .orElseThrow(() -> new IllegalStateException("No policy for claim " + claim.id)).customerId();
     }
 
     private AdjusterClaimResponse toAdjusterResponse(ClaimEntity claim) {

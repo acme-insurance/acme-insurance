@@ -3,6 +3,7 @@ package org.acme.claims;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.OptimisticLockException;
+import org.acme.api.claims.ClaimOutcome;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.CoverageStep;
 import org.acme.api.claims.IncidentType;
@@ -26,6 +27,7 @@ import org.acme.claims.fraud.FraudScorer;
 import org.acme.claims.policy.Policy;
 import org.acme.claims.policy.PolicyService;
 import org.acme.claims.routing.ClaimRouter;
+import org.acme.claims.routing.RoutingConfig;
 import org.acme.claims.routing.RoutingDecision;
 import org.jboss.logging.Logger;
 import tools.jackson.databind.ObjectMapper;
@@ -35,6 +37,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -46,6 +49,11 @@ import java.util.UUID;
 public class ClaimAssessor {
 
     private static final Logger LOG = Logger.getLogger(ClaimAssessor.class);
+
+    /**
+     * The adjuster stored on a decision taken by code.
+     */
+    static final String AUTOMATIC = "automatic";
 
     private record Snapshot(UUID id, String policyNumber, LocalDate incidentDate, IncidentType incidentType,
             String description, List<String> documentIds) {
@@ -78,14 +86,16 @@ public class ClaimAssessor {
     private final FraudScorer fraudScorer;
     private final CustomerViewer customerViewer;
     private final ClaimRouter router;
+    private final RoutingConfig routingConfig;
+    private final DecisionRecorder decisions;
     private final AuditLog auditLog;
     private final ObjectMapper mapper;
     private final Clock clock;
 
     public ClaimAssessor(DocumentService documents, PolicyService policies, EstimateExtractor extractor,
             DamageAssessor damageAssessor, CoverageChecker coverageChecker, FraudScorer fraudScorer,
-            CustomerViewer customerViewer, ClaimRouter router, AuditLog auditLog, ObjectMapper mapper,
-            Clock clock) {
+            CustomerViewer customerViewer, ClaimRouter router, RoutingConfig routingConfig, DecisionRecorder decisions,
+            AuditLog auditLog, ObjectMapper mapper, Clock clock) {
         this.documents = documents;
         this.policies = policies;
         this.extractor = extractor;
@@ -94,6 +104,8 @@ public class ClaimAssessor {
         this.fraudScorer = fraudScorer;
         this.customerViewer = customerViewer;
         this.router = router;
+        this.routingConfig = routingConfig;
+        this.decisions = decisions;
         this.auditLog = auditLog;
         this.mapper = mapper;
         this.clock = clock;
@@ -101,7 +113,7 @@ public class ClaimAssessor {
 
     /**
      * Assesses a claim: {@code REGISTERED} to {@code ASSESSING}, then, once the proposal is built and routed,
-     * to {@code AWAITING_ADJUSTER}, {@code READY_FOR_AUTO_DECISION} or {@code ASSESSMENT_FAILED}. Does nothing when the claim is unknown or already taken.
+     * to {@code AWAITING_ADJUSTER}, {@code APPROVED} (when the router gives no reason) or {@code ASSESSMENT_FAILED}. Does nothing when the claim is unknown or already taken.
      *
      * @param claimId the id of the claim
      */
@@ -124,12 +136,14 @@ public class ClaimAssessor {
             ProposalResponse proposal = proposed.response();
             String json = mapper.writeValueAsString(proposal);
             RoutingDecision routing = router.route(proposal);
-            ClaimStatus status = routing.toAdjuster() ? ClaimStatus.AWAITING_ADJUSTER
-                    : ClaimStatus.READY_FOR_AUTO_DECISION;
+            ClaimStatus status = routing.toAdjuster() ? ClaimStatus.AWAITING_ADJUSTER : ClaimStatus.APPROVED;
             QuarkusTransaction.requiringNew().run(() -> {
                 finish(claimId, status, json, routing.reasons(), null, null, proposal.estimate().garageName(),
                         proposed.fraudLevel());
                 auditRouting(claimId, status, routing.reasons());
+                if (!routing.toAdjuster()) {
+                    approve(claimId, proposal, proposed.fraudLevel());
+                }
             });
             LOG.infof("Claim %s proposed and routed to %s", claimId, status);
         } catch (StepFailure failure) {
@@ -161,6 +175,17 @@ public class ClaimAssessor {
     private void auditRouting(UUID claimId, ClaimStatus status, List<String> reasons) {
         auditLog.record(claimId.toString(), "ClaimRouter", "routing",
                 mapper.writeValueAsString(new RoutingDetails(status, reasons)));
+    }
+
+    /**
+     * Approves the claim for its payable amount, by plain code. Runs in the transaction that stores the proposal.
+     */
+    private void approve(UUID claimId, ProposalResponse proposal, FraudLevel fraudLevel) {
+        BigDecimal amount = proposal.coverage().payableAmount();
+        String rationale = String.format(Locale.ROOT,
+                "Approved automatically: fraud level %s, payable amount %,.2f EUR, not above the %,.2f EUR threshold.",
+                fraudLevel, amount, routingConfig.amountThreshold());
+        decisions.record(ClaimEntity.findById(claimId), ClaimOutcome.APPROVED, amount, AUTOMATIC, rationale);
     }
 
     private void auditCoverage(UUID claimId, CoverageResult coverage) {
