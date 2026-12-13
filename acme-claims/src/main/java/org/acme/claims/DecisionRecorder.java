@@ -7,7 +7,8 @@ import org.acme.api.claims.ClaimRejected;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.audit.AuditLog;
 import org.acme.claims.policy.PolicyService;
-import org.acme.outbox.Outbox;
+import io.quarkiverse.messaging.outbox.OutboxEmitter;
+import org.eclipse.microprofile.reactive.messaging.Channel;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
@@ -15,8 +16,9 @@ import java.time.Clock;
 import java.time.temporal.ChronoUnit;
 
 /**
- * Stores the decision of a claim, its audit entry and, for an approval, the {@link ClaimApproved} or {@link ClaimRejected} outbox row. It
- * joins the transaction of the caller, so the status, the entry and the row are kept or lost together.
+ * Stores the decision of a claim, its audit entry and, for an approval, the {@link ClaimApproved} or {@link ClaimRejected} outbox
+ * message. It joins the transaction of the caller, so the status, the entry and the message are kept or lost
+ * together. The message goes to Kafka after the commit, keyed by the claim id.
  */
 @ApplicationScoped
 public class DecisionRecorder {
@@ -31,21 +33,25 @@ public class DecisionRecorder {
 
     private final ObjectMapper mapper;
     private final Clock clock;
-    private final Outbox outbox;
+    private final OutboxEmitter<ClaimApproved> approvals;
+    private final OutboxEmitter<ClaimRejected> rejections;
     private final PolicyService policies;
     private final AuditLog auditLog;
 
-    public DecisionRecorder(ObjectMapper mapper, Clock clock, Outbox outbox, PolicyService policies,
+    public DecisionRecorder(ObjectMapper mapper, Clock clock,
+            @Channel("claim-approved") OutboxEmitter<ClaimApproved> approvals,
+            @Channel("claim-rejected") OutboxEmitter<ClaimRejected> rejections, PolicyService policies,
             AuditLog auditLog) {
         this.mapper = mapper;
         this.clock = clock;
-        this.outbox = outbox;
+        this.approvals = approvals;
+        this.rejections = rejections;
         this.policies = policies;
         this.auditLog = auditLog;
     }
 
     /**
-     * Decides a claim. A failure of the audit log or of the outbox propagates, so the caller's transaction rolls
+     * Decides a claim. A failure of the audit log, of the policy lookup or of the outbox propagates, so the caller's transaction rolls
      * back.
      *
      * @param claim     the claim, attached to the current transaction
@@ -74,13 +80,13 @@ public class DecisionRecorder {
     }
 
     /**
-     * Writes {@link ClaimRejected} to the outbox. The event leaves out the adjuster and the rationale.
+     * Sends {@link ClaimRejected} through the outbox. The event leaves out the adjuster and the rationale.
      */
     private void writeRejected(ClaimEntity claim) {
         String customerId = policies.findPolicy(claim.policyNumber)
                 .orElseThrow(() -> new IllegalStateException("No policy for claim " + claim.id)).customerId();
         ClaimRejected event = new ClaimRejected(claim.id, claim.policyNumber, customerId, claim.decidedAt);
-        outbox.add(ClaimRejected.class.getSimpleName(), mapper.writeValueAsString(event));
+        rejections.sendAndAwait(claim.id.toString(), event);
     }
 
     private void writeApproved(ClaimEntity claim) {
@@ -88,6 +94,6 @@ public class DecisionRecorder {
                 .orElseThrow(() -> new IllegalStateException("No policy for claim " + claim.id)).customerId();
         ClaimApproved event = new ClaimApproved(claim.id, claim.policyNumber, customerId, claim.decisionAmount,
                 APPROVED_CURRENCY, claim.decidedAt);
-        outbox.add(ClaimApproved.class.getSimpleName(), mapper.writeValueAsString(event));
+        approvals.sendAndAwait(claim.id.toString(), event);
     }
 }

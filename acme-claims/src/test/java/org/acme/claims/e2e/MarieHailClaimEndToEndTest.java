@@ -13,8 +13,8 @@ import org.acme.api.claims.FraudLevel;
 import org.acme.api.claims.ValueTier;
 import org.acme.claims.ClaimEntity;
 import org.acme.claims.llm.StubChatModel;
-import org.acme.outbox.Outbox;
-import org.acme.outbox.OutboxEvent;
+import org.acme.claims.KafkaTopic;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
@@ -60,9 +60,6 @@ class MarieHailClaimEndToEndTest {
 
     @Inject
     StubChatModel model;
-
-    @Inject
-    Outbox outbox;
 
     @Inject
     ObjectMapper mapper;
@@ -155,7 +152,7 @@ class MarieHailClaimEndToEndTest {
     }
 
     @Test
-    void ac3ApprovingStoresApprovedAndOneClaimApprovedEventForTheAmount() {
+    void ac3ApprovingStoresApprovedAndSendsOneClaimApprovedMessageForTheAmount() {
         UUID id = registerMarie();
         awaitAdjuster(id);
 
@@ -163,11 +160,11 @@ class MarieHailClaimEndToEndTest {
                 .then().statusCode(200);
 
         assertThat(read(id).status()).isEqualTo(ClaimStatus.APPROVED);
-        List<OutboxEvent> events = outbox.list().stream()
-                .filter(event -> event.payload().contains(id.toString())).toList();
-        assertThat(events).hasSize(1);
-        assertThat(events.getFirst().type()).isEqualTo("ClaimApproved");
-        ClaimApproved event = mapper.readValue(events.getFirst().payload(), ClaimApproved.class);
+        await().atMost(Duration.ofSeconds(60)).untilAsserted(
+                () -> assertThat(KafkaTopic.recordsWithKey("claim-approved", id.toString())).isNotEmpty());
+        List<ConsumerRecord<String, String>> messages = KafkaTopic.recordsWithKey("claim-approved", id.toString());
+        assertThat(messages).hasSize(1);
+        ClaimApproved event = mapper.readValue(messages.getFirst().value(), ClaimApproved.class);
         assertThat(event.amount()).isEqualByComparingTo("4800.00");
     }
 

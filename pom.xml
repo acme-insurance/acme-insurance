@@ -23,6 +23,7 @@
         <compiler-plugin.version>3.15.0</compiler-plugin.version>
         <surefire-plugin.version>3.5.6</surefire-plugin.version>
         <quarkus-langchain4j.version>2.0.0</quarkus-langchain4j.version>
+        <quarkus-messaging-outbox.version>0.2.0</quarkus-messaging-outbox.version>
         <assertj.version>3.27.6</assertj.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.source>25</maven.compiler.source>
@@ -45,6 +46,11 @@
                 <version>${quarkus-langchain4j.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>io.quarkiverse.messaging.outbox</groupId>
+                <artifactId>quarkus-messaging-outbox</artifactId>
+                <version>${quarkus-messaging-outbox.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.assertj</groupId>
