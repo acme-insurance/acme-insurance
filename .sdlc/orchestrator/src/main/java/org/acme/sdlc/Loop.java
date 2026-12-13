@@ -7,6 +7,9 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.TreeSet;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorCompletionService;
+import java.util.concurrent.Executors;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -54,34 +57,67 @@ final class Loop {
     private Loop() {
     }
 
+    static Report drain(Supplier<List<Decision>> plan, Function<Decision, String> run) {
+        return drain(plan, run, 1);
+    }
+
     /**
      * plan gives every item's decision as GitHub reports it now; run runs one stage and returns its result.
      * A stage that ends without changing its item's labels or counters is not run again: it would loop forever.
+     * Up to parallelism stages run at once, never two on the same item; the loop plans again each time one ends.
+     * plan is only called from the calling thread, run from other threads when parallelism is above one.
      */
-    static Report drain(Supplier<List<Decision>> plan, Function<Decision, String> run) {
+    static Report drain(Supplier<List<Decision>> plan, Function<Decision, String> run, int parallelism) {
+        if (parallelism < 1) {
+            throw new IllegalArgumentException("parallelism must be at least 1, was " + parallelism);
+        }
         var tried = new HashSet<String>();
         var ran = new ArrayList<Ran>();
-        while (true) {
-            var decisions = plan.get();
-            var next = decisions.stream().filter(d -> d.stage() != null && !tried.contains(key(d)))
-                    .min(Pipeline.ORDER);
-            if (next.isEmpty()) {
-                var pending = decisions.stream().filter(d -> !d.finished())
-                        .sorted(Comparator.comparingInt(d -> d.item().number()))
-                        .map(d -> new Pending(d.item(), d.stage() == null ? task(d)
-                                : d.stage() + " ran without changing its state; check it by hand"))
-                        .toList();
-                return new Report(ran, pending);
+        var running = new HashSet<Integer>();
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var done = new ExecutorCompletionService<Ran>(executor);
+            while (true) {
+                var decisions = plan.get();
+                var next = decisions.stream()
+                        .filter(d -> d.stage() != null && !tried.contains(key(d)) && !running.contains(d.item().number()))
+                        .sorted(Pipeline.ORDER).limit(parallelism - running.size()).toList();
+                if (next.isEmpty() && running.isEmpty()) {
+                    var pending = decisions.stream().filter(d -> !d.finished())
+                            .sorted(Comparator.comparingInt(d -> d.item().number()))
+                            .map(d -> new Pending(d.item(), d.stage() == null ? task(d)
+                                    : d.stage() + " ran without changing its state; check it by hand"))
+                            .toList();
+                    return new Report(ran, pending);
+                }
+                for (var decision : next) {
+                    tried.add(key(decision));
+                    running.add(decision.item().number());
+                    done.submit(() -> new Ran(decision, result(run, decision)));
+                }
+                var finished = take(done);
+                running.remove(finished.decision().item().number());
+                ran.add(finished);
             }
-            var decision = next.get();
-            tried.add(key(decision));
-            String result;
-            try {
-                result = run.apply(decision);
-            } catch (RuntimeException e) {
-                result = "failed: " + e.getMessage();
-            }
-            ran.add(new Ran(decision, result));
+        }
+    }
+
+    private static String result(Function<Decision, String> run, Decision decision) {
+        try {
+            return run.apply(decision);
+        } catch (RuntimeException e) {
+            return "failed: " + e.getMessage();
+        }
+    }
+
+    private static Ran take(ExecutorCompletionService<Ran> done) {
+        try {
+            return done.take().get();
+        } catch (ExecutionException e) {
+            // result catches every RuntimeException: only an Error gets here.
+            throw new IllegalStateException(e.getCause());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("interrupted while waiting for a stage", e);
         }
     }
 

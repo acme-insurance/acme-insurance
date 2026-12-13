@@ -129,6 +129,63 @@ class LoopTest {
         assertThat(report.format("https://x")).contains("Nothing was run.", "Nothing pending.");
     }
 
+    @Test
+    void withParallelismTwoTwoItemsRunAtTheSameTimeAndAnItemNeverRunsTwiceAtOnce() throws Exception {
+        items.put(3, issue(3, "sdlc:ready"));
+        items.put(45, pr(45, "sdlc:in-review"));
+        items.put(46, pr(46, "sdlc:in-review"));
+        var bothStarted = new java.util.concurrent.CountDownLatch(2);
+        var running = java.util.concurrent.ConcurrentHashMap.<Integer>newKeySet();
+        var overlap = new java.util.concurrent.atomic.AtomicInteger();
+        var maxAtOnce = new java.util.concurrent.atomic.AtomicInteger();
+
+        var report = Loop.drain(() -> {
+            synchronized (items) {
+                return plan();
+            }
+        }, d -> {
+            int number = d.item().number();
+            if (!running.add(number)) {
+                overlap.incrementAndGet();
+            }
+            maxAtOnce.accumulateAndGet(running.size(), Math::max);
+            bothStarted.countDown();
+            try {
+                // Only true when a second run started while this one was in flight.
+                bothStarted.await(5, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+            var next = d.stage().equals("review") ? "sdlc:review-approved" : "sdlc:in-progress";
+            synchronized (items) {
+                items.put(number, withState(d.item(), next));
+            }
+            running.remove(number);
+            return next;
+        }, 2);
+
+        assertThat(maxAtOnce.get()).isEqualTo(2);
+        assertThat(overlap.get()).isZero();
+        assertThat(report.ran()).extracting(r -> r.decision().item().number()).containsExactlyInAnyOrder(3, 45, 46);
+    }
+
+    @Test
+    void withParallelismOneRunsAreSequential() {
+        items.put(3, issue(3, "sdlc:ready"));
+        items.put(45, pr(45, "sdlc:in-review"));
+        var running = new java.util.concurrent.atomic.AtomicInteger();
+        var maxAtOnce = new java.util.concurrent.atomic.AtomicInteger();
+
+        Loop.drain(this::plan, d -> {
+            maxAtOnce.accumulateAndGet(running.incrementAndGet(), Math::max);
+            items.put(d.item().number(), withState(d.item(), "sdlc:needs-human"));
+            running.decrementAndGet();
+            return "ok";
+        }, 1);
+
+        assertThat(maxAtOnce.get()).isEqualTo(1);
+    }
+
     static Item issue(int number, String state) {
         return new Item(number, false, true, false, "Issue " + number, "", Set.of(state), List.of(admitted()),
                 proposalFor(state, List.of()), Ci.PENDING, 0, Set.of());

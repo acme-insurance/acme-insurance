@@ -89,11 +89,16 @@ sdlc status                 # every issue and PR in the pipeline, by state
 sdlc next                   # what would run next, and why; runs nothing
 sdlc run <number> <stage>   # run one stage for one item, then stop
 sdlc loop                   # run what next picks until only items waiting on a human or CI are left, then report
+sdlc loop --parallel 3      # the same, with up to three stages running at once on different items
 ```
 
 From the repository root, `just status`, `just next`, `just run <number> <stage>` and `just loop` call the binary in `.sdlc/orchestrator/target/`; `next` ends with the command for the first item. Run it from the repository: it uses `gh` with the repository's default remote. `run` refuses a stage that `next` would not pick for that item.
 
 `loop` runs the first item `next` lists, reloads, and repeats until nothing is runnable. It then prints what ran (item, stage, result) and every pending item with its link and what a human must do: review the proposal, review and merge the PR, decide on a `sdlc:needs-human` item (with the escalation reason), or nothing while CI runs. A stage that leaves its item's labels and counters unchanged is not run again in the same loop; the report lists the item as stuck.
+
+`loop --parallel N` (`just loop --parallel N`) runs up to N stages at once, each in its own isx instance, never two on the same item, and plans again each time one ends. The default is 1: one stage at a time, as before. Each command's standard error is printed when the command ends, so the output of parallel runs does not interleave.
+
+Every `gh` call that fails for a transient reason (a network error such as a TLS handshake timeout, a GitHub 5xx, a rate limit) is retried after 5 s, 15 s, 45 s and 90 s before it fails. A real error, such as a 404, fails at once. A new comment is retried only when the request never reached GitHub, so a retry cannot post it twice.
 
 `next` and `loop` load items in parallel (8 `gh` processes at once). Between passes, `loop` reloads only the items whose `updatedAt` changed, plus every open PR, because CI results do not change `updatedAt`. Merged PRs on which nothing will run again are remembered in `~/.sdlc/finished-prs.txt` with their `updatedAt` and are skipped until they change. Delete the file to plan them all again. A stale plan cannot run the wrong stage, because `run` reloads its item and refuses a stage that is no longer eligible.
 
