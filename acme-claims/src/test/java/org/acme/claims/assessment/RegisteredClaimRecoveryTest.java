@@ -161,5 +161,8 @@ class RegisteredClaimRecoveryTest {
         assertThat(logs).anyMatch(line -> line.contains(first.toString())
                 && line.contains(FlakyClock.ClockFailure.class.getName()));
         assertThat(logs).noneMatch(line -> line.contains("Marie") || line.contains("Lilas"));
+
+        // The claim is still overdue: remove it so later tests do not assess it.
+        QuarkusTransaction.requiringNew().run(() -> ClaimEntity.deleteById(first));
     }
 }
