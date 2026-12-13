@@ -83,4 +83,41 @@ class StuckAssessmentRecoveryTest {
         assertThat(stillFailed.status).isEqualTo(ClaimStatus.ASSESSMENT_FAILED);
         assertThat(stillFailed.failureReason).isNull();
     }
+
+    @Test
+    void ac1ClaimAssessingWithoutAssessingSinceEndsFailedWithTheFixedReasonAndStep() {
+        UUID id = store(ClaimStatus.ASSESSING, null);
+
+        recovery.recover();
+
+        ClaimEntity claim = read(id);
+        assertThat(claim.status).isEqualTo(ClaimStatus.ASSESSMENT_FAILED);
+        assertThat(claim.failureReason).isEqualTo("The assessment did not finish");
+        assertThat(claim.failureStep).isEqualTo("assessment");
+    }
+
+    @Test
+    void ac2ClaimAssessingWithinTheTimeoutIsUnchangedWhenOthersHaveNoAssessingSince() {
+        UUID recent = store(ClaimStatus.ASSESSING, Instant.now().minus(Duration.ofSeconds(5)));
+        store(ClaimStatus.ASSESSING, null);
+
+        recovery.recover();
+
+        ClaimEntity claim = read(recent);
+        assertThat(claim.status).isEqualTo(ClaimStatus.ASSESSING);
+        assertThat(claim.failureReason).isNull();
+    }
+
+    @Test
+    void ac3ClaimInAnotherStatusWithoutAssessingSinceIsUnchanged() {
+        UUID awaiting = store(ClaimStatus.AWAITING_ADJUSTER, null);
+        UUID failed = store(ClaimStatus.ASSESSMENT_FAILED, null);
+
+        recovery.recover();
+
+        assertThat(read(awaiting).status).isEqualTo(ClaimStatus.AWAITING_ADJUSTER);
+        ClaimEntity stillFailed = read(failed);
+        assertThat(stillFailed.status).isEqualTo(ClaimStatus.ASSESSMENT_FAILED);
+        assertThat(stillFailed.failureReason).isNull();
+    }
 }
