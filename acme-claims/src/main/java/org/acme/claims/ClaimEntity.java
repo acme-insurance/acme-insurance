@@ -214,13 +214,13 @@ public class ClaimEntity extends PanacheEntityBase {
     }
 
     /**
-     * Lists the claims that have been {@code ASSESSING} since before a given instant.
+     * Lists the claims that have been {@code ASSESSING} since before a given instant, or with no start instant.
      *
      * @param cutoff the instant before which the assessment must have started
      * @return the claims, empty when there are none
      */
     public static List<ClaimEntity> assessingSince(Instant cutoff) {
-        return list("status = ?1 and assessingSince < ?2", ClaimStatus.ASSESSING, cutoff);
+        return list("status = ?1 and (assessingSince is null or assessingSince < ?2)", ClaimStatus.ASSESSING, cutoff);
     }
 
     /**
