@@ -4,6 +4,7 @@ import dev.langchain4j.service.SystemMessage;
 import dev.langchain4j.service.UserMessage;
 import io.quarkiverse.langchain4j.RegisterAiService;
 import jakarta.enterprise.context.ApplicationScoped;
+import org.eclipse.microprofile.faulttolerance.Timeout;
 
 /**
  * AI Service that reads the data of a garage estimate. Call it through {@link EstimateExtractor}, which adds the
@@ -27,5 +28,6 @@ public interface EstimateAgent {
             Estimate:
             {estimateText}
             """)
+    @Timeout
     EstimateAnswer extract(String estimateText);
 }

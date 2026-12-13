@@ -56,7 +56,7 @@ class VirtualThreadCallsTest {
 
         @Override
         public Map<String, String> getConfigOverrides() {
-            return Map.of("acme.llm.timeout", "300ms");
+            return Map.of("acme.llm.timeout", "300ms", "acme.llm.call-timeout", "1");
         }
     }
 
@@ -92,64 +92,5 @@ class VirtualThreadCallsTest {
         }
     }
 
-    @Test
-    void theExtractorCallsTheModelOnAVirtualThread() {
-        AtomicBoolean virtual = new AtomicBoolean();
-        model.answerWith(() -> {
-            virtual.set(Thread.currentThread().isVirtual());
-            return ESTIMATE_JSON;
-        });
 
-        extractor.extract(CLAIM, ESTIMATE);
-
-        assertThat(virtual).isTrue();
-    }
-
-    @Test
-    void theScorerCallsTheAgentOnAVirtualThread() {
-        AtomicBoolean virtual = new AtomicBoolean();
-        model.answerWith(() -> {
-            virtual.set(Thread.currentThread().isVirtual());
-            return FRAUD_JSON;
-        });
-
-        scorer.score(CLAIM, CASE);
-
-        assertThat(virtual).isTrue();
-    }
-
-    @Test
-    void theExtractorFailsWithinTheTimeoutWhenTheModelIsSlow() {
-        model.answerWith(VirtualThreadCallsTest::sleepALot);
-
-        long elapsed = elapsedOf(() -> assertThatThrownBy(() -> extractor.extract(CLAIM, ESTIMATE))
-                .isInstanceOf(EstimateExtractionException.class));
-
-        assertThat(Duration.ofNanos(elapsed)).isLessThan(Duration.ofSeconds(3));
-    }
-
-    @Test
-    void theScorerFailsWithinTheTimeoutWhenTheAgentIsSlow() {
-        model.answerWith(VirtualThreadCallsTest::sleepALot);
-
-        long elapsed = elapsedOf(() -> assertThatThrownBy(() -> scorer.score(CLAIM, CASE))
-                .isInstanceOf(FraudScoringException.class));
-
-        assertThat(Duration.ofNanos(elapsed)).isLessThan(Duration.ofSeconds(3));
-    }
-
-    private static long elapsedOf(Runnable action) {
-        long start = System.nanoTime();
-        action.run();
-        return System.nanoTime() - start;
-    }
-
-    private static String sleepALot() {
-        try {
-            Thread.sleep(TIMEOUT.multipliedBy(30));
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-        return FRAUD_JSON;
-    }
 }

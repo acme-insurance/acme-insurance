@@ -5,6 +5,7 @@ import dev.langchain4j.service.UserMessage;
 import dev.langchain4j.service.guardrail.OutputGuardrails;
 import io.quarkiverse.langchain4j.RegisterAiService;
 import jakarta.enterprise.context.ApplicationScoped;
+import org.eclipse.microprofile.faulttolerance.Timeout;
 
 /**
  * AI Service that asks the chat model how suspicious a claim looks. It only receives the derived facts of a
@@ -36,6 +37,7 @@ public interface FraudAgent {
             - suspiciousClaimsAtGarageCount: {fraudCase.suspiciousClaimsAtGarageCount}
             - descriptionSteersModel: {fraudCase.descriptionSteersModel}
             """)
+    @Timeout
     @OutputGuardrails(FraudAnswerGuardrail.class)
     FraudAssessment assess(FraudCase fraudCase);
 }

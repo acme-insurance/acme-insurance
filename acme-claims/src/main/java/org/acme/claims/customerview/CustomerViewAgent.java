@@ -5,6 +5,7 @@ import dev.langchain4j.service.UserMessage;
 import dev.langchain4j.service.guardrail.OutputGuardrails;
 import io.quarkiverse.langchain4j.RegisterAiService;
 import jakarta.enterprise.context.ApplicationScoped;
+import org.eclipse.microprofile.faulttolerance.Timeout;
 
 /**
  * AI Service that assesses what a customer is worth to an insurer. It only receives derived, non-medical facts. The
@@ -33,6 +34,7 @@ public interface CustomerViewAgent {
             - {policy.productType}, {policy.status}
             {/for}
             """)
+    @Timeout
     @OutputGuardrails(CustomerAssessmentGuardrail.class)
     CustomerAssessment assess(CustomerFacts facts);
 }
