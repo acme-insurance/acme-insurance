@@ -13,7 +13,7 @@ Read [README.md](README.md) first: it describes Acme, its applications, the end-
 - All applications are Quarkus 4 applications, using Quarkus LangChain4j and OpenAI models. The OpenAI key comes from the `OPENAI_API_KEY` environment variable; never commit it.
 - Java 25: use Java 25 constructs when possible, use virtual threads where it makes sense.
 - Build with Maven. No native build for now.
-- One Maven module per application: `acme-claims`, `acme-pricing`, `acme-crm`. Types shared between applications (event payloads, API DTOs) go in `acme-api`. Applications never depend on each other's code, only on `acme-api`: they talk over Kafka events and REST.
+- One Maven module per application: `acme-claims`, `acme-pricing`, `acme-crm`. Types shared between applications (event payloads, API DTOs) go in `acme-api`. Middleware used by more than one application goes in acme-middleware (ADR 0008). Applications never depend on each other's code, only on acme-api and acme-middleware: they talk over Kafka events and REST. Events carry typed facts only, never free text written by a customer, a garage or an adjuster (ADR 0009).
 - Kafka for cross-application events (Quarkus Messaging for now).
 - PostgreSQL for persistence. Redis for caching, only where needed.
 - In dev mode and tests, rely on Dev Services for Kafka, PostgreSQL and Redis. Docker Compose is for the "prod" setup.
