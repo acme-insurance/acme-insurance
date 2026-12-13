@@ -1,6 +1,6 @@
-# 6. LLM call timeouts with SmallRye Fault Tolerance
+# 6. LLM call timeouts and retries with SmallRye Fault Tolerance
 
-Status: accepted
+Status: accepted, amended on 2026-12-13 (retries, see Amendment)
 
 ## Context
 
@@ -20,12 +20,38 @@ Three options were compared:
   - `acme.llm.timeout`: one model request. `quarkus.langchain4j.openai.timeout` references it.
   - `acme.llm.call-timeout`: the whole call, in seconds, including guardrail reprompts. `quarkus.fault-tolerance.global.timeout.value` references it, with `quarkus.fault-tolerance.global.timeout.unit=seconds`. The application fails to start when it is lower than twice `acme.llm.timeout`: the first answer and one guardrail reprompt (`quarkus.langchain4j.guardrails.max-retries=2`).
 - Timeout values in `quarkus.*` keys only reference `acme.*` keys, so the rule "configuration under `acme.*`" still holds.
-- No `@Retry`, `@Fallback`, `@CircuitBreaker` or `@RateLimit` for now. They come with the resilience iteration, each with its own decision. Guardrail reprompts stay the only retries.
+- No `@Fallback`, `@CircuitBreaker` or `@RateLimit` for now. They come with the resilience iteration, each with its own decision. Retries follow the Amendment below.
 
 ## Consequences
 
 - `LlmCalls` and the executor injected into each agent implementation are removed (#234). Pricing and CRM get the same behaviour with the dependency, the annotation and two config lines.
 - Each application depends on `quarkus-smallrye-fault-tolerance`.
 - A timeout test uses a stub `ChatModel` that sleeps past `acme.llm.call-timeout`.
-- The timeout relies on interruption. If the OpenAI client does not react to the interrupt, the call ends only at the request timeout. #235 checks this against an HTTP server that never answers.
+- The timeout relies on interruption. The calling thread stops waiting when it is interrupted, but the Quarkus REST client does not cancel the HTTP request: the abandoned connection stays open until `acme.llm.timeout` (see Amendment). #235 checks this against an HTTP server that never answers.
 - `global` applies to every `@Timeout` in the application. A later `@Timeout` that needs another value uses the per-class key, `quarkus.fault-tolerance."<class>".timeout.value`.
+
+## Amendment (2026-12-13): retries through Fault Tolerance
+
+### Context
+
+The first run of #235 pointed the OpenAI client at a server that never answers, with `acme.llm.call-timeout=1` and `quarkus.langchain4j.openai.timeout=10s`. `FraudScorer` threw after 11.6 seconds, not 1, and the server saw two requests 1.5 seconds apart. Two library behaviours add up:
+
+- The OpenAI chat model retries on its own. `quarkus.langchain4j.openai.max-retries` defaults to 1 and is passed to LangChain4j `maxRetries(1)`, which means one retry, so two HTTP attempts.
+- LangChain4j `RetryUtils.withRetry` stops retrying only when the thread is interrupted. When `@Timeout` interrupts the call, the Quarkus REST client (`InvocationBuilderImpl.unwrap`) turns the `InterruptedException` into a `ProcessingException` and clears the interrupt flag, without cancelling the request. So LangChain4j starts a second request after its back-off, and nothing interrupts that one: it waits for the full request timeout.
+
+With the prod values (60 s call, 30 s request) a hung call can last about 90 seconds. Two retry mechanisms that do not see each other also make the bound of a call hard to state.
+
+### Decision
+
+- Retries of a model call go through SmallRye Fault Tolerance `@Retry`, on the same AI Service methods as `@Timeout`. The LangChain4j retry of the OpenAI chat model is turned off (`quarkus.langchain4j.openai.max-retries`, set to the value that gives a single attempt).
+- `@Retry` retries only transient model errors: LangChain4j's retriable exceptions (server errors, rate limits, connection failures). It never retries a Fault Tolerance `TimeoutException` or a guardrail failure, which already had its reprompt.
+- A new setting in `LlmConfig`: `acme.llm.max-retries`, default 1. `quarkus.fault-tolerance.global.retry.max-retries` references it.
+- Each attempt has its own `acme.llm.call-timeout` (`@Timeout` sits inside `@Retry` in Fault Tolerance's order). The worst case of a call is `(acme.llm.max-retries + 1) × acme.llm.call-timeout` plus the retry delays.
+- `acme.llm.timeout` is the hard bound on one HTTP request. After a `@Timeout` interrupt, the abandoned request still runs in the background until `acme.llm.timeout`, so it must stay short enough for that to be acceptable.
+- Guardrail reprompts stay as they are (`quarkus.langchain4j.guardrails.max-retries=2`): they are a different kind of retry, on a wrong answer, inside one attempt.
+
+### Consequences
+
+- #248 implements this on the four agents. #235 then checks that a hung request ends at `acme.llm.call-timeout` with a single HTTP request.
+- Closing the abandoned connection at the interrupt needs a fix in the Quarkus REST client (cancel the request and restore the interrupt flag). It is upstream work, not in this repository.
+- The OpenAI client builds its timeout with `Duration.toSeconds()`, so an `acme.llm.timeout` below one second becomes 0. Tests that use sub-second values with the real client must keep that in mind.
