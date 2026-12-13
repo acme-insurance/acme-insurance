@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class HealthTermGuardrailTest {
 
     private static HealthTermGuardrail guardrail(String... terms) {
-        return new HealthTermGuardrail(() -> List.of(terms));
+        return new HealthTermGuardrail(new HealthTermRedactor(() -> List.of(terms)));
     }
 
     private static String rewritten(HealthTermGuardrail guardrail, String text) {

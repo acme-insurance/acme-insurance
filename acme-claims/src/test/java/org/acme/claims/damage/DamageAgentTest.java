@@ -22,7 +22,7 @@ class DamageAgentTest {
             LlmConfig config = TestLlmConfig.of(Duration.ofSeconds(5));
             DamageAssessor assessor = new LlmDamageAssessor(agent, config,
                     new org.acme.audit.RecordingAuditLog(), new org.acme.promptversion.HashedPromptVersions(),
-                    new tools.jackson.databind.ObjectMapper());
+                    new tools.jackson.databind.ObjectMapper(), new HealthTermRedactor(() -> List.of()));
 
             DamageAssessment result = assessor.assess(java.util.UUID.randomUUID(), "Hail on 12 June.",
                     List.of(new Document("DOC-IMG-1", "image/jpeg", new byte[] {1})));
