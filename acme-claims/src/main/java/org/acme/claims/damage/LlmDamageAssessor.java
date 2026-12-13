@@ -95,7 +95,7 @@ public class LlmDamageAssessor implements DamageAssessor {
             long startNanos) {
         try {
             long durationMs = Duration.ofNanos(System.nanoTime() - startNanos).toMillis();
-            Input input = new Input(claimDescription, photos.stream().map(Document::id).toList());
+            Input input = new Input(redactor.redact(claimDescription), photos.stream().map(Document::id).toList());
             String details = mapper.writeValueAsString(new Details(config.modelName(),
                     promptVersions.of(DamageAgent.class), input, output, durationMs));
             auditLog.record(claimId.toString(), ACTOR, ACTION, details);
