@@ -1,6 +1,7 @@
 package org.acme.claims;
 
 import org.acme.api.claims.AdjusterClaimResponse;
+import org.acme.api.claims.AuditEntryResponse;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.DecisionRequest;
@@ -38,4 +39,13 @@ public interface ClaimService {
      * @return the claims of the page, empty when there are none
      */
     List<AdjusterClaimResponse> awaitingAdjuster(int page);
+
+    /**
+     * Lists the audit entries of a claim in the order they were recorded.
+     *
+     * @param id the claim id
+     * @return the entries, empty when the claim is not assessed yet
+     * @throws jakarta.ws.rs.NotFoundException when the claim does not exist
+     */
+    List<AuditEntryResponse> auditTrail(UUID id);
 }

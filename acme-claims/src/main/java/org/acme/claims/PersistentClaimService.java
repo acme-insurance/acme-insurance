@@ -9,6 +9,7 @@ import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.core.Response;
 import org.acme.api.claims.AdjusterClaimResponse;
 import org.acme.api.claims.AssessmentFailure;
+import org.acme.api.claims.AuditEntryResponse;
 import org.acme.api.claims.ClaimOutcome;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
@@ -66,6 +67,11 @@ public class PersistentClaimService implements ClaimService {
     public List<AdjusterClaimResponse> awaitingAdjuster(int page) {
         return QuarkusTransaction.requiringNew().call(() -> ClaimEntity.awaitingAdjuster(page, queue.adjusterPageSize()).stream()
                 .map(this::toAdjusterResponse).toList());
+    }
+
+    @Override
+    public List<AuditEntryResponse> auditTrail(UUID id) {
+        throw new UnsupportedOperationException();
     }
 
     @Override
