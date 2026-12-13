@@ -13,12 +13,11 @@ import org.acme.api.claims.FraudLevel;
 import org.acme.audit.AuditEntry;
 import org.acme.audit.AuditLog;
 import org.acme.claims.ClaimEntity;
-import org.acme.claims.FailingOutbox;
+import org.acme.claims.KafkaTopic;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.acme.claims.estimate.EstimateLineItem;
 import org.acme.claims.estimate.ExtractedEstimate;
 import org.acme.claims.fraud.FraudAssessment;
-import org.acme.outbox.Outbox;
-import org.acme.outbox.OutboxEvent;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,7 +37,7 @@ import static org.awaitility.Awaitility.await;
  * A claim with no routing reason is approved by code, in the transaction that stores the proposal.
  */
 @QuarkusTest
-@TestProfile(AutoApprovalProfile.class)
+@TestProfile(AssessmentProfile.class)
 class AutoApprovalTest {
 
     private static final List<String> DOCUMENTS =
@@ -60,9 +59,6 @@ class AutoApprovalTest {
     StubPolicyService policies;
 
     @Inject
-    Outbox outbox;
-
-    @Inject
     AuditLog auditLog;
 
     @Inject
@@ -76,7 +72,6 @@ class AutoApprovalTest {
         damages.reset();
         customers.reset();
         policies.reset();
-        ((FailingOutbox) outbox).reset();
         QuarkusTransaction.requiringNew().run(() ->
                 ClaimEntity.<ClaimEntity>listAll().forEach(ClaimEntity::delete));
     }
@@ -112,8 +107,8 @@ class AutoApprovalTest {
         return read(id);
     }
 
-    private List<OutboxEvent> eventsOf(UUID id) {
-        return outbox.list().stream().filter(event -> event.payload().contains(id.toString())).toList();
+    private static List<ConsumerRecord<String, String>> messagesOf(UUID id) {
+        return KafkaTopic.recordsWithKey("claim-approved", id.toString());
     }
 
     private List<AuditEntry> decisionEntries(UUID id) {
@@ -136,16 +131,16 @@ class AutoApprovalTest {
     }
 
     @Test
-    void ac2AnAutomaticApprovalWritesOneClaimApprovedRow() {
+    void ac2AnAutomaticApprovalSendsOneClaimApprovedMessage() {
         lowRiskClaim();
         UUID id = register();
         awaitEnd(id);
 
-        List<OutboxEvent> events = eventsOf(id);
+        await().atMost(Duration.ofSeconds(60)).untilAsserted(() -> assertThat(messagesOf(id)).isNotEmpty());
+        List<ConsumerRecord<String, String>> messages = messagesOf(id);
 
-        assertThat(events).hasSize(1);
-        assertThat(events.getFirst().type()).isEqualTo("ClaimApproved");
-        ClaimApproved event = mapper.readValue(events.getFirst().payload(), ClaimApproved.class);
+        assertThat(messages).hasSize(1);
+        ClaimApproved event = mapper.readValue(messages.getFirst().value(), ClaimApproved.class);
         assertThat(event.claimId()).isEqualTo(id);
         assertThat(event.amount()).isEqualByComparingTo("900.00");
         assertThat(event.approvedAt()).isEqualTo(read(id).decision().decidedAt());
@@ -164,16 +159,17 @@ class AutoApprovalTest {
     }
 
     @Test
-    void ac4AFailingOutboxEndsTheAssessmentWithoutDecision() {
+    void ac4APolicyThatVanishesBeforeTheDecisionEndsTheAssessmentWithoutDecisionOrMessage() {
         lowRiskClaim();
-        ((FailingOutbox) outbox).failOnWrite();
+        // The assessment reads the policy once; the decision reads it a second time and finds nothing.
+        policies.forgetPoliciesAfter(1);
         UUID id = register();
 
         ClaimResponse claim = awaitEnd(id);
 
         assertThat(claim.status()).isEqualTo(ClaimStatus.ASSESSMENT_FAILED);
         assertThat(claim.decision()).isNull();
-        assertThat(eventsOf(id)).isEmpty();
+        assertThat(messagesOf(id)).isEmpty();
         assertThat(decisionEntries(id)).isEmpty();
     }
 
@@ -185,7 +181,7 @@ class AutoApprovalTest {
 
         assertThat(claim.status()).isEqualTo(ClaimStatus.AWAITING_ADJUSTER);
         assertThat(claim.decision()).isNull();
-        assertThat(eventsOf(id)).isEmpty();
+        assertThat(messagesOf(id)).isEmpty();
         assertThat(decisionEntries(id)).isEmpty();
     }
 }
