@@ -13,6 +13,7 @@
     <modules>
         <module>acme-api</module>
         <module>acme-claims</module>
+        <module>acme-crm</module>
     </modules>
 
     <properties>

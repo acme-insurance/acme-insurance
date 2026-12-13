@@ -1,0 +1,142 @@
+package org.acme.crm;
+
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.quarkus.test.junit.QuarkusTest;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.clients.producer.KafkaProducer;
+import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.serialization.StringDeserializer;
+import org.apache.kafka.common.serialization.StringSerializer;
+import org.eclipse.microprofile.config.ConfigProvider;
+import org.junit.jupiter.api.Test;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+
+@QuarkusTest
+class DecidedClaimConsumerTest {
+
+    private static final String APPROVED_TOPIC = "claim-approved";
+    private static final String REJECTED_TOPIC = "claim-rejected";
+    private static final String APPROVED_DLQ = "claim-approved-dlq";
+
+    @Test
+    void ac2_approvedClaimIsStoredAsApprovedInteraction() {
+        UUID claimId = UUID.randomUUID();
+
+        publish(APPROVED_TOPIC, approved(claimId, "C-2001"), UUID.randomUUID().toString());
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> {
+            List<InteractionEntity> interactions = interactionsOf("C-2001");
+            assertThat(interactions).hasSize(1);
+            InteractionEntity interaction = interactions.getFirst();
+            assertThat(interaction.outcome).isEqualTo(InteractionOutcome.APPROVED);
+            assertThat(interaction.claimId).isEqualTo(claimId);
+            assertThat(interaction.policyNumber).isEqualTo("P-1");
+            assertThat(interaction.decidedAt).isEqualTo(java.time.Instant.parse("2026-12-01T10:15:30Z"));
+        });
+    }
+
+    @Test
+    void ac3_rejectedClaimIsStoredAsRejectedInteraction() {
+        UUID claimId = UUID.randomUUID();
+
+        publish(REJECTED_TOPIC, rejected(claimId, "C-3001"), UUID.randomUUID().toString());
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> {
+            List<InteractionEntity> interactions = interactionsOf("C-3001");
+            assertThat(interactions).hasSize(1);
+            assertThat(interactions.getFirst().outcome).isEqualTo(InteractionOutcome.REJECTED);
+            assertThat(interactions.getFirst().claimId).isEqualTo(claimId);
+        });
+    }
+
+    @Test
+    void ac4_sameOutboxIdDeliveredTwiceStoresOneInteraction() {
+        String outboxId = UUID.randomUUID().toString();
+        String first = approved(UUID.randomUUID(), "C-4001");
+
+        publish(APPROVED_TOPIC, first, outboxId);
+        publish(APPROVED_TOPIC, first, outboxId);
+        // A later message on the same partition proves the duplicate was consumed before the check below.
+        publish(APPROVED_TOPIC, approved(UUID.randomUUID(), "C-4002"), UUID.randomUUID().toString());
+
+        await().atMost(Duration.ofSeconds(30))
+                .untilAsserted(() -> assertThat(interactionsOf("C-4002")).hasSize(1));
+        assertThat(interactionsOf("C-4001")).hasSize(1);
+    }
+
+    @Test
+    void ac5_unreadableMessageGoesToDeadLetterTopicAndNextOneIsStored() {
+        String garbage = "this is not json";
+
+        publish(APPROVED_TOPIC, garbage, UUID.randomUUID().toString());
+        publish(APPROVED_TOPIC, approved(UUID.randomUUID(), "C-5001"), UUID.randomUUID().toString());
+
+        await().atMost(Duration.ofSeconds(30))
+                .untilAsserted(() -> assertThat(interactionsOf("C-5001")).hasSize(1));
+        assertThat(deadLetters(APPROVED_DLQ)).contains(garbage);
+    }
+
+    private static List<InteractionEntity> interactionsOf(String customerId) {
+        return QuarkusTransaction.requiringNew().call(() -> InteractionEntity.listByCustomerId(customerId));
+    }
+
+    private static String approved(UUID claimId, String customerId) {
+        return """
+                {"claimId":"%s","policyNumber":"P-1","customerId":"%s","amount":4800,"currency":"EUR",
+                "approvedAt":"2026-12-01T10:15:30Z"}""".formatted(claimId, customerId);
+    }
+
+    private static String rejected(UUID claimId, String customerId) {
+        return """
+                {"claimId":"%s","policyNumber":"P-1","customerId":"%s","rejectedAt":"2026-12-01T10:15:30Z"}"""
+                .formatted(claimId, customerId);
+    }
+
+    private static String bootstrapServers() {
+        return ConfigProvider.getConfig().getValue("kafka.bootstrap.servers", String.class);
+    }
+
+    private static void publish(String topic, String json, String outboxId) {
+        Map<String, Object> config = Map.of(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers(),
+                ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class,
+                ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
+        try (KafkaProducer<String, String> producer = new KafkaProducer<>(config)) {
+            // One fixed key keeps all test messages on one partition, so they are consumed in order.
+            ProducerRecord<String, String> record = new ProducerRecord<>(topic, "test-key", json);
+            record.headers().add("outbox-id", outboxId.getBytes(StandardCharsets.UTF_8));
+            producer.send(record);
+            producer.flush();
+        }
+    }
+
+    private static List<String> deadLetters(String topic) {
+        Map<String, Object> config = Map.of(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers(),
+                ConsumerConfig.GROUP_ID_CONFIG, "test-" + UUID.randomUUID(),
+                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest",
+                ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class,
+                ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
+        List<String> values = new ArrayList<>();
+        try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(config)) {
+            consumer.subscribe(List.of(topic));
+            await().atMost(Duration.ofSeconds(30)).until(() -> {
+                for (ConsumerRecord<String, String> record : consumer.poll(Duration.ofMillis(500))) {
+                    values.add(record.value());
+                }
+                return !values.isEmpty();
+            });
+        }
+        return values;
+    }
+}
