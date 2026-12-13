@@ -132,6 +132,7 @@ public class PersistentClaimService implements ClaimService {
                 : new DecisionResponse(claim.decisionOutcome, claim.decisionAmount, claim.decisionAdjuster,
                         claim.decisionRationale, claim.decidedAt);
         return new ClaimResponse(claim.id, claim.policyNumber, claim.incidentDate, claim.incidentType,
-                claim.description, List.copyOf(claim.documentIds), claim.status, proposal, failure, decision);
+                claim.description, List.copyOf(claim.documentIds), claim.status, proposal, failure, decision,
+                claim.reserveAmount);
     }
 }

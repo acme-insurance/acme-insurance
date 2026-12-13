@@ -146,6 +146,12 @@ public class ClaimEntity extends PanacheEntityBase {
     public Instant decidedAt;
 
     /**
+     * The money set aside for the claim, in euros, {@code null} until the claim is proposed.
+     */
+    @Column(precision = 12, scale = 2)
+    public BigDecimal reserveAmount;
+
+    /**
      * Counts the claims at the same garage as the given name that were registered before one claim and scored
      * {@code MEDIUM} or {@code HIGH}. Garage names are equal ignoring case and surrounding spaces. Claims
      * registered at the same instant are ordered by the database order of their id, so exactly one of two tied
