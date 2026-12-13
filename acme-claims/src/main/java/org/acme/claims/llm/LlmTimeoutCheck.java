@@ -1,11 +1,37 @@
 package org.acme.claims.llm;
 
-/**
- * Checks at startup that the call timeout leaves room for one guardrail reprompt.
- */
-public final class LlmTimeoutCheck {
+import java.time.Duration;
 
-    private LlmTimeoutCheck() {
+import io.quarkus.runtime.StartupEvent;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+
+/**
+ * Checks at startup that the call timeout leaves room for one guardrail reprompt (ADR 0006).
+ */
+@ApplicationScoped
+public class LlmTimeoutCheck {
+
+    private final LlmConfig config;
+
+    /**
+     * Creates the check.
+     *
+     * @param config the LLM configuration
+     */
+    @Inject
+    public LlmTimeoutCheck(LlmConfig config) {
+        this.config = config;
+    }
+
+    /**
+     * Runs the check when the application starts.
+     *
+     * @param event the startup event
+     */
+    void onStart(@Observes StartupEvent event) {
+        check(config);
     }
 
     /**
@@ -15,6 +41,11 @@ public final class LlmTimeoutCheck {
      * @throws IllegalStateException when the call timeout is too low
      */
     public static void check(LlmConfig config) {
-        throw new UnsupportedOperationException("Not implemented");
+        Duration needed = config.timeout().multipliedBy(2);
+        if (Duration.ofSeconds(config.callTimeout()).compareTo(needed) < 0) {
+            throw new IllegalStateException("acme.llm.call-timeout (" + config.callTimeout()
+                    + " s) must not be lower than twice acme.llm.timeout (" + config.timeout() + "): "
+                    + "the call has room for the first answer and one guardrail reprompt");
+        }
     }
 }

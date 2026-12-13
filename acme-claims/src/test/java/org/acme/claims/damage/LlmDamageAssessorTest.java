@@ -33,7 +33,7 @@ class LlmDamageAssessorTest {
 
         @Override
         public Map<String, String> getConfigOverrides() {
-            return Map.of("acme.llm.timeout", "300ms");
+            return Map.of("acme.llm.timeout", "300ms", "acme.llm.call-timeout", "1");
         }
     }
 

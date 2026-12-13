@@ -5,21 +5,18 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
 
-import io.quarkus.virtual.threads.VirtualThreads;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.acme.audit.AuditLog;
 import org.acme.claims.AssessmentSteps;
-import org.acme.claims.llm.LlmCalls;
 import org.acme.claims.llm.LlmConfig;
 import org.acme.promptversion.PromptVersions;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * {@link EstimateExtractor} backed by the {@link EstimateAgent} AI Service. It bounds the call with the LLM timeout,
- * checks the answer and turns every failure into an {@link EstimateExtractionException}.
+ * {@link EstimateExtractor} backed by the {@link EstimateAgent} AI Service. The agent bounds the call with its timeout.
+ * It checks the answer and turns every failure into an {@link EstimateExtractionException}.
  */
 @ApplicationScoped
 public class LlmEstimateExtractor implements EstimateExtractor {
@@ -36,7 +33,6 @@ public class LlmEstimateExtractor implements EstimateExtractor {
     }
 
     private final EstimateAgent agent;
-    private final LlmCalls calls;
     private final LlmConfig config;
     private final AuditLog auditLog;
     private final PromptVersions promptVersions;
@@ -46,17 +42,15 @@ public class LlmEstimateExtractor implements EstimateExtractor {
      * Creates the extractor.
      *
      * @param agent the AI Service to call
-     * @param config LLM configuration, including the timeout
-     * @param executor the Quarkus virtual-thread executor running the agent calls
+     * @param config LLM configuration, for the model name
      * @param auditLog where the call is recorded
      * @param promptVersions computes the prompt version of the agent
      * @param mapper writes the details of the audit entry
      */
     @Inject
-    public LlmEstimateExtractor(EstimateAgent agent, LlmConfig config, @VirtualThreads ExecutorService executor,
+    public LlmEstimateExtractor(EstimateAgent agent, LlmConfig config,
             AuditLog auditLog, PromptVersions promptVersions, ObjectMapper mapper) {
         this.agent = agent;
-        this.calls = new LlmCalls(config, executor);
         this.config = config;
         this.auditLog = auditLog;
         this.promptVersions = promptVersions;
@@ -98,7 +92,11 @@ public class LlmEstimateExtractor implements EstimateExtractor {
     }
 
     private EstimateAnswer callAgent(String estimateText) {
-        return calls.call(() -> agent.extract(estimateText), EstimateExtractionException::new);
+        try {
+            return agent.extract(estimateText);
+        } catch (RuntimeException e) {
+            throw new EstimateExtractionException("The model call failed or its answer cannot be mapped", e);
+        }
     }
 
     private static ExtractedEstimate map(EstimateAnswer answer) {

@@ -5,8 +5,6 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 import org.acme.api.claims.FraudLevel;
 import org.acme.api.claims.IncidentType;
@@ -37,20 +35,11 @@ class FraudAuditEntryTest {
     private final PromptVersions versions = new HashedPromptVersions();
     private final RecordingAuditLog auditLog = new RecordingAuditLog();
     private final UUID claim = UUID.randomUUID();
-    private ExecutorService executor;
 
-    @BeforeEach
-    void startExecutor() {
-        executor = Executors.newCachedThreadPool();
-    }
 
-    @AfterEach
-    void stopExecutor() {
-        executor.shutdownNow();
-    }
 
     private FraudScorer scorer(FraudAgent agent) {
-        return new LlmFraudScorer(agent, TestLlmConfig.of(Duration.ofSeconds(5)), executor, auditLog, versions,
+        return new LlmFraudScorer(agent, TestLlmConfig.of(Duration.ofSeconds(5)), auditLog, versions,
                 mapper);
     }
 

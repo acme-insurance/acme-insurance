@@ -8,6 +8,7 @@ import dev.langchain4j.service.UserMessage;
 import dev.langchain4j.service.guardrail.InputGuardrails;
 import io.quarkiverse.langchain4j.RegisterAiService;
 import jakarta.enterprise.context.ApplicationScoped;
+import org.eclipse.microprofile.faulttolerance.Timeout;
 
 /**
  * AI Service that asks the chat model what damage the photos of a claim show. {@link HealthTermGuardrail} removes
@@ -40,5 +41,6 @@ public interface DamageAgent {
             {description}
             """)
     @InputGuardrails(HealthTermGuardrail.class)
+    @Timeout
     DamageAssessment assess(String description, List<ImageContent> photos);
 }

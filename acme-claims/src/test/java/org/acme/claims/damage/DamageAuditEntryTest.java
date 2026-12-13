@@ -4,8 +4,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 import org.acme.audit.AuditEntry;
 import org.acme.audit.RecordingAuditLog;
@@ -38,20 +36,11 @@ class DamageAuditEntryTest {
     private final PromptVersions versions = new HashedPromptVersions();
     private final RecordingAuditLog auditLog = new RecordingAuditLog();
     private final UUID claim = UUID.randomUUID();
-    private ExecutorService executor;
 
-    @BeforeEach
-    void startExecutor() {
-        executor = Executors.newCachedThreadPool();
-    }
 
-    @AfterEach
-    void stopExecutor() {
-        executor.shutdownNow();
-    }
 
     private DamageAssessor assessor(DamageAgent agent) {
-        return new LlmDamageAssessor(agent, TestLlmConfig.of(Duration.ofSeconds(5)), executor, auditLog, versions,
+        return new LlmDamageAssessor(agent, TestLlmConfig.of(Duration.ofSeconds(5)), auditLog, versions,
                 mapper);
     }
 
