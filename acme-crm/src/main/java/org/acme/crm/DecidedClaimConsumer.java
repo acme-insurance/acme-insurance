@@ -7,16 +7,14 @@ import org.acme.api.claims.ClaimApproved;
 import org.acme.api.claims.ClaimRejected;
 import org.eclipse.microprofile.reactive.messaging.Acknowledgment;
 import org.eclipse.microprofile.reactive.messaging.Incoming;
-import org.eclipse.microprofile.reactive.messaging.Message;
 import org.jboss.logging.Logger;
 
 import java.util.Optional;
-import java.util.concurrent.CompletionStage;
 
 /**
- * Consumes the claim decisions of the Claims application. Messages are acknowledged after the interaction is stored.
- * A message that cannot be read or stored goes to the dead-letter topic of its channel (see
- * {@code application.properties}).
+ * Consumes the claim decisions of the Claims application. A message is acknowledged when the method returns, once the
+ * interaction is stored. A message that cannot be read or stored makes the method throw: it is nacked and goes to the
+ * dead-letter topic of its channel (see {@code application.properties}).
  */
 @ApplicationScoped
 public class DecidedClaimConsumer {
@@ -33,46 +31,44 @@ public class DecidedClaimConsumer {
     /**
      * Records an approved claim.
      *
-     * @param message the {@code ClaimApproved} message
-     * @return a stage completed once the message is acknowledged
+     * @param event the {@code ClaimApproved} payload, {@code null} when the value could not be read
+     * @param kafka the Kafka metadata of the record, which holds the {@code outbox-id} header
      */
     @Incoming("claim-approved")
-    @Acknowledgment(Acknowledgment.Strategy.MANUAL)
+    @Acknowledgment(Acknowledgment.Strategy.POST_PROCESSING)
     @RunOnVirtualThread
-    public CompletionStage<Void> onApproved(Message<ClaimApproved> message) {
-        ClaimApproved event = message.getPayload();
+    public void onApproved(ClaimApproved event, IncomingKafkaRecordMetadata<?, ?> kafka) {
         if (event == null) {
-            return rejectUnreadable(message);
+            throw unreadable();
         }
-        return store(message, event.customerId(), event.claimId(), event.policyNumber(),
-                InteractionOutcome.APPROVED, event.approvedAt());
+        store(kafka, event.customerId(), event.claimId(), event.policyNumber(), InteractionOutcome.APPROVED,
+                event.approvedAt());
     }
 
     /**
      * Records a rejected claim.
      *
-     * @param message the {@code ClaimRejected} message
-     * @return a stage completed once the message is acknowledged
+     * @param event the {@code ClaimRejected} payload, {@code null} when the value could not be read
+     * @param kafka the Kafka metadata of the record, which holds the {@code outbox-id} header
      */
     @Incoming("claim-rejected")
-    @Acknowledgment(Acknowledgment.Strategy.MANUAL)
+    @Acknowledgment(Acknowledgment.Strategy.POST_PROCESSING)
     @RunOnVirtualThread
-    public CompletionStage<Void> onRejected(Message<ClaimRejected> message) {
-        ClaimRejected event = message.getPayload();
+    public void onRejected(ClaimRejected event, IncomingKafkaRecordMetadata<?, ?> kafka) {
         if (event == null) {
-            return rejectUnreadable(message);
+            throw unreadable();
         }
-        return store(message, event.customerId(), event.claimId(), event.policyNumber(),
-                InteractionOutcome.REJECTED, event.rejectedAt());
+        store(kafka, event.customerId(), event.claimId(), event.policyNumber(), InteractionOutcome.REJECTED,
+                event.rejectedAt());
     }
 
-    private CompletionStage<Void> store(Message<?> message, String customerId, java.util.UUID claimId,
+    private void store(IncomingKafkaRecordMetadata<?, ?> kafka, String customerId, java.util.UUID claimId,
             String policyNumber, InteractionOutcome outcome, java.time.Instant decidedAt) {
-        Optional<String> header = outboxId(message);
+        Optional<String> header = outboxId(kafka);
         if (header.isEmpty()) {
             LOG.errorf("Claim decision of claim %s without %s header, sent to the dead-letter topic", claimId,
                     OUTBOX_ID_HEADER);
-            return message.nack(new IllegalArgumentException("Missing " + OUTBOX_ID_HEADER + " header"));
+            throw new IllegalArgumentException("Missing " + OUTBOX_ID_HEADER + " header");
         }
         String outboxId = header.get();
         try {
@@ -83,22 +79,20 @@ public class DecidedClaimConsumer {
         } catch (RuntimeException e) {
             if (recorder.isStored(outboxId)) {
                 // A concurrent delivery of the same message won the race on the unique constraint.
-                return message.ack();
+                return;
             }
             LOG.errorf(e, "Cannot store the interaction of claim %s", claimId);
-            return message.nack(e);
+            throw e;
         }
-        return message.ack();
     }
 
-    private CompletionStage<Void> rejectUnreadable(Message<?> message) {
+    private static IllegalArgumentException unreadable() {
         LOG.error("Unreadable claim decision, sent to the dead-letter topic");
-        return message.nack(new IllegalArgumentException("Unreadable claim decision"));
+        return new IllegalArgumentException("Unreadable claim decision");
     }
 
-    private static Optional<String> outboxId(Message<?> message) {
-        return message.getMetadata(IncomingKafkaRecordMetadata.class)
-                .map(metadata -> metadata.getHeaders().lastHeader(OUTBOX_ID_HEADER))
+    private static Optional<String> outboxId(IncomingKafkaRecordMetadata<?, ?> kafka) {
+        return Optional.ofNullable(kafka.getHeaders().lastHeader(OUTBOX_ID_HEADER))
                 .map(header -> new String(header.value(), java.nio.charset.StandardCharsets.UTF_8));
     }
 }
