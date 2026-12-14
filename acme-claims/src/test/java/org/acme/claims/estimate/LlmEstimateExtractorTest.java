@@ -65,7 +65,7 @@ class LlmEstimateExtractorTest {
                     .filter(f -> {
                         try {
                             String code = Files.readString(f);
-                            return code.contains("ChatModel") || code.contains("ChatLanguageModel");
+                            return java.util.regex.Pattern.compile("\\b(ChatModel|ChatLanguageModel)\\b").matcher(code).find();
                         } catch (IOException e) {
                             throw new UncheckedIOException(e);
                         }

@@ -17,6 +17,8 @@ import tools.jackson.databind.ObjectMapper;
 import org.acme.claims.AssessmentSteps;
 import org.acme.claims.documents.Document;
 import org.acme.claims.llm.LlmConfig;
+import org.acme.claims.llm.TokenUsageDetails;
+import org.acme.claims.llm.TokenUsageScope;
 
 /**
  * {@link DamageAssessor} backed by the {@link DamageAgent} AI Service.
@@ -34,7 +36,8 @@ public class LlmDamageAssessor implements DamageAssessor {
     private record Input(String description, List<String> documentIds) {
     }
 
-    private record Details(String model, String promptVersion, Input input, Object output, long durationMs) {
+    private record Details(String model, String promptVersion, Input input, Object output, long durationMs,
+            TokenUsageDetails tokenUsage) {
     }
 
     private final DamageAgent service;
@@ -76,15 +79,18 @@ public class LlmDamageAssessor implements DamageAssessor {
             images.add(ImageContent.from(Base64.getEncoder().encodeToString(photo.content()), photo.contentType()));
         }
         long start = System.nanoTime();
-        DamageAssessment assessment;
-        try {
-            assessment = callModel(claimDescription, images);
-        } catch (RuntimeException e) {
-            audit(claimId, claimDescription, photos, AssessmentSteps.reason(AssessmentSteps.DAMAGE), start);
-            throw e;
+        try (TokenUsageScope tokens = TokenUsageScope.open()) {
+            DamageAssessment assessment;
+            try {
+                assessment = callModel(claimDescription, images);
+            } catch (RuntimeException e) {
+                audit(claimId, claimDescription, photos, AssessmentSteps.reason(AssessmentSteps.DAMAGE), start,
+                        tokens.usage());
+                throw e;
+            }
+            audit(claimId, claimDescription, photos, AssessmentSteps.toStep(assessment), start, tokens.usage());
+            return assessment;
         }
-        audit(claimId, claimDescription, photos, AssessmentSteps.toStep(assessment), start);
-        return assessment;
     }
 
     /**
@@ -92,12 +98,12 @@ public class LlmDamageAssessor implements DamageAssessor {
      * failed write carries no message of the model or of the log.
      */
     private void audit(UUID claimId, String claimDescription, List<Document> photos, Object output,
-            long startNanos) {
+            long startNanos, TokenUsageDetails tokenUsage) {
         try {
             long durationMs = Duration.ofNanos(System.nanoTime() - startNanos).toMillis();
             Input input = new Input(redactor.redact(claimDescription), photos.stream().map(Document::id).toList());
             String details = mapper.writeValueAsString(new Details(config.modelName(),
-                    promptVersions.of(DamageAgent.class), input, output, durationMs));
+                    promptVersions.of(DamageAgent.class), input, output, durationMs, tokenUsage));
             auditLog.record(claimId.toString(), ACTOR, ACTION, details);
         } catch (RuntimeException e) {
             throw new DamageAssessmentException("The damage call could not be recorded in the audit log");
@@ -107,6 +113,9 @@ public class LlmDamageAssessor implements DamageAssessor {
     private static void validate(List<Document> photos) {
         if (photos.size() > MAX_PHOTOS) {
             throw new IllegalArgumentException("At most " + MAX_PHOTOS + " photos are accepted, got " + photos.size());
+        }
+        if (photos.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("Photos must not contain null");
         }
         for (Document photo : photos) {
             if (!IMAGE_TYPES.contains(photo.contentType())) {

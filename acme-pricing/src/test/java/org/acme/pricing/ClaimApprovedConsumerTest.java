@@ -80,10 +80,52 @@ class ClaimApprovedConsumerTest {
         await().atMost(Duration.ofSeconds(30)).untilAsserted(
                 () -> assertThat(losses.hasOutboxId("outbox-good")).isTrue());
         assertThat(losses.hasOutboxId("outbox-bad")).isFalse();
-        var dead = companion.consumeStrings().withProp("group.id", "test-dlq-" + UUID.randomUUID())
-                .withProp("auto.offset.reset", "earliest").fromTopics(DEAD_LETTER_TOPIC, 1)
-                .awaitCompletion(Duration.ofSeconds(30));
-        assertThat(dead.getRecords()).extracting(r -> r.value()).contains("{\"claimId\":\"not-a-uuid\"}");
+        assertDeadLettered("{\"claimId\":\"not-a-uuid\"}");
+    }
+
+    @Test
+    void sendsAMessageWithoutOutboxIdToTheDeadLetterTopicAndStoresTheNextOne() {
+        UUID badClaim = UUID.randomUUID();
+        String badJson = claimJson(badClaim);
+        publishWithoutHeader(badJson);
+        publish("outbox-after-no-header", claimJson(UUID.randomUUID()));
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(
+                () -> assertThat(losses.hasOutboxId("outbox-after-no-header")).isTrue());
+        assertThat(losses.all()).extracting(l -> l.claimId).doesNotContain(badClaim);
+        assertDeadLettered(badJson);
+    }
+
+    @Test
+    void sendsAMessageWithoutAmountToTheDeadLetterTopicAndStoresTheNextOne() {
+        UUID badClaim = UUID.randomUUID();
+        String badJson = """
+                {"claimId":"%s","policyNumber":"CAR-2024-0042","customerId":"CUST-1001",\
+                "currency":"EUR","approvedAt":"2026-12-10T10:15:30Z"}""".formatted(badClaim);
+        publish("outbox-no-amount", badJson);
+        publish("outbox-after-no-amount", claimJson(UUID.randomUUID()));
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(
+                () -> assertThat(losses.hasOutboxId("outbox-after-no-amount")).isTrue());
+        assertThat(losses.hasOutboxId("outbox-no-amount")).isFalse();
+        assertThat(losses.all()).extracting(l -> l.claimId).doesNotContain(badClaim);
+        assertDeadLettered(badJson);
+    }
+
+    private void assertDeadLettered(String json) {
+        var task = companion.consumeStrings().withProp("group.id", "test-dlq-" + UUID.randomUUID())
+                .withProp("auto.offset.reset", "earliest").fromTopics(DEAD_LETTER_TOPIC);
+        try {
+            await().atMost(Duration.ofSeconds(30)).untilAsserted(
+                    () -> assertThat(task.getRecords()).extracting(r -> r.value()).contains(json));
+        } finally {
+            task.stop();
+        }
+    }
+
+    private void publishWithoutHeader(String json) {
+        var record = new ProducerRecord<String, String>(TOPIC, "key", json);
+        companion.produceStrings().fromRecords(record).awaitCompletion();
     }
 
     private void publish(String outboxId, String json) {

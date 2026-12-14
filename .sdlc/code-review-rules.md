@@ -50,7 +50,7 @@ Checklist applied when reviewing a change. The project rules in [AGENTS.md](../A
 ### CDI and Beans
 - Correct scope annotations: `@ApplicationScoped`, `@RequestScoped`, `@Singleton`
 - `@ApplicationScoped` preferred over `@Singleton` (supports interception)
-- `@Inject` used correctly (constructor injection preferred)
+- Constructor injection whenever possible: no `@Inject` fields or setters in production code (test classes are exempt, see `AGENTS.md`)
 - No `new` for CDI-managed beans
 - `@Produces` methods documented and properly scoped
 - `@Observes` used for event handling
