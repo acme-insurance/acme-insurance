@@ -5,13 +5,12 @@ import io.smallrye.reactive.messaging.kafka.api.IncomingKafkaRecordMetadata;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.acme.api.claims.ClaimApproved;
 import org.acme.api.claims.ClaimRejected;
-import org.apache.kafka.common.header.Header;
 import org.eclipse.microprofile.reactive.messaging.Acknowledgment;
 import org.eclipse.microprofile.reactive.messaging.Incoming;
 import org.eclipse.microprofile.reactive.messaging.Message;
 import org.jboss.logging.Logger;
 
-import java.util.concurrent.CompletableFuture;
+import java.util.Optional;
 import java.util.concurrent.CompletionStage;
 
 /**
@@ -69,14 +68,13 @@ public class DecidedClaimConsumer {
 
     private CompletionStage<Void> store(Message<?> message, String customerId, java.util.UUID claimId,
             String policyNumber, InteractionOutcome outcome, java.time.Instant decidedAt) {
-        String outboxId;
-        try {
-            outboxId = outboxId(message);
-        } catch (IllegalArgumentException e) {
+        Optional<String> header = outboxId(message);
+        if (header.isEmpty()) {
             LOG.errorf("Claim decision of claim %s without %s header, sent to the dead-letter topic", claimId,
                     OUTBOX_ID_HEADER);
-            return message.nack(e);
+            return message.nack(new IllegalArgumentException("Missing " + OUTBOX_ID_HEADER + " header"));
         }
+        String outboxId = header.get();
         try {
             boolean stored = recorder.record(outboxId, customerId, claimId, policyNumber, outcome, decidedAt);
             if (!stored) {
@@ -98,12 +96,9 @@ public class DecidedClaimConsumer {
         return message.nack(new IllegalArgumentException("Unreadable claim decision"));
     }
 
-    private static String outboxId(Message<?> message) {
-        Header header = message.getMetadata(IncomingKafkaRecordMetadata.class)
-                .map(metadata -> metadata.getHeaders().lastHeader(OUTBOX_ID_HEADER)).orElse(null);
-        if (header == null) {
-            throw new IllegalArgumentException("Missing " + OUTBOX_ID_HEADER + " header");
-        }
-        return new String(header.value(), java.nio.charset.StandardCharsets.UTF_8);
+    private static Optional<String> outboxId(Message<?> message) {
+        return message.getMetadata(IncomingKafkaRecordMetadata.class)
+                .map(metadata -> metadata.getHeaders().lastHeader(OUTBOX_ID_HEADER))
+                .map(header -> new String(header.value(), java.nio.charset.StandardCharsets.UTF_8));
     }
 }
