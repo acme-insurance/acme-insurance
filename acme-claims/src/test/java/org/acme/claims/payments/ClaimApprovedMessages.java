@@ -30,7 +30,7 @@ final class ClaimApprovedMessages {
     }
 
     /**
-     * Sends a message keyed by the claim id, with an {@code outbox-id} header.
+     * Sends a message keyed by the claim id, with an {@code outbox-id} header, or without it when the id is null.
      */
     static void publish(UUID claimId, String json, String outboxId) {
         Map<String, Object> config = Map.of(
@@ -40,7 +40,9 @@ final class ClaimApprovedMessages {
                 ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
         try (KafkaProducer<String, String> producer = new KafkaProducer<>(config)) {
             ProducerRecord<String, String> record = new ProducerRecord<>(TOPIC, claimId.toString(), json);
-            record.headers().add("outbox-id", outboxId.getBytes(StandardCharsets.UTF_8));
+            if (outboxId != null) {
+                record.headers().add("outbox-id", outboxId.getBytes(StandardCharsets.UTF_8));
+            }
             producer.send(record);
             producer.flush();
         }
