@@ -29,6 +29,7 @@ class DecidedClaimConsumerTest {
     private static final String APPROVED_TOPIC = "claim-approved";
     private static final String REJECTED_TOPIC = "claim-rejected";
     private static final String APPROVED_DLQ = "claim-approved-dlq";
+    private static final String REJECTED_DLQ = "claim-rejected-dlq";
 
     @Test
     void ac2_approvedClaimIsStoredAsApprovedInteraction() {
@@ -88,6 +89,31 @@ class DecidedClaimConsumerTest {
         assertThat(deadLetters(APPROVED_DLQ)).contains(garbage);
     }
 
+    @Test
+    void ac6_approvedMessageWithoutOutboxIdGoesToDeadLetterTopicAndNextOneIsStored() {
+        UUID claimId = UUID.randomUUID();
+        String noHeader = approved(claimId, "C-6001");
+
+        publish(APPROVED_TOPIC, noHeader, null);
+        publish(APPROVED_TOPIC, approved(UUID.randomUUID(), "C-6002"), UUID.randomUUID().toString());
+
+        await().atMost(Duration.ofSeconds(30))
+                .untilAsserted(() -> assertThat(interactionsOf("C-6002")).hasSize(1));
+        assertThat(deadLettersContaining(APPROVED_DLQ, claimId.toString())).isNotEmpty();
+        assertThat(interactionsOf("C-6001")).isEmpty();
+    }
+
+    @Test
+    void ac7_rejectedMessageWithoutOutboxIdGoesToDeadLetterTopic() {
+        UUID claimId = UUID.randomUUID();
+        String noHeader = rejected(claimId, "C-7001");
+
+        publish(REJECTED_TOPIC, noHeader, null);
+
+        assertThat(deadLettersContaining(REJECTED_DLQ, claimId.toString())).isNotEmpty();
+        assertThat(interactionsOf("C-7001")).isEmpty();
+    }
+
     private static List<InteractionEntity> interactionsOf(String customerId) {
         return QuarkusTransaction.requiringNew().call(() -> InteractionEntity.listByCustomerId(customerId));
     }
@@ -115,13 +141,24 @@ class DecidedClaimConsumerTest {
         try (KafkaProducer<String, String> producer = new KafkaProducer<>(config)) {
             // One fixed key keeps all test messages on one partition, so they are consumed in order.
             ProducerRecord<String, String> record = new ProducerRecord<>(topic, "test-key", json);
-            record.headers().add("outbox-id", outboxId.getBytes(StandardCharsets.UTF_8));
+            if (outboxId != null) {
+                record.headers().add("outbox-id", outboxId.getBytes(StandardCharsets.UTF_8));
+            }
             producer.send(record);
             producer.flush();
         }
     }
 
     private static List<String> deadLetters(String topic) {
+        return deadLettersMatching(topic, values -> !values.isEmpty());
+    }
+
+    private static List<String> deadLettersContaining(String topic, String expected) {
+        return deadLettersMatching(topic, values -> values.stream().anyMatch(value -> value.contains(expected)));
+    }
+
+    private static List<String> deadLettersMatching(String topic,
+            java.util.function.Predicate<List<String>> done) {
         Map<String, Object> config = Map.of(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers(),
                 ConsumerConfig.GROUP_ID_CONFIG, "test-" + UUID.randomUUID(),
                 ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest",
@@ -134,7 +171,7 @@ class DecidedClaimConsumerTest {
                 for (ConsumerRecord<String, String> record : consumer.poll(Duration.ofMillis(500))) {
                     values.add(record.value());
                 }
-                return !values.isEmpty();
+                return done.test(values);
             });
         }
         return values;
