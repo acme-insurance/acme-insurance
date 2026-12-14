@@ -108,6 +108,9 @@ public class LlmDamageAssessor implements DamageAssessor {
         if (photos.size() > MAX_PHOTOS) {
             throw new IllegalArgumentException("At most " + MAX_PHOTOS + " photos are accepted, got " + photos.size());
         }
+        if (photos.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("Photos must not contain null");
+        }
         for (Document photo : photos) {
             if (!IMAGE_TYPES.contains(photo.contentType())) {
                 throw new IllegalArgumentException(
