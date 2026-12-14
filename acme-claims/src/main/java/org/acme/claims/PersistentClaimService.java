@@ -21,6 +21,7 @@ import org.acme.api.claims.PaymentResponse;
 import org.acme.api.claims.ProposalResponse;
 import org.acme.api.claims.ValueTier;
 import org.acme.audit.AuditLog;
+import org.acme.claims.payments.PaymentService;
 import org.jboss.logging.Logger;
 import tools.jackson.databind.ObjectMapper;
 
@@ -42,15 +43,18 @@ public class PersistentClaimService implements ClaimService {
     private final AdjusterQueueConfig queue;
     private final DecisionRecorder decisions;
     private final AuditLog auditLog;
+    private final PaymentService payments;
 
     public PersistentClaimService(Signal<ClaimRegistered> registered, ObjectMapper mapper, Clock clock,
-            AdjusterQueueConfig queue, DecisionRecorder decisions, AuditLog auditLog) {
+            AdjusterQueueConfig queue, DecisionRecorder decisions, AuditLog auditLog,
+            PaymentService payments) {
         this.registered = registered;
         this.mapper = mapper;
         this.clock = clock;
         this.queue = queue;
         this.decisions = decisions;
         this.auditLog = auditLog;
+        this.payments = payments;
     }
 
     /**
@@ -91,7 +95,14 @@ public class PersistentClaimService implements ClaimService {
 
     @Override
     public List<PaymentResponse> paymentsOf(UUID id) {
-        throw new UnsupportedOperationException();
+        if (QuarkusTransaction.requiringNew().call(() -> ClaimEntity.findById(id)) == null) {
+            throw new NotFoundException();
+        }
+        return payments.paymentsOf(id).stream()
+                .map(payment -> new PaymentResponse(payment.amount(), payment.currency(), payment.paidAt(),
+                        payment.status().name(),
+                        payment.rejectionReason() == null ? null : payment.rejectionReason().name()))
+                .toList();
     }
 
     @Override
