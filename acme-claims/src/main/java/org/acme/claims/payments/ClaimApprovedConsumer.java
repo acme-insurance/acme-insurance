@@ -47,7 +47,7 @@ public class ClaimApprovedConsumer {
         }
         try {
             String outboxId = outboxId(message);
-            if (!payments.pay(outboxId, event.claimId(), event.amount(), event.currency())) {
+            if (!payments.pay(outboxId, event.claimId(), event.policyNumber(), event.amount(), event.currency())) {
                 LOG.debugf("Duplicate payment request ignored, outbox-id=%s", outboxId);
             }
         } catch (RuntimeException e) {

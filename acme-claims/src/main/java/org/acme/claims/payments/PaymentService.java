@@ -14,11 +14,12 @@ public interface PaymentService {
      *
      * @param outboxId the value of the {@code outbox-id} header of the message that asks for the payment
      * @param claimId  the claim to pay
+     * @param policyNumber the policy of the claim
      * @param amount   the amount to pay
      * @param currency the ISO 4217 currency code of the amount
      * @return true if a payment was recorded, false if the request was a duplicate
      */
-    boolean pay(String outboxId, UUID claimId, BigDecimal amount, String currency);
+    boolean pay(String outboxId, UUID claimId, String policyNumber, BigDecimal amount, String currency);
 
     /**
      * Lists the payments recorded for a claim.

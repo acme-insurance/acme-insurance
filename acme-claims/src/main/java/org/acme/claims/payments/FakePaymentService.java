@@ -24,7 +24,7 @@ public class FakePaymentService implements PaymentService {
 
     @Override
     @Transactional
-    public boolean pay(String outboxId, UUID claimId, BigDecimal amount, String currency) {
+    public boolean pay(String outboxId, UUID claimId, String policyNumber, BigDecimal amount, String currency) {
         if (ProcessedMessageEntity.existsByOutboxId(outboxId)) {
             return false;
         }
@@ -48,6 +48,6 @@ public class FakePaymentService implements PaymentService {
     @Transactional
     public List<Payment> paymentsOf(UUID claimId) {
         return PaymentEntity.listByClaimId(claimId).stream()
-                .map(row -> new Payment(row.claimId, row.amount, row.currency, row.paidAt)).toList();
+                .map(row -> new Payment(row.claimId, row.amount, row.currency, row.paidAt, null, null, 0)).toList();
     }
 }
