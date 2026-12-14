@@ -64,6 +64,7 @@ Agents of these stages do their own Git and GitHub work (push, open the PR, crea
 {"stage": "apply-proposal", "issue": 123}
 {"stage": "apply-proposal", "issue": 123, "issues": [124, 125]}
 {"stage": "ci-fix | rework | doc-update", "pr": 45}
+{"stage": "ci-fix", "pr": 45, "blocked": "why"}
 {"stage": "followups", "pr": 45, "issues": [101, 102]}
 ```
 

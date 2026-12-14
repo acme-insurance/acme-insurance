@@ -291,6 +291,10 @@ public final class Pipeline {
             }
             case "ci-fix", "rework" -> {
                 check(out, stage, "pr", item);
+                var blocked = out.path("blocked").asString("");
+                if (stage.equals("ci-fix") && !blocked.isBlank()) {
+                    throw new BadOutput("ci-fix: blocked: " + blocked);
+                }
                 yield List.of(outcome(item, IN_PROGRESS, Set.of(), Set.of(), List.of()));
             }
             case "review" -> List.of(review(item, out));

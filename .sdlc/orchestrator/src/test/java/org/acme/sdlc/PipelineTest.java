@@ -445,6 +445,18 @@ class PipelineTest {
     }
 
     @Test
+    void blockedCiFixReportsWhyInsteadOfGoingBackToCi() {
+        var item = pr("sdlc:ci-failed", Ci.FAILED, 10, List.of());
+        assertThatThrownBy(() -> pipeline.after(item, "ci-fix",
+                json("{\"stage\":\"ci-fix\",\"pr\":45,\"blocked\":\"flaky test X\"}")))
+                .isInstanceOf(Pipeline.BadOutput.class)
+                .hasMessage("ci-fix: blocked: flaky test X");
+        assertThat(pipeline.after(item, "ci-fix", json("{\"stage\":\"ci-fix\",\"pr\":45,\"cause\":\"wrong mapping\"}"))
+                .getFirst().state())
+                .isEqualTo("sdlc:in-progress");
+    }
+
+    @Test
     void rejectsBadOutput() {
         var item = issue(Set.of("sdlc:needs-triage"), List.of(admitted()), List.of());
         assertThatThrownBy(() -> pipeline.after(item, "triage", null)).isInstanceOf(Pipeline.BadOutput.class);
