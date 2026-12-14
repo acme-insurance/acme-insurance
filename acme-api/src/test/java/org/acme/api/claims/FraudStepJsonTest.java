@@ -1,8 +1,5 @@
-package org.acme.claims.routing;
+package org.acme.api.claims;
 
-import org.acme.api.claims.FraudLevel;
-import org.acme.api.claims.FraudStep;
-import org.acme.api.claims.ProposalResponse;
 import org.junit.jupiter.api.Test;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
