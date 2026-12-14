@@ -16,7 +16,9 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.kafka.KafkaCompanionResource;
 import jakarta.inject.Inject;
 
 /**
@@ -24,6 +26,7 @@ import jakarta.inject.Inject;
  * message the connector sends to {@code claim-approved-dlq}.
  */
 @QuarkusTest
+@WithTestResource(KafkaCompanionResource.class)
 class ClaimApprovedConsumerDuplicateTest {
 
     private static final int DELIVERIES = 8;
