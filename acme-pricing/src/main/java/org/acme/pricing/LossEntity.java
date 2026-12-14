@@ -48,4 +48,21 @@ public class LossEntity extends PanacheEntity {
     public static LossEntity findByOutboxId(String outboxId) {
         return find("outboxId", outboxId).firstResult();
     }
+
+    /**
+     * Stores this loss unless a loss is already stored for its outbox id. A transaction-level lock on the outbox id
+     * makes the check and the insert atomic: a second delivery of the same message waits for the first to commit,
+     * then sees its loss and stores nothing. Must run inside a transaction.
+     *
+     * @return true when the loss was stored, false when the outbox id was already there
+     */
+    public boolean insertIfAbsent() {
+        getEntityManager().createNativeQuery("select pg_advisory_xact_lock(hashtext(:outboxId))")
+                .setParameter("outboxId", outboxId).getSingleResult();
+        if (findByOutboxId(outboxId) != null) {
+            return false;
+        }
+        persist();
+        return true;
+    }
 }
