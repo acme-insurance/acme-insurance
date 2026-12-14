@@ -1,0 +1,158 @@
+package org.acme.claims;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+import org.junit.jupiter.api.Test;
+import org.yaml.snakeyaml.Yaml;
+
+/**
+ * Checks the Docker Compose "prod" setup by scanning its files. It does not start the stack.
+ */
+class ComposeSetupTest {
+
+    private static final Path ROOT = Path.of("..").toAbsolutePath().normalize();
+    private static final List<String> APPS = List.of("acme-claims", "acme-pricing", "acme-crm");
+    private static final Map<String, String> PORTS = Map.of("acme-claims", "8080", "acme-pricing", "8085", "acme-crm", "8090");
+    private static final String LOCAL_PASSWORD = "acme";
+
+    @Test
+    void composeDefinesApplicationsKafkaAndPostgres() throws IOException {
+        Map<String, Object> services = services();
+
+        assertThat(services).containsKeys("acme-claims", "acme-pricing", "acme-crm", "kafka", "postgres");
+        for (String app : APPS) {
+            Map<String, Object> service = service(app);
+            assertThat(build(service)).as("%s build context", app).isEqualTo(app);
+            assertThat(ports(service)).as("%s ports", app).anyMatch(p -> p.startsWith(PORTS.get(app) + ":"));
+        }
+        assertThat(String.valueOf(service("kafka").get("image"))).contains("kafka");
+        assertThat(String.valueOf(service("postgres").get("image"))).contains("postgres");
+        assertThat(services.keySet().stream().filter(n -> n.contains("kafka"))).hasSize(1);
+        assertThat(services.keySet().stream().filter(n -> n.contains("postgres"))).hasSize(1);
+
+        String initScript = Files.readString(ROOT.resolve("compose.yaml"));
+        for (String app : APPS) {
+            assertThat(initScript).containsPattern("(?i)CREATE\\s+DATABASE\\s+\"?" + app.replace('-', '_') + "\"?");
+        }
+    }
+
+    @Test
+    void applicationsSetConnectionsAndClaimsPassesTheKeyFromTheShell() throws IOException {
+        for (String app : APPS) {
+            Map<String, String> env = environment(service(app));
+            assertThat(env).as("%s environment", app).containsKeys("QUARKUS_DATASOURCE_JDBC_URL",
+                    "QUARKUS_DATASOURCE_USERNAME", "QUARKUS_DATASOURCE_PASSWORD", "KAFKA_BOOTSTRAP_SERVERS");
+            assertThat(env.get("QUARKUS_DATASOURCE_JDBC_URL")).contains("postgres").contains(app.replace('-', '_'));
+            assertThat(env.get("KAFKA_BOOTSTRAP_SERVERS")).startsWith("kafka:");
+        }
+        assertThat(rawEnvironment(service("acme-claims"))).contains("OPENAI_API_KEY").doesNotContain("OPENAI_API_KEY=");
+        for (String app : List.of("acme-pricing", "acme-crm")) {
+            assertThat(environment(service(app))).doesNotContainKey("OPENAI_API_KEY");
+        }
+    }
+
+    @Test
+    void modulesUpdateTheSchemaInProdAndBuildFromFastJar() throws IOException {
+        for (String app : APPS) {
+            String properties = Files.readString(ROOT.resolve(app + "/src/main/resources/application.properties"));
+            assertThat(properties).contains("%prod.quarkus.hibernate-orm.schema-management.strategy=update");
+            assertThat(properties).doesNotContain("comes with the Docker Compose setup");
+
+            String dockerfile = Files.readString(ROOT.resolve(app + "/Dockerfile"));
+            assertThat(dockerfile).contains("target/quarkus-app/lib/").contains("target/quarkus-app/quarkus-run.jar")
+                    .contains("target/quarkus-app/app/").contains("target/quarkus-app/quarkus/");
+        }
+    }
+
+    @Test
+    void filesHoldNoKeyNoOtherPasswordAndNoOutsideHost() throws IOException {
+        String compose = Files.readString(ROOT.resolve("compose.yaml"));
+        assertThat(compose).doesNotContainPattern("sk-[A-Za-z0-9_-]{8,}");
+        assertThat(compose).doesNotContainPattern("(?i)api[_-]?key\\s*[:=]\\s*\\S+");
+
+        for (String app : APPS) {
+            Map<String, String> env = environment(service(app));
+            assertThat(env.get("QUARKUS_DATASOURCE_PASSWORD")).isEqualTo(LOCAL_PASSWORD);
+            env.forEach((name, value) -> {
+                if (name.toUpperCase().contains("PASSWORD")) {
+                    assertThat(value).isEqualTo(LOCAL_PASSWORD);
+                }
+            });
+        }
+        assertThat(environment(service("postgres")).get("POSTGRES_PASSWORD")).isEqualTo(LOCAL_PASSWORD);
+
+        List<String> files = new java.util.ArrayList<>(List.of("compose.yaml"));
+        for (String app : APPS) {
+            files.add(app + "/Dockerfile");
+            files.add(app + "/src/main/resources/application.properties");
+        }
+        Pattern host = Pattern.compile("(?:https?://|jdbc:postgresql://|@)([A-Za-z0-9.-]+)");
+        for (String file : files) {
+            var matcher = host.matcher(Files.readString(ROOT.resolve(file)));
+            while (matcher.find()) {
+                assertThat(matcher.group(1)).as("host in %s", file)
+                        .isIn("kafka", "postgres", "localhost", "acme-claims", "acme-pricing", "acme-crm",
+                                "quarkus.io", "www.hadronic.com");
+            }
+        }
+    }
+
+    @Test
+    void readmeProdSectionNamesTheCommandsAndTheKey() throws IOException {
+        String readme = Files.readString(ROOT.resolve("README.md"));
+        assertThat(readme).contains("mvn package").contains("docker compose up -d").contains("OPENAI_API_KEY");
+        assertThat(readme.indexOf("docker compose up -d")).isGreaterThan(readme.indexOf("mvn package"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> services() throws IOException {
+        Map<String, Object> compose = new Yaml().load(Files.readString(ROOT.resolve("compose.yaml")));
+        return (Map<String, Object>) compose.get("services");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> service(String name) throws IOException {
+        return (Map<String, Object>) services().get(name);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static String build(Map<String, Object> service) {
+        Object build = service.get("build");
+        return build instanceof Map<?, ?> m ? String.valueOf(((Map<String, Object>) m).get("context"))
+                : String.valueOf(build);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> ports(Map<String, Object> service) {
+        return ((List<Object>) service.get("ports")).stream().map(String::valueOf).toList();
+    }
+
+    /**
+     * Environment as a list of NAME or NAME=value entries.
+     */
+    @SuppressWarnings("unchecked")
+    private static List<String> rawEnvironment(Map<String, Object> service) {
+        Object env = service.get("environment");
+        if (env instanceof Map<?, ?> m) {
+            return ((Map<Object, Object>) m).entrySet().stream()
+                    .map(e -> e.getValue() == null ? String.valueOf(e.getKey()) : e.getKey() + "=" + e.getValue()).toList();
+        }
+        return ((List<Object>) env).stream().map(String::valueOf).toList();
+    }
+
+    private static Map<String, String> environment(Map<String, Object> service) {
+        Map<String, String> result = new java.util.LinkedHashMap<>();
+        for (String entry : rawEnvironment(service)) {
+            int i = entry.indexOf('=');
+            result.put(i < 0 ? entry : entry.substring(0, i), i < 0 ? "" : entry.substring(i + 1));
+        }
+        return result;
+    }
+}
