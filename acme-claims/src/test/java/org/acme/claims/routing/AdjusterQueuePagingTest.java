@@ -2,6 +2,7 @@ package org.acme.claims.routing;
 
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 import org.acme.api.claims.AdjusterClaimResponse;
 import org.acme.api.claims.ClaimStatus;
@@ -26,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Pages of the adjuster queue stay full when a claim without a stored proposal is skipped.
  */
 @QuarkusTest
+@TestProfile(AdjusterQueuePagingProfile.class)
 class AdjusterQueuePagingTest {
 
     private static final String PROPOSAL = """
@@ -92,7 +94,7 @@ class AdjusterQueuePagingTest {
         List<UUID> expected = storeSkippedThenListable(size + 5);
 
         List<UUID> all = new ArrayList<>();
-        for (int p = 0; p < 3; p++) {
+        for (int p = 0; p < 5; p++) {
             all.addAll(page(p));
         }
 
@@ -109,7 +111,8 @@ class AdjusterQueuePagingTest {
         }
 
         assertThat(page(0)).containsExactlyElementsOf(ids.subList(0, size));
-        assertThat(page(1)).containsExactlyElementsOf(ids.subList(size, size + 3));
+        assertThat(page(1)).containsExactlyElementsOf(ids.subList(size, 2 * size));
+        assertThat(page(2)).containsExactlyElementsOf(ids.subList(2 * size, size + 3));
     }
 
     private List<UUID> storeListable(int count) {
