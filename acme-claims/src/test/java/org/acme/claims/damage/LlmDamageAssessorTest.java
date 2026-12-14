@@ -155,6 +155,16 @@ class LlmDamageAssessorTest {
     }
 
     @Test
+    void rejectsANullPhotoWithoutCallingTheModel() {
+        DamageAssessor assessor = assessor(() -> HAIL);
+        List<Document> photos = photos(2);
+        photos.add(null);
+
+        assertThatThrownBy(() -> assessor.assess(CLAIM, DESCRIPTION, photos)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(model.requests()).isEmpty();
+    }
+
+    @Test
     void acceptsPngPhotos() {
         List<Document> photos = List.of(new Document("DOC-IMG-9", "image/png", new byte[] {1, 2, 3}));
 
