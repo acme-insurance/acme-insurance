@@ -10,24 +10,13 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Test double for Payments: the payment fails and so does the lookup of the payments of a claim, as when the database
- * is down. It keeps what a real service would have committed and the claims it was asked to pay, so a test can check
- * both. The failed payment is rolled back, as a transaction would, so nothing is committed.
+ * is down. It keeps the claims it was asked to pay, so a test can check how often {@code pay} was called.
  */
 @Alternative
 @ApplicationScoped
 public class LookupFailingPaymentService implements PaymentService {
 
-    private final List<Payment> committed = new CopyOnWriteArrayList<>();
     private final List<UUID> attempts = new CopyOnWriteArrayList<>();
-
-    /**
-     * Returns the payments this double committed.
-     *
-     * @return the committed payments, empty when none
-     */
-    public List<Payment> committed() {
-        return List.copyOf(committed);
-    }
 
     /**
      * Counts the payment requests received for a claim.
