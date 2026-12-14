@@ -2,6 +2,7 @@ package org.acme.crm;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
+import org.acme.crm.retention.RetentionTaskCreator;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -12,6 +13,12 @@ import java.util.UUID;
  */
 @ApplicationScoped
 public class DecidedClaimRecorder {
+
+    private final RetentionTaskCreator retention;
+
+    public DecidedClaimRecorder(RetentionTaskCreator retention) {
+        this.retention = retention;
+    }
 
     /**
      * Stores one decided claim, unless a message with the same outbox id was already stored.
@@ -38,6 +45,9 @@ public class DecidedClaimRecorder {
         interaction.outcome = outcome;
         interaction.decidedAt = decidedAt;
         interaction.persist();
+        if (outcome == InteractionOutcome.REJECTED) {
+            retention.openIfAtRisk(customerId, claimId);
+        }
         return true;
     }
 

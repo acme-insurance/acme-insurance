@@ -40,6 +40,16 @@ public class RetentionTaskEntity extends PanacheEntity {
      * @return the open tasks, empty if there is none
      */
     public static List<RetentionTaskEntity> listOpen() {
-        throw new UnsupportedOperationException("Not implemented yet");
+        return list("status = ?1 order by createdAt", RetentionTaskStatus.OPEN);
+    }
+
+    /**
+     * Tells whether a task exists for a claim.
+     *
+     * @param claimId the claim id
+     * @return true if a task exists
+     */
+    public static boolean existsByClaimId(UUID claimId) {
+        return count("claimId", claimId) > 0;
     }
 }
