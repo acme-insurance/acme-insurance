@@ -47,6 +47,6 @@ public class LossEntity extends PanacheEntity {
      * @return the loss, or empty when none is stored
      */
     public static Optional<LossEntity> findByOutboxId(String outboxId) {
-        throw new UnsupportedOperationException();
+        return find("outboxId", outboxId).firstResultOptional();
     }
 }

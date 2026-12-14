@@ -23,7 +23,7 @@ class Losses {
 
     @Transactional
     boolean hasOutboxId(String outboxId) {
-        return LossEntity.findByOutboxId(outboxId) != null;
+        return LossEntity.findByOutboxId(outboxId).isPresent();
     }
 
     @Transactional
