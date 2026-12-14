@@ -8,6 +8,8 @@ import jakarta.inject.Inject;
 import org.acme.audit.AuditLog;
 import org.acme.claims.AssessmentSteps;
 import org.acme.claims.llm.LlmConfig;
+import org.acme.claims.llm.TokenUsageDetails;
+import org.acme.claims.llm.TokenUsageScope;
 import org.acme.promptversion.PromptVersions;
 import tools.jackson.databind.ObjectMapper;
 
@@ -21,7 +23,8 @@ public class LlmFraudScorer implements FraudScorer {
     private static final String ACTOR = "FraudAgent";
     private static final String ACTION = "agent-call";
 
-    private record Details(String model, String promptVersion, FraudCase input, Object output, long durationMs) {
+    private record Details(String model, String promptVersion, FraudCase input, Object output, long durationMs,
+            TokenUsageDetails tokenUsage) {
     }
 
     private final FraudAgent agent;
@@ -52,15 +55,17 @@ public class LlmFraudScorer implements FraudScorer {
     @Override
     public FraudAssessment score(UUID claimId, FraudCase fraudCase) {
         long start = System.nanoTime();
-        FraudAssessment assessment;
-        try {
-            assessment = call(fraudCase);
-        } catch (RuntimeException e) {
-            audit(claimId, fraudCase, AssessmentSteps.reason(AssessmentSteps.FRAUD), start);
-            throw e;
+        try (TokenUsageScope tokens = TokenUsageScope.open()) {
+            FraudAssessment assessment;
+            try {
+                assessment = call(fraudCase);
+            } catch (RuntimeException e) {
+                audit(claimId, fraudCase, AssessmentSteps.reason(AssessmentSteps.FRAUD), start, tokens.usage());
+                throw e;
+            }
+            audit(claimId, fraudCase, AssessmentSteps.toStep(assessment), start, tokens.usage());
+            return assessment;
         }
-        audit(claimId, fraudCase, AssessmentSteps.toStep(assessment), start);
-        return assessment;
     }
 
     private FraudAssessment call(FraudCase fraudCase) {
@@ -74,11 +79,12 @@ public class LlmFraudScorer implements FraudScorer {
     /**
      * Records the call. The exception of a failed write carries no message of the model or of the log.
      */
-    private void audit(UUID claimId, FraudCase fraudCase, Object output, long startNanos) {
+    private void audit(UUID claimId, FraudCase fraudCase, Object output, long startNanos,
+            TokenUsageDetails tokenUsage) {
         try {
             long durationMs = Duration.ofNanos(System.nanoTime() - startNanos).toMillis();
             String details = mapper.writeValueAsString(new Details(config.modelName(),
-                    promptVersions.of(FraudAgent.class), fraudCase, output, durationMs));
+                    promptVersions.of(FraudAgent.class), fraudCase, output, durationMs, tokenUsage));
             auditLog.record(claimId.toString(), ACTOR, ACTION, details);
         } catch (RuntimeException e) {
             throw new FraudScoringException("The fraud call could not be recorded in the audit log");

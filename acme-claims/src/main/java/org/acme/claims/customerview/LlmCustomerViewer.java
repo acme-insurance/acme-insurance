@@ -13,6 +13,8 @@ import jakarta.inject.Inject;
 import org.acme.audit.AuditLog;
 import org.acme.claims.AssessmentSteps;
 import org.acme.claims.llm.LlmConfig;
+import org.acme.claims.llm.TokenUsageDetails;
+import org.acme.claims.llm.TokenUsageScope;
 import org.acme.claims.policy.Customer;
 import org.acme.claims.policy.Policy;
 import org.acme.claims.policy.PolicyService;
@@ -31,7 +33,8 @@ public class LlmCustomerViewer implements CustomerViewer {
     private static final String ACTOR = "CustomerViewAgent";
     private static final String ACTION = "agent-call";
 
-    private record Details(String model, String promptVersion, CustomerFacts input, Object output, long durationMs) {
+    private record Details(String model, String promptVersion, CustomerFacts input, Object output, long durationMs,
+            TokenUsageDetails tokenUsage) {
     }
 
     private final PolicyService policyService;
@@ -78,17 +81,19 @@ public class LlmCustomerViewer implements CustomerViewer {
 
         CustomerFacts facts = facts(policies, tenureYears, today);
         long start = System.nanoTime();
-        CustomerAssessment assessment;
-        try {
-            assessment = call(facts);
-        } catch (RuntimeException e) {
-            audit(claimId, facts, AssessmentSteps.reason(AssessmentSteps.CUSTOMER), start);
-            throw e;
+        try (TokenUsageScope tokens = TokenUsageScope.open()) {
+            CustomerAssessment assessment;
+            try {
+                assessment = call(facts);
+            } catch (RuntimeException e) {
+                audit(claimId, facts, AssessmentSteps.reason(AssessmentSteps.CUSTOMER), start, tokens.usage());
+                throw e;
+            }
+            CustomerView view = new CustomerView(customerId, products, tenureYears, assessment.valueTier(),
+                    assessment.retentionRisk(), assessment.summary());
+            audit(claimId, facts, AssessmentSteps.toStep(view), start, tokens.usage());
+            return Optional.of(view);
         }
-        CustomerView view = new CustomerView(customerId, products, tenureYears, assessment.valueTier(),
-                assessment.retentionRisk(), assessment.summary());
-        audit(claimId, facts, AssessmentSteps.toStep(view), start);
-        return Optional.of(view);
     }
 
     private CustomerAssessment call(CustomerFacts facts) {
@@ -102,11 +107,12 @@ public class LlmCustomerViewer implements CustomerViewer {
     /**
      * Records the call. The exception of a failed write carries no message of the model or of the log.
      */
-    private void audit(UUID claimId, CustomerFacts facts, Object output, long startNanos) {
+    private void audit(UUID claimId, CustomerFacts facts, Object output, long startNanos,
+            TokenUsageDetails tokenUsage) {
         try {
             long durationMs = Duration.ofNanos(System.nanoTime() - startNanos).toMillis();
             String details = mapper.writeValueAsString(new Details(config.modelName(),
-                    promptVersions.of(CustomerViewAgent.class), facts, output, durationMs));
+                    promptVersions.of(CustomerViewAgent.class), facts, output, durationMs, tokenUsage));
             auditLog.record(claimId.toString(), ACTOR, ACTION, details);
         } catch (RuntimeException e) {
             throw new CustomerViewException("The customer view call could not be recorded in the audit log");

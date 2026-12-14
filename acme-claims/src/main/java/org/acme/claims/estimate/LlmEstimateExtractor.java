@@ -11,6 +11,8 @@ import jakarta.inject.Inject;
 import org.acme.audit.AuditLog;
 import org.acme.claims.AssessmentSteps;
 import org.acme.claims.llm.LlmConfig;
+import org.acme.claims.llm.TokenUsageDetails;
+import org.acme.claims.llm.TokenUsageScope;
 import org.acme.promptversion.PromptVersions;
 import tools.jackson.databind.ObjectMapper;
 
@@ -29,7 +31,8 @@ public class LlmEstimateExtractor implements EstimateExtractor {
     private record Input(String text) {
     }
 
-    private record Details(String model, String promptVersion, Input input, Object output, long durationMs) {
+    private record Details(String model, String promptVersion, Input input, Object output, long durationMs,
+            TokenUsageDetails tokenUsage) {
     }
 
     private final EstimateAgent agent;
@@ -63,28 +66,32 @@ public class LlmEstimateExtractor implements EstimateExtractor {
             throw new EstimateExtractionException("The estimate text is null or blank");
         }
         long start = System.nanoTime();
-        ExtractedEstimate estimate;
-        try {
-            estimate = map(callAgent(estimateText));
-        } catch (RuntimeException e) {
-            audit(claimId, estimateText, AssessmentSteps.reason(AssessmentSteps.ESTIMATE), start);
-            if (e instanceof EstimateExtractionException) {
-                throw e;
+        try (TokenUsageScope tokens = TokenUsageScope.open()) {
+            ExtractedEstimate estimate;
+            try {
+                estimate = map(callAgent(estimateText));
+            } catch (RuntimeException e) {
+                audit(claimId, estimateText, AssessmentSteps.reason(AssessmentSteps.ESTIMATE), start,
+                        tokens.usage());
+                if (e instanceof EstimateExtractionException) {
+                    throw e;
+                }
+                throw new EstimateExtractionException("The model answer cannot be mapped to an estimate", e);
             }
-            throw new EstimateExtractionException("The model answer cannot be mapped to an estimate", e);
+            audit(claimId, estimateText, AssessmentSteps.toStep(estimate), start, tokens.usage());
+            return estimate;
         }
-        audit(claimId, estimateText, AssessmentSteps.toStep(estimate), start);
-        return estimate;
     }
 
     /**
      * Records the call. The exception of a failed write carries no message of the model or of the log.
      */
-    private void audit(UUID claimId, String estimateText, Object output, long startNanos) {
+    private void audit(UUID claimId, String estimateText, Object output, long startNanos,
+            TokenUsageDetails tokenUsage) {
         try {
             long durationMs = Duration.ofNanos(System.nanoTime() - startNanos).toMillis();
             String details = mapper.writeValueAsString(new Details(config.modelName(),
-                    promptVersions.of(EstimateAgent.class), new Input(estimateText), output, durationMs));
+                    promptVersions.of(EstimateAgent.class), new Input(estimateText), output, durationMs, tokenUsage));
             auditLog.record(claimId.toString(), ACTOR, ACTION, details);
         } catch (RuntimeException e) {
             throw new EstimateExtractionException("The estimate call could not be recorded in the audit log");
