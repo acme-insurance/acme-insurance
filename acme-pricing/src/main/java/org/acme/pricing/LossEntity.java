@@ -2,6 +2,7 @@ package org.acme.pricing;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 import io.quarkus.hibernate.orm.panache.PanacheEntity;
@@ -43,9 +44,9 @@ public class LossEntity extends PanacheEntity {
      * Finds the loss stored for an outbox id.
      *
      * @param outboxId the {@code outbox-id} header of the message
-     * @return the loss, or null when none is stored
+     * @return the loss, or empty when none is stored
      */
-    public static LossEntity findByOutboxId(String outboxId) {
-        return find("outboxId", outboxId).firstResult();
+    public static Optional<LossEntity> findByOutboxId(String outboxId) {
+        return find("outboxId", outboxId).firstResultOptional();
     }
 }

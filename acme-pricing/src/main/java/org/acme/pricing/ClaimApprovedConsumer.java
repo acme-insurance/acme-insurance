@@ -48,7 +48,7 @@ public class ClaimApprovedConsumer {
     public void consume(ConsumerRecord<String, String> record) {
         String outboxId = outboxId(record);
         ClaimApproved event = parse(record.value());
-        if (LossEntity.findByOutboxId(outboxId) != null) {
+        if (LossEntity.findByOutboxId(outboxId).isPresent()) {
             LOG.debugf("Message %s already stored, skipped", outboxId);
             return;
         }
