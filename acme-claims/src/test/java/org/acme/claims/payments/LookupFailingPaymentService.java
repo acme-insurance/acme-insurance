@@ -40,7 +40,7 @@ public class LookupFailingPaymentService implements PaymentService {
     }
 
     @Override
-    public boolean pay(String outboxId, UUID claimId, BigDecimal amount, String currency) {
+    public boolean pay(String outboxId, UUID claimId, String policyNumber, BigDecimal amount, String currency) {
         attempts.add(claimId);
         throw new IllegalStateException("Payments cannot process the payment");
     }

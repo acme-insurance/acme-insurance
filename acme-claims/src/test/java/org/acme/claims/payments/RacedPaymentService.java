@@ -21,8 +21,8 @@ public class RacedPaymentService implements PaymentService {
     }
 
     @Override
-    public boolean pay(String outboxId, UUID claimId, BigDecimal amount, String currency) {
-        delegate.pay(outboxId, claimId, amount, currency);
+    public boolean pay(String outboxId, UUID claimId, String policyNumber, BigDecimal amount, String currency) {
+        delegate.pay(outboxId, claimId, policyNumber, amount, currency);
         throw new IllegalStateException("Unique constraint violated by a concurrent delivery");
     }
 

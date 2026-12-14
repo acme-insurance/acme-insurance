@@ -11,6 +11,10 @@ import java.util.UUID;
  * @param amount  the amount paid
  * @param currency the ISO 4217 currency code of the amount
  * @param paidAt  when the payment was recorded
+ * @param status  the bank's answer
+ * @param rejectionReason why the bank rejected the payment, null when it is paid
+ * @param attempts how many times the payment was tried, 1 when it is recorded
  */
-public record Payment(UUID claimId, BigDecimal amount, String currency, Instant paidAt) {
+public record Payment(UUID claimId, BigDecimal amount, String currency, Instant paidAt,
+        PaymentStatus status, RejectionReason rejectionReason, int attempts) {
 }
