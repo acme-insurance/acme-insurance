@@ -25,7 +25,8 @@ Read [README.md](README.md) first: it describes Acme, its applications, the end-
 
 - Imperative code on virtual threads (`@RunOnVirtualThread`). No Mutiny/reactive pipelines in application code. Never block the event loop.
 - To run work on a virtual thread yourself, inject the Quarkus virtual-thread executor (`@VirtualThreads ExecutorService`, see https://quarkus.io/guides/virtual-threads/#inject-the-virtual-thread-executor). Never use `Thread.ofVirtual()`, `Thread.startVirtualThread()` or `Executors.newVirtualThreadPerTaskExecutor()`.
-- CDI: constructor injection, `@ApplicationScoped` rather than `@Singleton`, never `new` a CDI bean.
+- CDI: `@ApplicationScoped` rather than `@Singleton`, never `new` a CDI bean.
+- Use constructor injection whenever possible: every dependency, including `@ConfigMapping` interfaces, `@Channel` emitters, `@VirtualThreads ExecutorService` and `Instance<T>`, is a constructor parameter held in a `private final` field. No `@Inject` on fields or setters, and no `@ConfigProperty` fields, in `src/main`. `@Inject` on the constructor is optional when the class has only one. Exceptions: test classes (`@QuarkusTest`), where JUnit creates the instance and `@Inject` fields are the norm; and a dependency cycle between two beans, which you break by redesigning, or else with `Instance<T>` taken through the constructor.
 - Configuration through `@ConfigMapping` under an `acme.*` prefix. No hard-coded URLs, ports or credentials.
 - Javadoc comments always use the multi-line form (`/**`, then ` * text`, then ` */`), even for one line.
 - Records for value objects, events and DTOs. Return empty collections, never `null`. `Optional` only as a return type.
