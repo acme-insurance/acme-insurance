@@ -38,7 +38,8 @@ public class StuckAssessmentRecovery {
      * Starts the assessment of every claim in {@code REGISTERED} since longer than the configured timeout, counted
      * from its registration. The assessor moves the claim with a conditional update, so when several runs meet on a
      * claim only one assesses it. A claim whose start throws stays {@code REGISTERED} for the next run; the claim id
-     * and the exception class are logged, never the message. Then fails every claim in {@code ASSESSING} since longer than the configured timeout. Each claim is failed in its
+     * and the exception class are logged, never the message. Then fails every claim in {@code ASSESSING} since longer than the configured timeout, or with no
+     * {@code assessingSince} (set before that column existed). Each claim is failed in its
      * own transaction, so one failure does not stop the others. A claim that finished meanwhile is left alone.
      */
     @Scheduled(every = "{acme.claims.recovery-interval}", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
@@ -76,7 +77,7 @@ public class StuckAssessmentRecovery {
     private void fail(UUID id) {
         ClaimEntity claim = ClaimEntity.findById(id);
         if (claim == null || claim.status != ClaimStatus.ASSESSING
-                || !claim.assessingSince.isBefore(clock.instant().minus(config.assessmentTimeout()))) {
+                || (claim.assessingSince != null && !claim.assessingSince.isBefore(clock.instant().minus(config.assessmentTimeout())))) {
             return;
         }
         claim.status = ClaimStatus.ASSESSMENT_FAILED;
