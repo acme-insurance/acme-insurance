@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.acme.api.pricing.LossResponse;
 
 import io.smallrye.common.annotation.RunOnVirtualThread;
+import jakarta.transaction.Transactional;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -24,7 +25,10 @@ public class LossResource {
      * @return the losses of the claim, empty when the claim has none
      */
     @GET
+    @Transactional
     public List<LossResponse> losses(@PathParam("claimId") UUID claimId) {
-        throw new UnsupportedOperationException();
+        return LossEntity.findByClaimId(claimId).stream()
+                .map(loss -> new LossResponse(loss.claimId, loss.amount, loss.currency, loss.approvedAt))
+                .toList();
     }
 }
