@@ -1,0 +1,17 @@
+package org.acme.crm.retention;
+
+import io.smallrye.config.ConfigMapping;
+import io.smallrye.config.WithDefault;
+
+/**
+ * Configuration of the retention tasks.
+ */
+@ConfigMapping(prefix = "acme.crm")
+public interface RetentionConfig {
+
+    /**
+     * Minimum number of active policies a customer needs for a rejected claim to create a retention task.
+     */
+    @WithDefault("2")
+    int retentionMinPolicies();
+}
