@@ -17,7 +17,7 @@ public interface PaymentService {
      * @param policyNumber the policy of the claim
      * @param amount   the amount to pay
      * @param currency the ISO 4217 currency code of the amount
-     * @return true if a payment was recorded, false if the request was a duplicate
+     * @return true if a payment was recorded (paid or rejected by the bank), false if the request was a duplicate
      */
     boolean pay(String outboxId, UUID claimId, String policyNumber, BigDecimal amount, String currency);
 

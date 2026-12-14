@@ -3,6 +3,8 @@ package org.acme.claims.payments;
 import io.quarkus.hibernate.orm.panache.PanacheEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
@@ -28,6 +30,17 @@ public class PaymentEntity extends PanacheEntity {
 
     @Column(nullable = false, updatable = false)
     public Instant paidAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, updatable = false, length = 16)
+    public PaymentStatus status;
+
+    @Enumerated(EnumType.STRING)
+    @Column(updatable = false, length = 32)
+    public RejectionReason rejectionReason;
+
+    @Column(nullable = false, updatable = false)
+    public int attempts;
 
     /**
      * Lists the payments of a claim.
