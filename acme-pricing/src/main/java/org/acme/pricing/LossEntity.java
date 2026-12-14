@@ -51,19 +51,30 @@ public class LossEntity extends PanacheEntity {
     }
 
     /**
-     * Stores this loss unless a loss is already stored for its outbox id. A transaction-level lock on the outbox id
-     * makes the check and the insert atomic: a second delivery of the same message waits for the first to commit,
-     * then sees its loss and stores nothing. Must run inside a transaction.
+     * Stores this loss unless a loss is already stored for its outbox id. The insert itself is conflict-safe
+     * ({@code on conflict do nothing}), so two deliveries of the same message never raise a constraint violation,
+     * whatever their timing. Must run inside a transaction.
+     *
+     * <p>
+     * The id comes from the entity sequence directly. This is safe with Hibernate's pooled ids: a value taken here is
+     * never inside a range Hibernate hands out later.
      *
      * @return true when the loss was stored, false when the outbox id was already there
      */
     public boolean insertIfAbsent() {
-        getEntityManager().createNativeQuery("select pg_advisory_xact_lock(hashtext(:outboxId))")
-                .setParameter("outboxId", outboxId).getSingleResult();
-        if (findByOutboxId(outboxId).isPresent()) {
-            return false;
-        }
-        persist();
-        return true;
+        int inserted = getEntityManager().createNativeQuery("""
+                insert into loss (id, outbox_id, claimid, policynumber, customerid, amount, currency, approvedat)
+                values (nextval('loss_seq'), :outboxId, :claimId, :policyNumber, :customerId, :amount, :currency,
+                        :approvedAt)
+                on conflict (outbox_id) do nothing""")
+                .setParameter("outboxId", outboxId)
+                .setParameter("claimId", claimId)
+                .setParameter("policyNumber", policyNumber)
+                .setParameter("customerId", customerId)
+                .setParameter("amount", amount)
+                .setParameter("currency", currency)
+                .setParameter("approvedAt", approvedAt)
+                .executeUpdate();
+        return inserted > 0;
     }
 }

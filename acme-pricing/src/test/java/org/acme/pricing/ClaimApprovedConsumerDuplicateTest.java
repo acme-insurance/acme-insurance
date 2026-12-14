@@ -76,9 +76,9 @@ class ClaimApprovedConsumerDuplicateTest {
 
     @Test
     void ac3SkipsAnInsertRejectedByTheUniqueConstraint() {
-        // The same outbox-id with another claim: the insert meets the constraint and must be skipped, not failed.
-        consumer.consume(record("outbox-conflict", claimJson(UUID.randomUUID())));
-        consumer.consume(record("outbox-conflict", claimJson(UUID.randomUUID())));
+        // No pre-check can help here: the insert goes straight at a row that already holds the outbox-id.
+        assertThat(losses.insertIfAbsent("outbox-conflict", UUID.randomUUID())).isTrue();
+        assertThat(losses.insertIfAbsent("outbox-conflict", UUID.randomUUID())).isFalse();
 
         assertThat(losses.countByOutboxId("outbox-conflict")).isEqualTo(1);
     }
