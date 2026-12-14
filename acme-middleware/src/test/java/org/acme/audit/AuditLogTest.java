@@ -3,6 +3,7 @@ package org.acme.audit;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 
@@ -39,9 +40,9 @@ class AuditLogTest {
         assertThat(auditLog.entriesOf(a)).extracting(AuditEntry::subject, AuditEntry::actor, AuditEntry::action,
                 AuditEntry::details)
                 .containsExactly(
-                        org.assertj.core.groups.Tuple.tuple(a, "FraudAgent", "fraud", "{\"score\":1}"),
-                        org.assertj.core.groups.Tuple.tuple(a, "FraudAgent", "decision", "{\"score\":2}"),
-                        org.assertj.core.groups.Tuple.tuple(a, "Jane Doe", "approval", "{\"approved\":true}"));
+                        Tuple.tuple(a, "FraudAgent", "fraud", "{\"score\":1}"),
+                        Tuple.tuple(a, "FraudAgent", "decision", "{\"score\":2}"),
+                        Tuple.tuple(a, "Jane Doe", "approval", "{\"approved\":true}"));
         assertThat(auditLog.entriesOf(a)).extracting(AuditEntry::recordedAt)
                 .allSatisfy(time -> assertThat(time).isBetween(before.minusSeconds(1), after.plusSeconds(1)));
         assertThat(auditLog.entriesOf(b)).hasSize(1);
@@ -113,14 +114,15 @@ class AuditLogTest {
 
     @RepeatedTest(2)
     void aSubjectActorAndActionOfExactly200CharactersAreStored() {
-        String subject = "s".repeat(200);
+        String subject = "s".repeat(200 - 36) + UUID.randomUUID();
         String actor = "a".repeat(200);
         String action = "c".repeat(200);
+        assertThat(subject).hasSize(200);
 
         auditLog.record(subject, actor, action, "{}");
 
         assertThat(auditLog.entriesOf(subject)).extracting(AuditEntry::actor, AuditEntry::action)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple(actor, action));
+                .containsExactly(Tuple.tuple(actor, action));
     }
 
     @Test
