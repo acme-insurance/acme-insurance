@@ -7,15 +7,19 @@ import java.util.function.Supplier;
 
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.listener.ChatModelListener;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.output.TokenUsage;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
 
 /**
- * Test double that replaces the OpenAI chat model: it never leaves the JVM. Tests can program the answer and read
- * the requests it received.
+ * Test double that replaces the OpenAI chat model: it never leaves the JVM. Tests can program the answer and the reported token
+ * usage, and read the requests it received. It calls the chat model listeners of the application, like a real model.
  */
 @Alternative
 @Priority(1)
@@ -30,6 +34,20 @@ public class StubChatModel implements ChatModel {
     private final List<ChatRequest> requests = new CopyOnWriteArrayList<>();
 
     private volatile Function<ChatRequest, String> answer = request -> ANSWER;
+
+    private volatile TokenUsage tokenUsage;
+
+    private final List<ChatModelListener> listeners;
+
+    /**
+     * Creates the stub.
+     *
+     * @param listeners the chat model listeners of the application
+     */
+    @Inject
+    public StubChatModel(Instance<ChatModelListener> listeners) {
+        this.listeners = listeners.stream().toList();
+    }
 
     /**
      * Sets how the stub answers the following requests.
@@ -47,6 +65,16 @@ public class StubChatModel implements ChatModel {
      */
     public void answerWith(Supplier<String> answer) {
         this.answer = request -> answer.get();
+    }
+
+    /**
+     * Makes the stub report a token usage with every answer. Without it, the answers carry no token usage.
+     *
+     * @param inputTokens the input tokens reported per answer
+     * @param outputTokens the output tokens reported per answer
+     */
+    public void reportTokens(int inputTokens, int outputTokens) {
+        this.tokenUsage = new TokenUsage(inputTokens, outputTokens);
     }
 
     /**
@@ -72,12 +100,18 @@ public class StubChatModel implements ChatModel {
      */
     public void reset() {
         answer = request -> ANSWER;
+        tokenUsage = null;
         requests.clear();
+    }
+
+    @Override
+    public List<ChatModelListener> listeners() {
+        return listeners;
     }
 
     @Override
     public ChatResponse doChat(ChatRequest request) {
         requests.add(request);
-        return ChatResponse.builder().aiMessage(AiMessage.from(answer.apply(request))).build();
+        return ChatResponse.builder().aiMessage(AiMessage.from(answer.apply(request))).tokenUsage(tokenUsage).build();
     }
 }
