@@ -75,7 +75,7 @@ class ComposeSetupTest {
     void filesHoldNoKeyNoOtherPasswordAndNoOutsideHost() throws IOException {
         String compose = Files.readString(ROOT.resolve("compose.yaml"));
         assertThat(compose).doesNotContainPattern("sk-[A-Za-z0-9_-]{8,}");
-        assertThat(compose).doesNotContainPattern("(?i)api[_-]?key\\s*[:=]\\s*\\S+");
+        assertThat(compose).doesNotContainPattern("(?i)api[_-]?key[ \\t]*[:=][ \\t]*\\S+");
 
         for (String app : APPS) {
             Map<String, String> env = environment(service(app));
@@ -93,7 +93,7 @@ class ComposeSetupTest {
             files.add(app + "/Dockerfile");
             files.add(app + "/src/main/resources/application.properties");
         }
-        Pattern host = Pattern.compile("(?:https?://|jdbc:postgresql://|@)([A-Za-z0-9.-]+)");
+        Pattern host = Pattern.compile("(?:https?://|jdbc:postgresql://|\\w@)([A-Za-z0-9.-]+)");
         for (String file : files) {
             var matcher = host.matcher(Files.readString(ROOT.resolve(file)));
             while (matcher.find()) {

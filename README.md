@@ -103,4 +103,11 @@ export OPENAI_API_KEY=...
 ```
 
 - **Dev mode**: run `mvn quarkus:dev` in an application module. Dev Services start Kafka, PostgreSQL and Redis automatically (Docker or Podman required).
-- **"Prod"**: run the applications and their infrastructure with Docker Compose.
+- **"Prod"**: run the applications and their infrastructure with Docker Compose. Build the JVM packages, then start the stack with `OPENAI_API_KEY` set in your shell:
+
+  ```shell
+  mvn package
+  docker compose up -d
+  ```
+
+  Claims, Pricing and CRM listen on ports 8080, 8085 and 8090. Each has its own PostgreSQL database and keeps its data across restarts.
