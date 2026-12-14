@@ -3,6 +3,7 @@ package org.acme.audit;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;
@@ -110,7 +111,7 @@ class AuditLogTest {
         assertThat(auditLog.entriesOf(longSubject)).isEmpty();
     }
 
-    @Test
+    @RepeatedTest(2)
     void aSubjectActorAndActionOfExactly200CharactersAreStored() {
         String subject = "s".repeat(200);
         String actor = "a".repeat(200);
