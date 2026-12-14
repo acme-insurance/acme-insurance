@@ -49,4 +49,32 @@ public class LossEntity extends PanacheEntity {
     public static Optional<LossEntity> findByOutboxId(String outboxId) {
         return find("outboxId", outboxId).firstResultOptional();
     }
+
+    /**
+     * Stores this loss unless a loss is already stored for its outbox id. The insert itself is conflict-safe
+     * ({@code on conflict do nothing}), so two deliveries of the same message never raise a constraint violation,
+     * whatever their timing. Must run inside a transaction.
+     *
+     * <p>
+     * The id comes from the entity sequence directly. This is safe with Hibernate's pooled ids: a value taken here is
+     * never inside a range Hibernate hands out later.
+     *
+     * @return true when the loss was stored, false when the outbox id was already there
+     */
+    public boolean insertIfAbsent() {
+        int inserted = getEntityManager().createNativeQuery("""
+                insert into loss (id, outbox_id, claimid, policynumber, customerid, amount, currency, approvedat)
+                values (nextval('loss_seq'), :outboxId, :claimId, :policyNumber, :customerId, :amount, :currency,
+                        :approvedAt)
+                on conflict (outbox_id) do nothing""")
+                .setParameter("outboxId", outboxId)
+                .setParameter("claimId", claimId)
+                .setParameter("policyNumber", policyNumber)
+                .setParameter("customerId", customerId)
+                .setParameter("amount", amount)
+                .setParameter("currency", currency)
+                .setParameter("approvedAt", approvedAt)
+                .executeUpdate();
+        return inserted > 0;
+    }
 }

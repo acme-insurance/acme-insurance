@@ -48,10 +48,6 @@ public class ClaimApprovedConsumer {
     public void consume(ConsumerRecord<String, String> record) {
         String outboxId = outboxId(record);
         ClaimApproved event = parse(record.value());
-        if (LossEntity.findByOutboxId(outboxId).isPresent()) {
-            LOG.debugf("Message %s already stored, skipped", outboxId);
-            return;
-        }
         LossEntity loss = new LossEntity();
         loss.outboxId = outboxId;
         loss.claimId = event.claimId();
@@ -60,7 +56,9 @@ public class ClaimApprovedConsumer {
         loss.amount = event.amount();
         loss.currency = event.currency();
         loss.approvedAt = event.approvedAt();
-        loss.persist();
+        if (!loss.insertIfAbsent()) {
+            LOG.debugf("Message %s already stored, skipped", outboxId);
+        }
     }
 
     private static String outboxId(ConsumerRecord<String, String> record) {

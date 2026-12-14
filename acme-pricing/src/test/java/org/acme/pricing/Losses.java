@@ -1,6 +1,9 @@
 package org.acme.pricing;
 
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
@@ -29,5 +32,18 @@ class Losses {
     @Transactional
     long countByOutboxId(String outboxId) {
         return LossEntity.count("outboxId", outboxId);
+    }
+
+    @Transactional
+    boolean insertIfAbsent(String outboxId, UUID claimId) {
+        LossEntity loss = new LossEntity();
+        loss.outboxId = outboxId;
+        loss.claimId = claimId;
+        loss.policyNumber = "CAR-2024-0042";
+        loss.customerId = "CUST-1001";
+        loss.amount = new BigDecimal("4800.00");
+        loss.currency = "EUR";
+        loss.approvedAt = Instant.parse("2026-12-10T10:15:30Z");
+        return loss.insertIfAbsent();
     }
 }
