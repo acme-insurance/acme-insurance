@@ -8,6 +8,7 @@ import jakarta.persistence.Entity;
 import org.acme.api.claims.AuditEntryResponse;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
+import org.acme.api.claims.PaymentResponse;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.IncidentType;
 import org.jboss.resteasy.reactive.RestResponse;
@@ -175,10 +176,10 @@ class ClaimResourceTest {
             }
             if (List.class.isAssignableFrom(returned)) {
                 returned = (Class<?>) ((ParameterizedType) method.getGenericReturnType()).getActualTypeArguments()[0];
-                assertThat(returned).as(method.getName()).isEqualTo(AuditEntryResponse.class);
+                assertThat(returned).as(method.getName()).isIn(AuditEntryResponse.class, PaymentResponse.class);
             }
             assertThat(returned.isAnnotationPresent(Entity.class)).as(method.getName()).isFalse();
-            if (!returned.equals(AuditEntryResponse.class)) {
+            if (!returned.equals(AuditEntryResponse.class) && !returned.equals(PaymentResponse.class)) {
                 assertThat(returned).isEqualTo(ClaimResponse.class);
             }
         }

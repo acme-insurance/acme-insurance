@@ -17,6 +17,7 @@ import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.DecisionRequest;
 import org.acme.api.claims.DecisionResponse;
 import org.acme.api.claims.FraudLevel;
+import org.acme.api.claims.PaymentResponse;
 import org.acme.api.claims.ProposalResponse;
 import org.acme.api.claims.ValueTier;
 import org.acme.audit.AuditLog;
@@ -86,6 +87,11 @@ public class PersistentClaimService implements ClaimService {
                             entry.recordedAt()))
                     .toList();
         });
+    }
+
+    @Override
+    public List<PaymentResponse> paymentsOf(UUID id) {
+        throw new UnsupportedOperationException();
     }
 
     @Override

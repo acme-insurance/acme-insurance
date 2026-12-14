@@ -5,6 +5,7 @@ import org.acme.api.claims.AuditEntryResponse;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.DecisionRequest;
+import org.acme.api.claims.PaymentResponse;
 
 import java.util.List;
 import java.util.Optional;
@@ -48,4 +49,13 @@ public interface ClaimService {
      * @throws jakarta.ws.rs.NotFoundException when the claim does not exist
      */
     List<AuditEntryResponse> auditTrail(UUID id);
+
+    /**
+     * Lists the payments recorded for a claim.
+     *
+     * @param id the claim id
+     * @return the payments, empty when the claim is not paid
+     * @throws jakarta.ws.rs.NotFoundException when the claim does not exist
+     */
+    List<PaymentResponse> paymentsOf(UUID id);
 }

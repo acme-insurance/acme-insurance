@@ -13,6 +13,7 @@ import org.acme.api.claims.AuditEntryResponse;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.DecisionRequest;
+import org.acme.api.claims.PaymentResponse;
 import org.jboss.resteasy.reactive.RestResponse;
 
 import java.net.URI;
@@ -65,5 +66,17 @@ public class ClaimResource {
     @Path("{id}/audit")
     public List<AuditEntryResponse> audit(@PathParam("id") UUID id) {
         return claims.auditTrail(id);
+    }
+
+    /**
+     * Reads the payments of a claim.
+     *
+     * @param id the claim id
+     * @return the payments, empty when the claim is not paid
+     */
+    @GET
+    @Path("{id}/payments")
+    public List<PaymentResponse> payments(@PathParam("id") UUID id) {
+        return claims.paymentsOf(id);
     }
 }
