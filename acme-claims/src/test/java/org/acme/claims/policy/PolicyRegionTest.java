@@ -33,6 +33,27 @@ class PolicyRegionTest {
     }
 
     @Test
+    void ac1AnEmptyRegionFailsStartupAndNamesThePolicyNumber() {
+        assertThatThrownBy(() -> new FakePolicyService(config("sample/policies-with-empty-region.json"),
+                new ObjectMapper()))
+                .hasStackTraceContaining("CAR-EMPTY-REGION-1");
+    }
+
+    @Test
+    void ac1ABlankRegionFailsStartupAndNamesThePolicyNumber() {
+        assertThatThrownBy(() -> new FakePolicyService(config("sample/policies-with-blank-region.json"),
+                new ObjectMapper()))
+                .hasStackTraceContaining("CAR-BLANK-REGION-1");
+    }
+
+    @Test
+    void ac2ARegionOfFr69StartsAsBefore() {
+        FakePolicyService service = new FakePolicyService(config("sample/policies.json"), new ObjectMapper());
+
+        assertThat(service.findPolicy("CAR-2024-0042")).isPresent();
+    }
+
+    @Test
     void theSamplePoliciesAllHaveTheLyonRegion() {
         FakePolicyService service = new FakePolicyService(config("sample/policies.json"), new ObjectMapper());
 
