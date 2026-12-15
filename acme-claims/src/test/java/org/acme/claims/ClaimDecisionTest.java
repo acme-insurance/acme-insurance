@@ -10,6 +10,7 @@ import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.IncidentType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -21,6 +22,7 @@ import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 @QuarkusTest
 class ClaimDecisionTest {
@@ -80,6 +82,15 @@ class ClaimDecisionTest {
         ClaimResponse claim = read(id);
         assertThat(claim.status()).isEqualTo(status);
         assertThat(claim.decision()).isNull();
+    }
+
+    @RepeatedTest(20)
+    void ac3ApprovingAClaimThenCleaningUpNeverFails() {
+        UUID id = claimWithStatus(ClaimStatus.AWAITING_ADJUSTER);
+
+        post(id, approval()).statusCode(200);
+
+        assertThatCode(ClaimCleanup::deleteAll).doesNotThrowAnyException();
     }
 
     @Test
