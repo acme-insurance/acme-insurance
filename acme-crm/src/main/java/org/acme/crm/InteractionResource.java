@@ -1,9 +1,11 @@
 package org.acme.crm;
 
 import io.smallrye.common.annotation.RunOnVirtualThread;
+import jakarta.transaction.Transactional;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
+import org.acme.api.claims.ClaimOutcome;
 import org.acme.api.crm.InteractionResponse;
 
 import java.util.List;
@@ -24,6 +26,14 @@ public class InteractionResource {
      */
     @GET
     public List<InteractionResponse> interactions(@PathParam("id") UUID id) {
-        throw new UnsupportedOperationException();
+        return read(id);
+    }
+
+    @Transactional
+    List<InteractionResponse> read(UUID id) {
+        return InteractionEntity.listByClaimId(id).stream()
+                .map(interaction -> new InteractionResponse(interaction.claimId,
+                        ClaimOutcome.valueOf(interaction.outcome.name()), interaction.decidedAt))
+                .toList();
     }
 }
