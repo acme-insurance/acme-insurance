@@ -73,6 +73,6 @@ public class StubPolicyService implements PolicyService {
             return policy;
         }
         return new Policy(policy.number(), policy.customerId(), policy.type(), policy.startDate(), policy.endDate(),
-                policy.deductible(), policy.limit(), List.of(), policy.medicalNotes());
+                policy.deductible(), policy.limit(), List.of(), policy.region(), policy.medicalNotes());
     }
 }

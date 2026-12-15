@@ -22,7 +22,7 @@ class FraudCaseBuilderTest {
 
     private static Policy policy(LocalDate start, List<Coverage> coverages) {
         return new Policy("CAR-1", "C-1", PolicyType.CAR, start, start.plusYears(3), new BigDecimal("300"),
-                new BigDecimal("18000"), coverages, null);
+                new BigDecimal("18000"), coverages, "FR-69", null);
     }
 
     private static DamageAssessment damage(boolean consistent) {

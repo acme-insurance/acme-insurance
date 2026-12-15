@@ -41,7 +41,7 @@ class LlmCustomerViewerTest {
 
     private static Policy policy(String number, PolicyType type, String medicalNotes) {
         return new Policy(number, "C-1001", type, LocalDate.of(2019, 6, 1), LocalDate.of(2027, 5, 31),
-                java.math.BigDecimal.valueOf(123), java.math.BigDecimal.valueOf(987654), List.of(), medicalNotes);
+                java.math.BigDecimal.valueOf(123), java.math.BigDecimal.valueOf(987654), List.of(), "FR-69", medicalNotes);
     }
 
     private static final PolicyService POLICIES = new PolicyService() {
@@ -111,9 +111,9 @@ class LlmCustomerViewerTest {
         PolicyService policies = new PolicyService() {
             private final List<Policy> all = List.of(
                     new Policy("P-1", "C-1001", PolicyType.CAR, LocalDate.of(2020, 1, 1), LocalDate.of(2025, 1, 1),
-                            java.math.BigDecimal.ONE, java.math.BigDecimal.TEN, List.of(), null),
+                            java.math.BigDecimal.ONE, java.math.BigDecimal.TEN, List.of(), "FR-69", null),
                     new Policy("P-2", "C-1001", PolicyType.HOME, LocalDate.of(2027, 1, 1), LocalDate.of(2028, 1, 1),
-                            java.math.BigDecimal.ONE, java.math.BigDecimal.TEN, List.of(), null));
+                            java.math.BigDecimal.ONE, java.math.BigDecimal.TEN, List.of(), "FR-69", null));
 
             @Override
             public Optional<Policy> findPolicy(String policyNumber) {
