@@ -1,5 +1,7 @@
 package org.acme.claims;
 
+import io.quarkus.narayana.jta.QuarkusTransaction;
+
 /**
  * Test helper that removes every claim without a version check. Test helper.
  */
@@ -13,6 +15,6 @@ public final class ClaimCleanup {
      * time, so a delete that checks the version would fail at random.
      */
     public static void deleteAll() {
-        throw new UnsupportedOperationException("Not implemented yet");
+        QuarkusTransaction.requiringNew().run(() -> ClaimEntity.deleteAll());
     }
 }

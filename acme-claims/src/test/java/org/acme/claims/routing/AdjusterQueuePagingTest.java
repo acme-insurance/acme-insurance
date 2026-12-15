@@ -8,6 +8,7 @@ import org.acme.api.claims.AdjusterClaimResponse;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.IncidentType;
 import org.acme.claims.AdjusterQueueConfig;
+import org.acme.claims.ClaimCleanup;
 import org.acme.claims.ClaimEntity;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,8 +45,7 @@ class AdjusterQueuePagingTest {
     @BeforeEach
     @AfterEach
     void clean() {
-        QuarkusTransaction.requiringNew().run(() ->
-                ClaimEntity.<ClaimEntity>listAll().forEach(ClaimEntity::delete));
+        ClaimCleanup.deleteAll();
     }
 
     private static UUID store(Instant registeredAt, String proposalJson) {

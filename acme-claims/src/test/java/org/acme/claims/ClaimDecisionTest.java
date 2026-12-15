@@ -30,8 +30,7 @@ class ClaimDecisionTest {
     @BeforeEach
     @AfterEach
     void clean() {
-        QuarkusTransaction.requiringNew().run(() ->
-                ClaimEntity.<ClaimEntity>listAll().forEach(ClaimEntity::delete));
+        ClaimCleanup.deleteAll();
     }
 
     private static UUID claimWithStatus(ClaimStatus status) {

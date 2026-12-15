@@ -5,6 +5,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import org.acme.api.claims.AdjusterClaimResponse;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.IncidentType;
+import org.acme.claims.ClaimCleanup;
 import org.acme.claims.ClaimEntity;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -69,8 +70,7 @@ class AdjusterQueueMissingProposalWarningTest {
     }
 
     private static void clean() {
-        QuarkusTransaction.requiringNew().run(() ->
-                ClaimEntity.<ClaimEntity>listAll().forEach(ClaimEntity::delete));
+        ClaimCleanup.deleteAll();
     }
 
     private static UUID store(String proposalJson, Instant registeredAt) {

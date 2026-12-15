@@ -12,6 +12,7 @@ import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.FraudLevel;
 import org.acme.audit.AuditEntry;
 import org.acme.audit.AuditLog;
+import org.acme.claims.ClaimCleanup;
 import org.acme.claims.ClaimEntity;
 import org.acme.claims.KafkaTopic;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -72,8 +73,7 @@ class AutoApprovalTest {
         damages.reset();
         customers.reset();
         policies.reset();
-        QuarkusTransaction.requiringNew().run(() ->
-                ClaimEntity.<ClaimEntity>listAll().forEach(ClaimEntity::delete));
+        ClaimCleanup.deleteAll();
     }
 
     /**

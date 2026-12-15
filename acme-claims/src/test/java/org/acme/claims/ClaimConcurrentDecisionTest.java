@@ -41,9 +41,7 @@ class ClaimConcurrentDecisionTest {
     @AfterEach
     void clean() {
         // An approved claim is paid in the background: retry when its status changes during the delete.
-        await().atMost(Duration.ofSeconds(30)).ignoreExceptions().untilAsserted(() ->
-                QuarkusTransaction.requiringNew().run(() ->
-                        ClaimEntity.<ClaimEntity>listAll().forEach(ClaimEntity::delete)));
+        ClaimCleanup.deleteAll();
     }
 
     private static UUID awaitingClaim() {

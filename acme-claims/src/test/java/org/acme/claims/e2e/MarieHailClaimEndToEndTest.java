@@ -11,6 +11,7 @@ import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.FraudLevel;
 import org.acme.api.claims.ValueTier;
+import org.acme.claims.ClaimCleanup;
 import org.acme.claims.ClaimEntity;
 import org.acme.claims.llm.StubChatModel;
 import org.acme.claims.KafkaTopic;
@@ -66,8 +67,7 @@ class MarieHailClaimEndToEndTest {
 
     @BeforeEach
     void programTheModel() {
-        QuarkusTransaction.requiringNew().run(() ->
-                ClaimEntity.<ClaimEntity>listAll().forEach(ClaimEntity::delete));
+        ClaimCleanup.deleteAll();
         model.reset();
         model.answerWith((ChatRequest request) -> answerFor(request.messages().toString()));
     }
