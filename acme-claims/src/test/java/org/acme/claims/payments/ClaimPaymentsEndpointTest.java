@@ -6,6 +6,7 @@ import jakarta.inject.Inject;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.IncidentType;
 import org.acme.api.claims.PaymentResponse;
+import org.acme.api.claims.PaymentStatus;
 import org.acme.claims.ClaimEntity;
 import org.junit.jupiter.api.Test;
 
@@ -58,7 +59,8 @@ class ClaimPaymentsEndpointTest {
         assertThat(response).hasSize(1);
         assertThat(response.getFirst().amount()).isEqualByComparingTo("4800.00");
         assertThat(response.getFirst().currency()).isEqualTo("EUR");
-        assertThat(response.getFirst().status()).isEqualTo("PAID");
+        assertThat(response.getFirst().status()).isEqualTo(PaymentStatus.PAID);
+        assertThat(response.getFirst().rejectionReason()).isNull();
     }
 
     @Test
