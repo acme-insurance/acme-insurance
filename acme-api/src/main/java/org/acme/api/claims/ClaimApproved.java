@@ -14,7 +14,9 @@ import java.util.UUID;
  * @param amount the approved amount
  * @param currency the ISO 4217 currency code of the amount
  * @param approvedAt when the claim was approved
+ * @param incidentType the kind of incident, copied from the claim
+ * @param region the ISO 3166-2 code of the region where the risk is insured, copied from the policy
  */
 public record ClaimApproved(UUID claimId, String policyNumber, String customerId, BigDecimal amount, String currency,
-        Instant approvedAt) {
+        Instant approvedAt, IncidentType incidentType, String region) {
 }

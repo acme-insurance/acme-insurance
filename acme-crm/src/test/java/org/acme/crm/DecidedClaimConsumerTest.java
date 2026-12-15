@@ -75,6 +75,8 @@ class DecidedClaimConsumerTest {
         await().atMost(Duration.ofSeconds(30))
                 .untilAsserted(() -> assertThat(interactionsOf("C-4002")).hasSize(1));
         assertThat(interactionsOf("C-4001")).hasSize(1);
+        // Both deliveries were acknowledged: a nacked duplicate would sit on the dead-letter topic.
+        assertThat(deadLettersOnTopicContaining(APPROVED_DLQ, first)).isEmpty();
     }
 
     @Test
@@ -151,6 +153,28 @@ class DecidedClaimConsumerTest {
 
     private static List<String> deadLetters(String topic) {
         return deadLettersMatching(topic, values -> !values.isEmpty());
+    }
+
+    private static List<String> deadLettersOnTopicContaining(String topic, String payload) {
+        Map<String, Object> config = Map.of(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers(),
+                ConsumerConfig.GROUP_ID_CONFIG, "test-" + UUID.randomUUID(),
+                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest",
+                ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class,
+                ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
+        List<String> found = new ArrayList<>();
+        try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(config)) {
+            consumer.subscribe(List.of(topic));
+            // Poll for a fixed time: an empty topic never signals completion.
+            long end = System.nanoTime() + Duration.ofSeconds(3).toNanos();
+            while (System.nanoTime() < end) {
+                for (ConsumerRecord<String, String> record : consumer.poll(Duration.ofMillis(500))) {
+                    if (record.value().equals(payload)) {
+                        found.add(record.value());
+                    }
+                }
+            }
+        }
+        return found;
     }
 
     private static List<String> deadLettersContaining(String topic, String expected) {

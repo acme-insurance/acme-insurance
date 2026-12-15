@@ -14,4 +14,23 @@ public interface RetentionConfig {
      */
     @WithDefault("2")
     int retentionMinPolicies();
+
+    /**
+     * Settings of the retention task list.
+     *
+     * @return the list settings
+     */
+    RetentionTasks retentionTasks();
+
+    /**
+     * Settings of the retention task list.
+     */
+    interface RetentionTasks {
+
+        /**
+         * Maximum number of tasks returned by the list of open retention tasks.
+         */
+        @WithDefault("100")
+        int pageSize();
+    }
 }

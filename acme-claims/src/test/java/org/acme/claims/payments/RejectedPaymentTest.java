@@ -61,6 +61,7 @@ class RejectedPaymentTest {
 
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> {
             assertThat(payments.paymentsOf(claimId)).hasSize(1);
+            assertThat(payments.paymentsOf(claimId).getFirst().status()).isEqualTo(PaymentStatus.REJECTED);
             assertThat(payments.paymentsOf(later)).hasSize(1);
         });
         await().during(Duration.ofSeconds(3)).atMost(Duration.ofSeconds(10)).untilAsserted(
