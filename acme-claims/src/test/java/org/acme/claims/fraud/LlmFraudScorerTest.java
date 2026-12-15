@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import io.quarkus.test.junit.QuarkusTest;
@@ -108,17 +109,22 @@ class LlmFraudScorerTest {
 
     @Test
     void failsWhenTheModelDoesNotAnswerWithinTheTimeout() {
+        CountDownLatch release = new CountDownLatch(1);
         model.answerWith(() -> {
             try {
-                Thread.sleep(5_000);
+                release.await();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+                throw new IllegalStateException("The call was interrupted before the test released it", e);
             }
             return MEDIUM;
         });
-        FraudScorer slow = scorer;
 
-        assertThatThrownBy(() -> slow.score(CLAIM, MARIE)).isInstanceOf(FraudScoringException.class);
+        try {
+            assertThatThrownBy(() -> scorer.score(CLAIM, MARIE)).isInstanceOf(FraudScoringException.class);
+        } finally {
+            release.countDown();
+        }
     }
 
     @Test
