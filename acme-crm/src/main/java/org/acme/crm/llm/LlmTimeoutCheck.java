@@ -1,5 +1,7 @@
 package org.acme.crm.llm;
 
+import java.time.Duration;
+
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
@@ -27,6 +29,7 @@ public class LlmTimeoutCheck {
      * @param event the startup event
      */
     void onStart(@Observes StartupEvent event) {
+        check(config);
     }
 
     /**
@@ -36,6 +39,11 @@ public class LlmTimeoutCheck {
      * @throws IllegalStateException when the call timeout is too low
      */
     public static void check(LlmConfig config) {
-        throw new UnsupportedOperationException();
+        Duration needed = config.timeout().multipliedBy(2);
+        if (Duration.ofSeconds(config.callTimeout()).compareTo(needed) < 0) {
+            throw new IllegalStateException("acme.llm.call-timeout (" + config.callTimeout()
+                    + " s) must not be lower than twice acme.llm.timeout (" + config.timeout() + "): "
+                    + "the call has room for the first answer and one guardrail reprompt");
+        }
     }
 }
