@@ -69,7 +69,9 @@ class AdjusterQueuePagingTest {
                 .extract().as(AdjusterClaimResponse[].class)).stream().map(AdjusterClaimResponse::id).toList();
     }
 
-    /** Stores a skipped claim first, then {@code listable} claims with a proposal, oldest first. */
+    /**
+     * Stores a skipped claim first, then {@code listable} claims with a proposal, oldest first.
+     */
     private List<UUID> storeSkippedThenListable(int listable) {
         Instant start = Instant.parse("2026-01-01T00:00:00Z");
         store(start, null);
