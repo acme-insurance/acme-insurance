@@ -6,6 +6,7 @@ import org.acme.api.claims.ClaimOutcome;
 import org.acme.api.claims.ClaimRejected;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.audit.AuditLog;
+import org.acme.claims.policy.Policy;
 import org.acme.claims.policy.PolicyService;
 import io.quarkiverse.messaging.outbox.OutboxEmitter;
 import org.eclipse.microprofile.reactive.messaging.Channel;
@@ -90,10 +91,10 @@ public class DecisionRecorder {
     }
 
     private void writeApproved(ClaimEntity claim) {
-        String customerId = policies.findPolicy(claim.policyNumber)
-                .orElseThrow(() -> new IllegalStateException("No policy for claim " + claim.id)).customerId();
-        ClaimApproved event = new ClaimApproved(claim.id, claim.policyNumber, customerId, claim.decisionAmount,
-                APPROVED_CURRENCY, claim.decidedAt);
+        Policy policy = policies.findPolicy(claim.policyNumber)
+                .orElseThrow(() -> new IllegalStateException("No policy for claim " + claim.id));
+        ClaimApproved event = new ClaimApproved(claim.id, claim.policyNumber, policy.customerId(),
+                claim.decisionAmount, APPROVED_CURRENCY, claim.decidedAt, claim.incidentType, policy.region());
         approvals.sendAndAwait(claim.id.toString(), event);
     }
 }

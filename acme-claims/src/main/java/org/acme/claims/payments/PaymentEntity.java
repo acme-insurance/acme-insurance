@@ -1,5 +1,8 @@
 package org.acme.claims.payments;
 
+import org.acme.api.claims.PaymentStatus;
+import org.acme.api.claims.RejectionReason;
+
 import io.quarkus.hibernate.orm.panache.PanacheEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -29,7 +32,7 @@ public class PaymentEntity extends PanacheEntity {
     public String currency;
 
     @Column(nullable = false, updatable = false)
-    public Instant paidAt;
+    public Instant recordedAt;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, updatable = false, length = 16)

@@ -76,8 +76,12 @@ public class PersistentClaimService implements ClaimService {
 
     @Override
     public List<AdjusterClaimResponse> awaitingAdjuster(int page) {
-        return QuarkusTransaction.requiringNew().call(() -> ClaimEntity.awaitingAdjuster(page, queue.adjusterPageSize()).stream()
-                .map(this::toAdjusterResponse).flatMap(Optional::stream).toList());
+        return QuarkusTransaction.requiringNew().call(() -> {
+            ClaimEntity.awaitingAdjusterWithoutProposal().forEach(id -> LOG.warnf(
+                    "Claim %s awaits an adjuster but has no stored proposal: not in the queue", id));
+            return ClaimEntity.awaitingAdjuster(page, queue.adjusterPageSize()).stream()
+                    .map(this::toAdjusterResponse).toList();
+        });
     }
 
     @Override
@@ -99,9 +103,8 @@ public class PersistentClaimService implements ClaimService {
             throw new NotFoundException();
         }
         return payments.paymentsOf(id).stream()
-                .map(payment -> new PaymentResponse(payment.amount(), payment.currency(), payment.paidAt(),
-                        payment.status().name(),
-                        payment.rejectionReason() == null ? null : payment.rejectionReason().name()))
+                .map(payment -> new PaymentResponse(payment.amount(), payment.currency(), payment.recordedAt(),
+                        payment.status(), payment.rejectionReason()))
                 .toList();
     }
 
@@ -140,19 +143,14 @@ public class PersistentClaimService implements ClaimService {
     }
 
     /**
-     * Maps a queued claim. A claim without a stored proposal is skipped with a warning, so one bad row does not
-     * hide the whole queue.
+     * Maps a queued claim. The queue query only returns claims with a stored proposal.
      */
-    private Optional<AdjusterClaimResponse> toAdjusterResponse(ClaimEntity claim) {
-        if (claim.proposalJson == null) {
-            LOG.warnf("Claim %s awaits an adjuster but has no stored proposal: skipped in the queue", claim.id);
-            return Optional.empty();
-        }
+    private AdjusterClaimResponse toAdjusterResponse(ClaimEntity claim) {
         ProposalResponse proposal = mapper.readValue(claim.proposalJson, ProposalResponse.class);
         FraudLevel fraudLevel = proposal.fraud() == null ? null : proposal.fraud().level();
         ValueTier valueTier = proposal.customer() == null ? null : proposal.customer().valueTier();
-        return Optional.of(new AdjusterClaimResponse(claim.id, proposal.coverage().payableAmount(), fraudLevel,
-                valueTier, List.copyOf(claim.routingReasons)));
+        return new AdjusterClaimResponse(claim.id, proposal.coverage().payableAmount(), fraudLevel,
+                valueTier, List.copyOf(claim.routingReasons));
     }
 
     private ClaimResponse store(ClaimRegistrationRequest request) {

@@ -99,6 +99,7 @@ class ClaimApprovedConsumerDuplicateTest {
     private static String claimJson(UUID claimId) {
         return """
                 {"claimId":"%s","policyNumber":"CAR-2024-0042","customerId":"CUST-1001","amount":4800.00,\
-                "currency":"EUR","approvedAt":"2026-12-10T10:15:30Z"}""".formatted(claimId);
+                "currency":"EUR","approvedAt":"2026-12-10T10:15:30Z",\
+                "incidentType":"HAIL","region":"FR-69"}""".formatted(claimId);
     }
 }

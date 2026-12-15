@@ -14,20 +14,22 @@ import java.util.List;
 @RunOnVirtualThread
 public class RetentionTaskResource {
 
-    @Transactional
-    List<RetentionTaskResponse> open() {
-        return RetentionTaskEntity.listOpen().stream()
-                .map(task -> new RetentionTaskResponse(task.customerId, task.claimId, task.reason, task.createdAt))
-                .toList();
+    private final RetentionConfig config;
+
+    public RetentionTaskResource(RetentionConfig config) {
+        this.config = config;
     }
 
     /**
-     * Lists the open retention tasks.
+     * Lists the oldest open retention tasks, at most one page.
      *
      * @return the open tasks, empty if there is none
      */
     @GET
+    @Transactional
     public List<RetentionTaskResponse> listOpen() {
-        return open();
+        return RetentionTaskEntity.listOpen(config.retentionTasks().pageSize()).stream()
+                .map(task -> new RetentionTaskResponse(task.customerId, task.claimId, task.reason, task.createdAt))
+                .toList();
     }
 }

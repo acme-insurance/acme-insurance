@@ -41,7 +41,7 @@ class CustomerAuditEntryTest {
     private static final PolicyService POLICIES = new PolicyService() {
         private final List<Policy> policies = List.of(new Policy("CAR-1", "C-1001", PolicyType.CAR,
                 LocalDate.of(2019, 6, 1), LocalDate.of(2027, 5, 31), java.math.BigDecimal.ONE,
-                java.math.BigDecimal.TEN, List.of(), null));
+                java.math.BigDecimal.TEN, List.of(), "FR-69", null));
 
         @Override
         public Optional<Policy> findPolicy(String policyNumber) {

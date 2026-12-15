@@ -12,6 +12,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -24,6 +25,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 
 import static io.restassured.RestAssured.given;
+import static org.awaitility.Awaitility.await;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @QuarkusTest
@@ -38,8 +40,10 @@ class ClaimConcurrentDecisionTest {
     @BeforeEach
     @AfterEach
     void clean() {
-        QuarkusTransaction.requiringNew().run(() ->
-                ClaimEntity.<ClaimEntity>listAll().forEach(ClaimEntity::delete));
+        // An approved claim is paid in the background: retry when its status changes during the delete.
+        await().atMost(Duration.ofSeconds(30)).ignoreExceptions().untilAsserted(() ->
+                QuarkusTransaction.requiringNew().run(() ->
+                        ClaimEntity.<ClaimEntity>listAll().forEach(ClaimEntity::delete)));
     }
 
     private static UUID awaitingClaim() {

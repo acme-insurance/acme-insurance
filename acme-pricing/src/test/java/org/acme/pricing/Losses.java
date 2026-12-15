@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import org.acme.api.claims.IncidentType;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
@@ -45,5 +47,20 @@ class Losses {
         loss.currency = "EUR";
         loss.approvedAt = Instant.parse("2026-12-10T10:15:30Z");
         return loss.insertIfAbsent();
+    }
+
+    @Transactional
+    void insertLoss(String outboxId, String region, IncidentType incidentType, String amount, Instant approvedAt) {
+        LossEntity loss = new LossEntity();
+        loss.outboxId = outboxId;
+        loss.claimId = UUID.randomUUID();
+        loss.policyNumber = "CAR-2024-0042";
+        loss.customerId = "CUST-1001";
+        loss.amount = new BigDecimal(amount);
+        loss.currency = "EUR";
+        loss.approvedAt = approvedAt;
+        loss.incidentType = incidentType;
+        loss.region = region;
+        loss.persist();
     }
 }

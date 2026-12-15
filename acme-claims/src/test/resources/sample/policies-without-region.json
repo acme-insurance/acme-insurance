@@ -1,0 +1,7 @@
+[
+  {
+    "number": "CAR-NO-REGION-1", "customerId": "C-1001", "type": "CAR",
+    "startDate": "2024-05-01", "endDate": "2027-04-30", "deductible": 300, "limit": 18000,
+    "coverages": []
+  }
+]

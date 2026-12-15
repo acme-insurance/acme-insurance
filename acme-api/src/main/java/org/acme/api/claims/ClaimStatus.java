@@ -9,5 +9,7 @@ public enum ClaimStatus {
     AWAITING_ADJUSTER,
     ASSESSMENT_FAILED,
     APPROVED,
-    REJECTED
+    REJECTED,
+    PAID,
+    PAYMENT_REJECTED
 }

@@ -6,7 +6,11 @@ import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.eclipse.microprofile.config.ConfigProvider;
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import org.acme.api.claims.ClaimOutcome;
 import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -40,6 +44,28 @@ class InteractionResourceTest {
     @Test
     void ac2_claimWithoutInteractionHasEmptyList() {
         assertThat(interactionsOf(UUID.randomUUID())).isEmpty();
+    }
+
+    @Test
+    void ac1_everyStoredOutcomeIsReadAsItsMatchingClaimOutcome() {
+        for (InteractionOutcome outcome : InteractionOutcome.values()) {
+            UUID claimId = UUID.randomUUID();
+            QuarkusTransaction.requiringNew().run(() -> {
+                InteractionEntity entity = new InteractionEntity();
+                entity.outboxId = UUID.randomUUID().toString();
+                entity.customerId = "C-5002";
+                entity.claimId = claimId;
+                entity.policyNumber = "P-2";
+                entity.outcome = outcome;
+                entity.decidedAt = Instant.parse("2026-12-01T10:15:30Z");
+                entity.persist();
+            });
+
+            List<Map<String, Object>> interactions = interactionsOf(claimId);
+
+            assertThat(interactions).hasSize(1);
+            assertThat(interactions.getFirst().get("outcome")).isEqualTo(ClaimOutcome.valueOf(outcome.name()).name());
+        }
     }
 
     private static List<Map<String, Object>> interactionsOf(UUID claimId) {

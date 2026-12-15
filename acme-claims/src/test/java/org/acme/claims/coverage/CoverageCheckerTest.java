@@ -92,7 +92,7 @@ class CoverageCheckerTest {
     private Policy comprehensiveFromTheFirstDay() {
         Policy car = car();
         return new Policy(car.number(), car.customerId(), PolicyType.CAR, car.startDate(), car.endDate(),
-                car.deductible(), car.limit(), List.of(new Coverage("COMPREHENSIVE", car.startDate())), null);
+                car.deductible(), car.limit(), List.of(new Coverage("COMPREHENSIVE", car.startDate())), car.region(), null);
     }
 
     @Test
