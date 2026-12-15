@@ -48,6 +48,16 @@ public class InteractionEntity extends PanacheEntity {
     }
 
     /**
+     * Lists the interactions of a claim.
+     *
+     * @param claimId the claim id
+     * @return the interactions, empty if there is none
+     */
+    public static List<InteractionEntity> listByClaimId(UUID claimId) {
+        return list("claimId", claimId);
+    }
+
+    /**
      * Tells whether a message with this outbox id was already stored.
      *
      * @param outboxId the value of the {@code outbox-id} header
