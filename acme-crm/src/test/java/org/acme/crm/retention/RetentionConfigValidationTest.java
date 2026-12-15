@@ -2,6 +2,7 @@ package org.acme.crm.retention;
 
 import io.smallrye.config.SmallRyeConfig;
 import io.smallrye.config.SmallRyeConfigBuilder;
+import io.smallrye.config.validator.BeanValidationConfigValidatorImpl;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -13,7 +14,8 @@ class RetentionConfigValidationTest {
         SmallRyeConfigBuilder builder = new SmallRyeConfigBuilder()
                 .withMapping(RetentionConfig.class)
                 .withValidateUnknown(false)
-                .addDefaultInterceptors();
+                .addDefaultInterceptors()
+                .withValidator(new BeanValidationConfigValidatorImpl());
         for (int i = 0; i < pairs.length; i += 2) {
             builder.withDefaultValue(pairs[i], pairs[i + 1]);
         }

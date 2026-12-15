@@ -2,6 +2,7 @@ package org.acme.crm.retention;
 
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
+import jakarta.validation.constraints.Min;
 
 /**
  * Configuration of the retention tasks.
@@ -31,6 +32,7 @@ public interface RetentionConfig {
          * Maximum number of tasks returned by the list of open retention tasks.
          */
         @WithDefault("100")
+        @Min(1)
         int pageSize();
     }
 }
