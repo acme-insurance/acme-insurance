@@ -27,7 +27,7 @@ public class FakeActivePolicies implements ActivePolicies {
 
     @Override
     public int countActive(String customerId) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         return (int) policies.stream()
                 .filter(policy -> policy.customerId().equals(customerId))
                 .filter(policy -> !today.isBefore(policy.startDate()) && !today.isAfter(policy.endDate()))
