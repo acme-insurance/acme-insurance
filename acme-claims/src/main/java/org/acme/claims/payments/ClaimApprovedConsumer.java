@@ -7,16 +7,14 @@ import org.acme.api.claims.ClaimApproved;
 import org.apache.kafka.common.header.Header;
 import org.eclipse.microprofile.reactive.messaging.Acknowledgment;
 import org.eclipse.microprofile.reactive.messaging.Incoming;
-import org.eclipse.microprofile.reactive.messaging.Message;
 import org.jboss.logging.Logger;
 
 import java.nio.charset.StandardCharsets;
-import java.util.concurrent.CompletionStage;
 
 /**
- * Pays the claims of the {@code claim-approved} topic. A message is acknowledged once the payment is recorded (paid or rejected by the bank)
- * or
- * recognized as a duplicate. A message that cannot be read or paid goes to the dead-letter topic of its channel (see
+ * Pays the claims of the {@code claim-approved} topic. A message is acknowledged when the method returns, once the
+ * payment is recorded (paid or rejected by the bank) or recognized as a duplicate. A message that cannot be read or
+ * paid makes the method throw: it is nacked and goes to the dead-letter topic of its channel (see
  * {@code application.properties}).
  */
 @ApplicationScoped
@@ -34,20 +32,19 @@ public class ClaimApprovedConsumer {
     /**
      * Pays an approved claim.
      *
-     * @param message the {@code ClaimApproved} message
-     * @return a stage completed once the message is acknowledged or rejected
+     * @param event the {@code ClaimApproved} payload, {@code null} when the value could not be read
+     * @param kafka the Kafka metadata of the record, which holds the {@code outbox-id} header
      */
     @Incoming("claim-approved-payments")
-    @Acknowledgment(Acknowledgment.Strategy.MANUAL)
+    @Acknowledgment(Acknowledgment.Strategy.POST_PROCESSING)
     @RunOnVirtualThread
-    public CompletionStage<Void> onApproved(Message<ClaimApproved> message) {
-        ClaimApproved event = message.getPayload();
+    public void onApproved(ClaimApproved event, IncomingKafkaRecordMetadata<?, ?> kafka) {
         if (event == null) {
             LOG.error("Unreadable claim approval, sent to the dead-letter topic");
-            return message.nack(new IllegalArgumentException("Unreadable claim approval"));
+            throw new IllegalArgumentException("Unreadable claim approval");
         }
         try {
-            String outboxId = outboxId(message);
+            String outboxId = outboxId(kafka);
             if (!payments.pay(outboxId, event.claimId(), event.policyNumber(), event.amount(), event.currency())) {
                 LOG.debugf("Duplicate payment request ignored, outbox-id=%s", outboxId);
             }
@@ -55,20 +52,18 @@ public class ClaimApprovedConsumer {
             try {
                 if (!payments.paymentsOf(event.claimId()).isEmpty()) {
                     // A concurrent delivery of the same message won the race on the unique constraint.
-                    return message.ack();
+                    return;
                 }
             } catch (RuntimeException lookupFailure) {
                 e.addSuppressed(lookupFailure);
             }
             LOG.errorf(e, "Cannot pay claim %s", event.claimId());
-            return message.nack(e);
+            throw e;
         }
-        return message.ack();
     }
 
-    private static String outboxId(Message<?> message) {
-        Header header = message.getMetadata(IncomingKafkaRecordMetadata.class)
-                .map(metadata -> metadata.getHeaders().lastHeader(OUTBOX_ID_HEADER)).orElse(null);
+    private static String outboxId(IncomingKafkaRecordMetadata<?, ?> kafka) {
+        Header header = kafka.getHeaders().lastHeader(OUTBOX_ID_HEADER);
         if (header == null) {
             throw new IllegalArgumentException("Missing " + OUTBOX_ID_HEADER + " header");
         }
