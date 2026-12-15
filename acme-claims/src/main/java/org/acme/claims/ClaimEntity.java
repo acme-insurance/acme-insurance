@@ -216,6 +216,20 @@ public class ClaimEntity extends PanacheEntityBase {
     }
 
     /**
+     * Lists the ids of the claims that wait for an adjuster and have no stored proposal, oldest registration first,
+     * ties by id. They are left out of the adjuster queue.
+     *
+     * @return the ids, empty when there are none
+     */
+    public static List<UUID> awaitingAdjusterWithoutProposal() {
+        return getEntityManager().createQuery(
+                "select c.id from ClaimEntity c where c.status = :status and c.proposalJson is null "
+                        + "order by c.registeredAt, c.id", UUID.class)
+                .setParameter("status", ClaimStatus.AWAITING_ADJUSTER)
+                .getResultList();
+    }
+
+    /**
      * Lists the claims that have been {@code ASSESSING} since before a given instant, or with no start instant.
      *
      * @param cutoff the instant before which the assessment must have started
