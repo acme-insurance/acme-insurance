@@ -1,5 +1,8 @@
 package org.acme.claims.payments;
 
+import org.acme.api.claims.PaymentStatus;
+import org.acme.api.claims.RejectionReason;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 

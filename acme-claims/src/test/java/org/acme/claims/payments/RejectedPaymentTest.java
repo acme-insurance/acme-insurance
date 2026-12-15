@@ -7,6 +7,8 @@ import jakarta.inject.Inject;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.IncidentType;
 import org.acme.api.claims.PaymentResponse;
+import org.acme.api.claims.PaymentStatus;
+import org.acme.api.claims.RejectionReason;
 import org.acme.claims.ClaimEntity;
 import org.acme.claims.KafkaTopic;
 import org.junit.jupiter.api.Test;
@@ -107,8 +109,8 @@ class RejectedPaymentTest {
                 .extract().jsonPath().getList(".", PaymentResponse.class);
 
         assertThat(response).hasSize(1);
-        assertThat(response.getFirst().status()).isEqualTo(org.acme.api.claims.PaymentStatus.REJECTED);
+        assertThat(response.getFirst().status()).isEqualTo(PaymentStatus.REJECTED);
         assertThat(response.getFirst().rejectionReason())
-                .isEqualTo(org.acme.api.claims.RejectionReason.INVALID_IBAN);
+                .isEqualTo(RejectionReason.INVALID_IBAN);
     }
 }
