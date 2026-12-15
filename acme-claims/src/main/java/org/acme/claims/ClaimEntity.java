@@ -222,7 +222,11 @@ public class ClaimEntity extends PanacheEntityBase {
      * @return the ids, empty when there are none
      */
     public static List<UUID> awaitingAdjusterWithoutProposal() {
-        throw new UnsupportedOperationException();
+        return getEntityManager().createQuery(
+                "select c.id from ClaimEntity c where c.status = :status and c.proposalJson is null "
+                        + "order by c.registeredAt, c.id", UUID.class)
+                .setParameter("status", ClaimStatus.AWAITING_ADJUSTER)
+                .getResultList();
     }
 
     /**
