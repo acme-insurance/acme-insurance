@@ -17,4 +17,13 @@ import java.util.UUID;
  */
 public record Payment(UUID claimId, BigDecimal amount, String currency, Instant paidAt,
         PaymentStatus status, RejectionReason rejectionReason, int attempts) {
+
+    /**
+     * Placeholder until the field is renamed.
+     *
+     * @return when the bank answered
+     */
+    public Instant recordedAt() {
+        throw new UnsupportedOperationException("recordedAt");
+    }
 }
