@@ -2,6 +2,7 @@ package org.acme.pricing;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -48,6 +49,16 @@ public class LossEntity extends PanacheEntity {
      */
     public static Optional<LossEntity> findByOutboxId(String outboxId) {
         return find("outboxId", outboxId).firstResultOptional();
+    }
+
+    /**
+     * Finds the losses stored for a claim.
+     *
+     * @param claimId the claim id
+     * @return the losses, oldest first, empty when the claim has none
+     */
+    public static List<LossEntity> findByClaimId(UUID claimId) {
+        return list("claimId = ?1 order by id", claimId);
     }
 
     /**
