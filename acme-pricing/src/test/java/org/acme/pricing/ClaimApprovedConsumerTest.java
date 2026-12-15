@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import org.acme.api.claims.IncidentType;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -55,6 +56,8 @@ class ClaimApprovedConsumerTest {
             assertThat(loss.currency).isEqualTo("EUR");
             assertThat(loss.approvedAt).isEqualTo(Instant.parse("2026-12-10T10:15:30Z"));
             assertThat(loss.outboxId).isEqualTo("outbox-1");
+            assertThat(loss.incidentType).isEqualTo(IncidentType.HAIL);
+            assertThat(loss.region).isEqualTo("FR-69");
         });
     }
 
@@ -101,7 +104,7 @@ class ClaimApprovedConsumerTest {
         UUID badClaim = UUID.randomUUID();
         String badJson = """
                 {"claimId":"%s","policyNumber":"CAR-2024-0042","customerId":"CUST-1001",\
-                "currency":"EUR","approvedAt":"2026-12-10T10:15:30Z"}""".formatted(badClaim);
+                "currency":"EUR","approvedAt":"2026-12-10T10:15:30Z","incidentType":"HAIL","region":"FR-69"}""".formatted(badClaim);
         publish("outbox-no-amount", badJson);
         publish("outbox-after-no-amount", claimJson(UUID.randomUUID()));
 
@@ -109,6 +112,19 @@ class ClaimApprovedConsumerTest {
                 () -> assertThat(losses.hasOutboxId("outbox-after-no-amount")).isTrue());
         assertThat(losses.hasOutboxId("outbox-no-amount")).isFalse();
         assertThat(losses.all()).extracting(l -> l.claimId).doesNotContain(badClaim);
+        assertDeadLettered(badJson);
+    }
+
+    @Test
+    void sendsAMessageWithoutRegionToTheDeadLetterTopicAndStoresTheNextOne() {
+        UUID badClaim = UUID.randomUUID();
+        String badJson = claimJson(badClaim).replace(",\"region\":\"FR-69\"", "");
+        publish("outbox-no-region", badJson);
+        publish("outbox-after-no-region", claimJson(UUID.randomUUID()));
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(
+                () -> assertThat(losses.hasOutboxId("outbox-after-no-region")).isTrue());
+        assertThat(losses.hasOutboxId("outbox-no-region")).isFalse();
         assertDeadLettered(badJson);
     }
 
@@ -137,6 +153,6 @@ class ClaimApprovedConsumerTest {
     private static String claimJson(UUID claimId) {
         return """
                 {"claimId":"%s","policyNumber":"CAR-2024-0042","customerId":"CUST-1001","amount":4800.00,\
-                "currency":"EUR","approvedAt":"2026-12-10T10:15:30Z"}""".formatted(claimId);
+                "currency":"EUR","approvedAt":"2026-12-10T10:15:30Z","incidentType":"HAIL","region":"FR-69"}""".formatted(claimId);
     }
 }
