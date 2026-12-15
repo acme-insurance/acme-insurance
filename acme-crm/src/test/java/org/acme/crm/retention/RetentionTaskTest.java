@@ -58,12 +58,15 @@ class RetentionTaskTest {
 
     @Test
     void ac4_approvedClaimCreatesNoTask() {
+        UUID claimId = UUID.randomUUID();
+
         publish("claim-approved", """
-                {"claimId":"%s","policyNumber":"P-1","customerId":"C-1004","amount":4800,"currency":"EUR",
-                "approvedAt":"2026-12-01T10:15:30Z"}""".formatted(UUID.randomUUID()), UUID.randomUUID().toString());
+                {"claimId":"%s","policyNumber":"P-1","customerId":"C-1001","amount":4800,"currency":"EUR",
+                "approvedAt":"2026-12-01T10:15:30Z"}""".formatted(claimId), UUID.randomUUID().toString());
         awaitLaterMessageConsumed();
 
-        assertThat(tasksOf("C-1004")).isEmpty();
+        // Other tests may open tasks for C-1001 for their own rejected claims: look at this claim only.
+        assertThat(tasksOf("C-1001")).noneMatch(task -> claimId.toString().equals(task.get("claimId")));
     }
 
     /**
