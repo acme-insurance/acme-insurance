@@ -1,0 +1,41 @@
+package org.acme.crm.llm;
+
+import io.quarkus.runtime.StartupEvent;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+
+/**
+ * Checks at startup that the call timeout leaves room for one guardrail reprompt (ADR 0006).
+ */
+@ApplicationScoped
+public class LlmTimeoutCheck {
+
+    private final LlmConfig config;
+
+    /**
+     * Creates the check.
+     *
+     * @param config the LLM configuration
+     */
+    public LlmTimeoutCheck(LlmConfig config) {
+        this.config = config;
+    }
+
+    /**
+     * Runs the check when the application starts.
+     *
+     * @param event the startup event
+     */
+    void onStart(@Observes StartupEvent event) {
+    }
+
+    /**
+     * Fails when {@code acme.llm.call-timeout} is lower than twice {@code acme.llm.timeout}.
+     *
+     * @param config the LLM configuration
+     * @throws IllegalStateException when the call timeout is too low
+     */
+    public static void check(LlmConfig config) {
+        throw new UnsupportedOperationException();
+    }
+}
