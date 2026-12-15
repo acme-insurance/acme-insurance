@@ -105,6 +105,32 @@ class ComposeSetupTest {
     }
 
     @Test
+    void dockerfilesRunAsANonRootUserBeforeTheEntrypoint() throws IOException {
+        for (String app : APPS) {
+            List<String> lines = Files.readAllLines(ROOT.resolve(app + "/Dockerfile")).stream().map(String::strip).toList();
+            List<String> users = lines.stream().filter(l -> l.matches("(?i)USER\\s+.*")).toList();
+            assertThat(users).as("%s USER lines", app).isNotEmpty();
+            String user = users.getLast().split("\\s+")[1];
+            assertThat(user.split(":")[0]).as("%s user", app).isNotEqualToIgnoringCase("root").isNotEqualTo("0");
+            int userLine = lines.lastIndexOf(users.getLast());
+            int entrypoint = lines.indexOf(lines.stream().filter(l -> l.startsWith("ENTRYPOINT")).findFirst().orElseThrow());
+            assertThat(userLine).as("%s USER before ENTRYPOINT", app).isLessThan(entrypoint);
+        }
+    }
+
+    @Test
+    void dockerfilesCopyApplicationFilesOwnedByTheRunUser() throws IOException {
+        for (String app : APPS) {
+            List<String> lines = Files.readAllLines(ROOT.resolve(app + "/Dockerfile")).stream().map(String::strip).toList();
+            String user = lines.stream().filter(l -> l.matches("(?i)USER\\s+.*")).reduce((a, b) -> b).orElseThrow()
+                    .split("\\s+")[1].split(":")[0];
+            List<String> copies = lines.stream().filter(l -> l.startsWith("COPY ")).toList();
+            assertThat(copies).as("%s COPY lines", app).isNotEmpty()
+                    .allMatch(l -> l.matches("COPY --chown=" + Pattern.quote(user) + "(:\\S+)? .*"));
+        }
+    }
+
+    @Test
     void readmeProdSectionNamesTheCommandsAndTheKey() throws IOException {
         String readme = Files.readString(ROOT.resolve("README.md"));
         assertThat(readme).contains("mvn package").contains("docker compose up -d").contains("OPENAI_API_KEY");
