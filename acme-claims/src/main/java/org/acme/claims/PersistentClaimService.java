@@ -99,7 +99,7 @@ public class PersistentClaimService implements ClaimService {
             throw new NotFoundException();
         }
         return payments.paymentsOf(id).stream()
-                .map(payment -> new PaymentResponse(payment.amount(), payment.currency(), payment.paidAt(),
+                .map(payment -> new PaymentResponse(payment.amount(), payment.currency(), payment.recordedAt(),
                         payment.status().name(),
                         payment.rejectionReason() == null ? null : payment.rejectionReason().name()))
                 .toList();
