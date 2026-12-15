@@ -71,6 +71,35 @@ public class LossEntity extends PanacheEntity {
     }
 
     /**
+     * Counts the EUR losses of one incident type in one region approved since a given time, and sums them.
+     *
+     * @param region the ISO 3166-2 code of the region
+     * @param incidentType the kind of incident
+     * @param since the oldest approval time that counts
+     * @return the number of losses and their total, {@code 0} and {@code 0.00} when there is none
+     */
+    public static Exposure exposure(String region, IncidentType incidentType, Instant since) {
+        Object[] row = getEntityManager().createQuery("""
+                select count(l), coalesce(sum(l.amount), 0) from LossEntity l
+                where l.region = :region and l.incidentType = :incidentType and l.currency = 'EUR'
+                  and l.approvedAt >= :since""", Object[].class)
+                .setParameter("region", region)
+                .setParameter("incidentType", incidentType)
+                .setParameter("since", since)
+                .getSingleResult();
+        return new Exposure((Long) row[0], ((BigDecimal) row[1]).setScale(2));
+    }
+
+    /**
+     * The losses of a region and their total.
+     *
+     * @param losses the number of losses
+     * @param total the sum of the amounts, in euros
+     */
+    public record Exposure(long losses, BigDecimal total) {
+    }
+
+    /**
      * Stores this loss unless a loss is already stored for its outbox id. The insert itself is conflict-safe
      * ({@code on conflict do nothing}), so two deliveries of the same message never raise a constraint violation,
      * whatever their timing. Must run inside a transaction.
@@ -83,9 +112,11 @@ public class LossEntity extends PanacheEntity {
      */
     public boolean insertIfAbsent() {
         int inserted = getEntityManager().createNativeQuery("""
-                insert into loss (id, outbox_id, claimid, policynumber, customerid, amount, currency, approvedat)
+                insert into loss (id, outbox_id, claimid, policynumber, customerid, amount, currency, approvedat,
+                        incidenttype, region)
                 values (nextval('loss_seq'), :outboxId, :claimId, :policyNumber, :customerId, :amount, :currency,
-                        :approvedAt)
+                        :approvedAt, :incidentType,
+                        :region)
                 on conflict (outbox_id) do nothing""")
                 .setParameter("outboxId", outboxId)
                 .setParameter("claimId", claimId)
@@ -94,6 +125,8 @@ public class LossEntity extends PanacheEntity {
                 .setParameter("amount", amount)
                 .setParameter("currency", currency)
                 .setParameter("approvedAt", approvedAt)
+                .setParameter("incidentType", incidentType == null ? null : incidentType.name())
+                .setParameter("region", region)
                 .executeUpdate();
         return inserted > 0;
     }

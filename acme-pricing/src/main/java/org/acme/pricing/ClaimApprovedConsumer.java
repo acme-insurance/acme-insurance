@@ -56,6 +56,8 @@ public class ClaimApprovedConsumer {
         loss.amount = event.amount();
         loss.currency = event.currency();
         loss.approvedAt = event.approvedAt();
+        loss.incidentType = event.incidentType();
+        loss.region = event.region();
         if (!loss.insertIfAbsent()) {
             LOG.debugf("Message %s already stored, skipped", outboxId);
         }
@@ -77,6 +79,7 @@ public class ClaimApprovedConsumer {
             throw new IllegalArgumentException("Message is not a valid ClaimApproved", e);
         }
         if (event == null || event.claimId() == null || event.policyNumber() == null || event.customerId() == null
+                || event.incidentType() == null || event.region() == null
                 || event.amount() == null || event.currency() == null || event.approvedAt() == null) {
             throw new IllegalArgumentException("Message is not a valid ClaimApproved: a field is missing");
         }

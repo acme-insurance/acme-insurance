@@ -1,9 +1,12 @@
 package org.acme.pricing;
 
+import java.time.Instant;
+
 import org.acme.api.claims.IncidentType;
 import org.acme.api.pricing.ExposureResponse;
 
 import io.smallrye.common.annotation.RunOnVirtualThread;
+import jakarta.transaction.Transactional;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.ws.rs.GET;
@@ -34,8 +37,11 @@ public class ExposureResource {
      * @return the number of losses and their total in euros over the exposure period
      */
     @GET
+    @Transactional
     public ExposureResponse exposure(@PathParam("region") @Pattern(regexp = REGION_PATTERN) String region,
             @QueryParam("incidentType") @NotNull IncidentType incidentType) {
-        throw new UnsupportedOperationException();
+        LossEntity.Exposure exposure = LossEntity.exposure(region, incidentType,
+                Instant.now().minus(config.exposurePeriod()));
+        return new ExposureResponse(region, incidentType, exposure.losses(), exposure.total());
     }
 }
