@@ -24,9 +24,11 @@ public class ClaimApprovedConsumer {
     private static final String OUTBOX_ID_HEADER = "outbox-id";
 
     private final PaymentService payments;
+    private final ClaimPaymentWorkflow workflow;
 
-    public ClaimApprovedConsumer(PaymentService payments) {
+    public ClaimApprovedConsumer(PaymentService payments, ClaimPaymentWorkflow workflow) {
         this.payments = payments;
+        this.workflow = workflow;
     }
 
     /**
@@ -45,9 +47,8 @@ public class ClaimApprovedConsumer {
         }
         try {
             String outboxId = outboxId(kafka);
-            if (!payments.pay(outboxId, event.claimId(), event.policyNumber(), event.amount(), event.currency())) {
-                LOG.debugf("Duplicate payment request ignored, outbox-id=%s", outboxId);
-            }
+            workflow.run(new ClaimPaymentRequest(outboxId, event.claimId(), event.policyNumber(), event.amount(),
+                    event.currency()));
         } catch (RuntimeException e) {
             try {
                 if (!payments.paymentsOf(event.claimId()).isEmpty()) {
