@@ -42,7 +42,7 @@ public class FakePaymentService implements PaymentService {
         payment.amount = amount;
         payment.currency = currency;
         // PostgreSQL keeps microseconds.
-        payment.paidAt = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        payment.recordedAt = clock.instant().truncatedTo(ChronoUnit.MICROS);
         payment.attempts = 1;
         if (config.invalidIbanPolicies().orElse(List.of()).contains(policyNumber)) {
             payment.status = PaymentStatus.REJECTED;
@@ -58,6 +58,6 @@ public class FakePaymentService implements PaymentService {
     @Transactional
     public List<Payment> paymentsOf(UUID claimId) {
         return PaymentEntity.listByClaimId(claimId).stream()
-                .map(row -> new Payment(row.claimId, row.amount, row.currency, row.paidAt, row.status, row.rejectionReason, row.attempts)).toList();
+                .map(row -> new Payment(row.claimId, row.amount, row.currency, row.recordedAt, row.status, row.rejectionReason, row.attempts)).toList();
     }
 }

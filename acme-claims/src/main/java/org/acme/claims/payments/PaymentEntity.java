@@ -29,7 +29,7 @@ public class PaymentEntity extends PanacheEntity {
     public String currency;
 
     @Column(nullable = false, updatable = false)
-    public Instant paidAt;
+    public Instant recordedAt;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, updatable = false, length = 16)
