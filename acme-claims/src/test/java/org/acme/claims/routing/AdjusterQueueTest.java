@@ -9,6 +9,7 @@ import org.acme.api.claims.AdjusterClaimResponse;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.ValueTier;
+import org.acme.claims.ClaimCleanup;
 import org.acme.claims.ClaimEntity;
 import org.acme.claims.assessment.AssessmentProfile;
 import org.acme.claims.assessment.StubCustomerViewer;
@@ -64,8 +65,7 @@ class AdjusterQueueTest {
         damages.reset();
         customers.reset();
         policies.reset();
-        QuarkusTransaction.requiringNew().run(() ->
-                ClaimEntity.<ClaimEntity>listAll().forEach(ClaimEntity::delete));
+        ClaimCleanup.deleteAll();
     }
 
     private static UUID register() {

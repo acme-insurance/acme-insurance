@@ -29,8 +29,7 @@ class ClaimReserveTest {
     @BeforeEach
     @AfterEach
     void clean() {
-        QuarkusTransaction.requiringNew().run(() ->
-                ClaimEntity.<ClaimEntity>listAll().forEach(ClaimEntity::delete));
+        ClaimCleanup.deleteAll();
     }
 
     private static UUID awaitingClaimWithReserve4800() {
