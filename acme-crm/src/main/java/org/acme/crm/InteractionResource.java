@@ -5,7 +5,6 @@ import jakarta.transaction.Transactional;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
-import org.acme.api.claims.ClaimOutcome;
 import org.acme.api.crm.InteractionResponse;
 
 import java.util.List;
@@ -33,7 +32,7 @@ public class InteractionResource {
     List<InteractionResponse> read(UUID id) {
         return InteractionEntity.listByClaimId(id).stream()
                 .map(interaction -> new InteractionResponse(interaction.claimId,
-                        ClaimOutcome.valueOf(interaction.outcome.name()), interaction.decidedAt))
+                        interaction.outcome.toClaimOutcome(), interaction.decidedAt))
                 .toList();
     }
 }
