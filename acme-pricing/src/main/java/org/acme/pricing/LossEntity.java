@@ -6,9 +6,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.acme.api.claims.IncidentType;
+
 import io.quarkus.hibernate.orm.panache.PanacheEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
@@ -40,6 +44,11 @@ public class LossEntity extends PanacheEntity {
 
     @Column(nullable = false)
     public Instant approvedAt;
+
+    @Enumerated(EnumType.STRING)
+    public IncidentType incidentType;
+
+    public String region;
 
     /**
      * Finds the loss stored for an outbox id.
