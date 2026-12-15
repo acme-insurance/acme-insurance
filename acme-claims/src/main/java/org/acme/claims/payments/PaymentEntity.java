@@ -1,5 +1,8 @@
 package org.acme.claims.payments;
 
+import org.acme.api.claims.PaymentStatus;
+import org.acme.api.claims.RejectionReason;
+
 import io.quarkus.hibernate.orm.panache.PanacheEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

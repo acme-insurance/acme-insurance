@@ -3,6 +3,8 @@ package org.acme.claims.payments;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import org.acme.api.claims.ClaimStatus;
+import org.acme.api.claims.PaymentStatus;
+import org.acme.api.claims.RejectionReason;
 import org.acme.audit.AuditLog;
 import org.acme.claims.ClaimEntity;
 import org.jboss.logging.Logger;
@@ -53,7 +55,7 @@ public class ClaimPaymentRecorder {
             LOG.debugf("No payment answer to record on claim %s", claimId);
             return;
         }
-        Payment last = payments.paymentsOf(claimId).stream().max(Comparator.comparing(Payment::paidAt)).orElse(null);
+        Payment last = payments.paymentsOf(claimId).stream().max(Comparator.comparing(Payment::recordedAt)).orElse(null);
         if (last == null) {
             return;
         }
