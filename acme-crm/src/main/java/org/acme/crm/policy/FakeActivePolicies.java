@@ -9,6 +9,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * In-process fake of the policy administration system, loaded from a JSON sample file.
@@ -29,6 +30,11 @@ public class FakeActivePolicies implements ActivePolicies {
                 .filter(policy -> policy.customerId().equals(customerId))
                 .filter(policy -> !today.isBefore(policy.startDate()) && !today.isAfter(policy.endDate()))
                 .count();
+    }
+
+    @Override
+    public Optional<PolicyFacts> findFacts(String policyNumber) {
+        throw new UnsupportedOperationException();
     }
 
     private static List<SamplePolicy> load(ObjectMapper mapper, String resource) {
