@@ -93,7 +93,7 @@ public class DecisionRecorder {
         String customerId = policies.findPolicy(claim.policyNumber)
                 .orElseThrow(() -> new IllegalStateException("No policy for claim " + claim.id)).customerId();
         ClaimApproved event = new ClaimApproved(claim.id, claim.policyNumber, customerId, claim.decisionAmount,
-                APPROVED_CURRENCY, claim.decidedAt);
+                APPROVED_CURRENCY, claim.decidedAt, null, null);
         approvals.sendAndAwait(claim.id.toString(), event);
     }
 }

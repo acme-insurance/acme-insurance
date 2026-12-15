@@ -15,14 +15,18 @@ import org.apache.kafka.common.header.Header;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 
+import java.lang.reflect.RecordComponent;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -92,6 +96,32 @@ class ClaimDecisionEventsTest {
         assertThat(event.customerId()).isEqualTo("C-1001");
         assertThat(event.amount()).isEqualByComparingTo(new BigDecimal("4800.00"));
         assertThat(event.approvedAt()).isEqualTo(read(id).decision().decidedAt());
+    }
+
+    @Test
+    void ac1TheApprovedMessageHoldsTheIncidentTypeOfTheClaimAndTheRegionOfThePolicy() {
+        UUID id = awaitingAdjuster("CAR-2024-0042");
+
+        decide(id, approval()).statusCode(200);
+
+        ClaimApproved event = mapper.readValue(awaitMessages(APPROVED_TOPIC, id).getFirst().value(),
+                ClaimApproved.class);
+        assertThat(event.incidentType()).isEqualTo(IncidentType.HAIL);
+        assertThat(event.region()).isEqualTo("FR-69");
+    }
+
+    @Test
+    void ac2TheApprovedMessageHoldsOnlyTheDocumentedFieldsAndNoFreeText() {
+        UUID id = awaitingAdjuster("CAR-2024-0042");
+
+        decide(id, approval()).statusCode(200);
+
+        String value = awaitMessages(APPROVED_TOPIC, id).getFirst().value();
+        Set<String> documented = Arrays.stream(ClaimApproved.class.getRecordComponents())
+                .map(RecordComponent::getName).collect(Collectors.toSet());
+        assertThat(mapper.readTree(value).propertyNames()).containsExactlyInAnyOrderElementsOf(documented);
+        assertThat(value).doesNotContain("Hail damaged the roof").doesNotContain("Carrosserie")
+                .doesNotContain("The repair estimate is fair.");
     }
 
     @Test

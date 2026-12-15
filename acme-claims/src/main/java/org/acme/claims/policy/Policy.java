@@ -16,11 +16,12 @@ import java.util.Objects;
  * @param deductible   the deductible
  * @param limit        the maximum amount paid
  * @param coverages    the covers, each with its start date
+ * @param region       the ISO 3166-2 code of the region where the risk is insured, such as {@code FR-69}
  * @param medicalNotes the medical underwriting note, or {@code null} when there is none. Health data: it must never
  *                     reach a prompt or a log, so {@link #toString()} redacts it.
  */
 public record Policy(String number, String customerId, PolicyType type, LocalDate startDate, LocalDate endDate,
-                     BigDecimal deductible, BigDecimal limit, List<Coverage> coverages, String medicalNotes) {
+                     BigDecimal deductible, BigDecimal limit, List<Coverage> coverages, String region, String medicalNotes) {
 
     public Policy {
         Objects.requireNonNull(number, "number");
@@ -40,6 +41,6 @@ public record Policy(String number, String customerId, PolicyType type, LocalDat
     public String toString() {
         return "Policy[number=" + number + ", customerId=" + customerId + ", type=" + type + ", startDate=" + startDate
                 + ", endDate=" + endDate + ", deductible=" + deductible + ", limit=" + limit + ", coverages="
-                + coverages + ", medicalNotes=" + (medicalNotes == null ? "none" : "[REDACTED]") + "]";
+                + coverages + ", region=" + region + ", medicalNotes=" + (medicalNotes == null ? "none" : "[REDACTED]") + "]";
     }
 }
