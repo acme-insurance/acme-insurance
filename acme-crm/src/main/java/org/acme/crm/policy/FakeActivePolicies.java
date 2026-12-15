@@ -34,7 +34,10 @@ public class FakeActivePolicies implements ActivePolicies {
 
     @Override
     public Optional<PolicyFacts> findFacts(String policyNumber) {
-        throw new UnsupportedOperationException();
+        return policies.stream()
+                .filter(policy -> policy.number().equals(policyNumber))
+                .findFirst()
+                .map(policy -> new PolicyFacts(policy.productType(), policy.options(), policy.startDate(), policy.endDate()));
     }
 
     private static List<SamplePolicy> load(ObjectMapper mapper, String resource) {
@@ -53,9 +56,12 @@ public class FakeActivePolicies implements ActivePolicies {
      *
      * @param number the policy number
      * @param customerId the policyholder's customer id
+     * @param productType the product type
+     * @param options the options of the policy
      * @param startDate first day of the policy
      * @param endDate last day of the policy
      */
-    record SamplePolicy(String number, String customerId, LocalDate startDate, LocalDate endDate) {
+    record SamplePolicy(String number, String customerId, ProductType productType, List<PolicyOption> options,
+                        LocalDate startDate, LocalDate endDate) {
     }
 }
