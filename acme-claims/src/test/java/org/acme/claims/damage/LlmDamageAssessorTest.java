@@ -3,6 +3,7 @@ package org.acme.claims.damage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import java.util.function.Supplier;
 
 import dev.langchain4j.data.message.ImageContent;
@@ -173,16 +174,23 @@ class LlmDamageAssessorTest {
 
     @Test
     void failsWhenTheModelDoesNotAnswerWithinTheTimeout() {
-        DamageAssessor slow = assessor(() -> {
+        CountDownLatch release = new CountDownLatch(1);
+        DamageAssessor blocked = assessor(() -> {
             try {
-                Thread.sleep(5_000);
+                release.await();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+                throw new IllegalStateException("The call was interrupted before the test released it", e);
             }
             return HAIL;
         });
 
-        assertThatThrownBy(() -> slow.assess(CLAIM, DESCRIPTION, photos(3))).isInstanceOf(DamageAssessmentException.class);
+        try {
+            assertThatThrownBy(() -> blocked.assess(CLAIM, DESCRIPTION, photos(3)))
+                    .isInstanceOf(DamageAssessmentException.class);
+        } finally {
+            release.countDown();
+        }
     }
 
     @Test
