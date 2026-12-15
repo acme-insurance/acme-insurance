@@ -2,6 +2,7 @@ package org.acme.claims;
 
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
+import jakarta.validation.constraints.Min;
 
 import java.time.Duration;
 
@@ -22,4 +23,12 @@ public interface StuckAssessmentConfig {
      */
     @WithDefault("1m")
     Duration recoveryInterval();
+
+    /**
+     * How many overdue {@code REGISTERED} claims one run of the recovery job assesses, oldest first. The next run
+     * takes the rest.
+     */
+    @WithDefault("100")
+    @Min(1)
+    int recoveryBatchSize();
 }
