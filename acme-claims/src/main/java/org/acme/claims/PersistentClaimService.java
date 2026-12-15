@@ -104,8 +104,7 @@ public class PersistentClaimService implements ClaimService {
         }
         return payments.paymentsOf(id).stream()
                 .map(payment -> new PaymentResponse(payment.amount(), payment.currency(), payment.recordedAt(),
-                        payment.status().name(),
-                        payment.rejectionReason() == null ? null : payment.rejectionReason().name()))
+                        payment.status(), payment.rejectionReason()))
                 .toList();
     }
 

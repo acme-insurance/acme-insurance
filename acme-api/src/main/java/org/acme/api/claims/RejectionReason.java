@@ -1,4 +1,4 @@
-package org.acme.claims.payments;
+package org.acme.api.claims;
 
 /**
  * Why the bank rejected a payment.

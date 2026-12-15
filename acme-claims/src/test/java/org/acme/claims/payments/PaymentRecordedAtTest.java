@@ -5,6 +5,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 import org.acme.api.claims.ClaimStatus;
+import org.acme.api.claims.PaymentStatus;
 import org.acme.api.claims.IncidentType;
 import org.acme.claims.ClaimEntity;
 import org.junit.jupiter.api.Test;
