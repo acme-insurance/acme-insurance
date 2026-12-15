@@ -1,0 +1,55 @@
+package org.acme.crm.retention;
+
+import io.quarkus.hibernate.orm.panache.PanacheEntity;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * A call to make to a customer whose claim was rejected, because the customer holds several policies.
+ */
+@Entity
+@Table(name = "retention_task")
+public class RetentionTaskEntity extends PanacheEntity {
+
+    @Column(nullable = false, updatable = false)
+    public String customerId;
+
+    @Column(nullable = false, updatable = false, unique = true)
+    public UUID claimId;
+
+    @Column(nullable = false, updatable = false)
+    public String reason;
+
+    @Column(nullable = false, updatable = false)
+    public Instant createdAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    public RetentionTaskStatus status;
+
+    /**
+     * Lists the open tasks, oldest first.
+     *
+     * @return the open tasks, empty if there is none
+     */
+    public static List<RetentionTaskEntity> listOpen() {
+        return list("status = ?1 order by createdAt", RetentionTaskStatus.OPEN);
+    }
+
+    /**
+     * Tells whether a task exists for a claim.
+     *
+     * @param claimId the claim id
+     * @return true if a task exists
+     */
+    public static boolean existsByClaimId(UUID claimId) {
+        return count("claimId", claimId) > 0;
+    }
+}
