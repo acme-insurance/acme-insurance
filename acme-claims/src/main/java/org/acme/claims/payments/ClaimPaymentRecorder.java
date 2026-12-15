@@ -53,7 +53,7 @@ public class ClaimPaymentRecorder {
             LOG.debugf("No payment answer to record on claim %s", claimId);
             return;
         }
-        Payment last = payments.paymentsOf(claimId).stream().max(Comparator.comparing(Payment::paidAt)).orElse(null);
+        Payment last = payments.paymentsOf(claimId).stream().max(Comparator.comparing(Payment::recordedAt)).orElse(null);
         if (last == null) {
             return;
         }
