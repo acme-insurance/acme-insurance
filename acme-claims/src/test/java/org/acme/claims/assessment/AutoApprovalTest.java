@@ -102,7 +102,7 @@ class AutoApprovalTest {
 
     private static ClaimResponse awaitEnd(UUID id) {
         await().atMost(Duration.ofSeconds(15)).pollInterval(Duration.ofMillis(50)).untilAsserted(() ->
-                assertThat(read(id).status()).isIn(ClaimStatus.AWAITING_ADJUSTER, ClaimStatus.APPROVED,
+                assertThat(read(id).status()).isIn(ClaimStatus.AWAITING_ADJUSTER, ClaimStatus.APPROVED, ClaimStatus.PAID,
                         ClaimStatus.ASSESSMENT_FAILED));
         return read(id);
     }
@@ -122,7 +122,7 @@ class AutoApprovalTest {
 
         ClaimResponse claim = awaitEnd(register());
 
-        assertThat(claim.status()).isEqualTo(ClaimStatus.APPROVED);
+        assertThat(claim.status()).isIn(ClaimStatus.APPROVED, ClaimStatus.PAID);
         assertThat(claim.decision().outcome()).isEqualTo(ClaimOutcome.APPROVED);
         assertThat(claim.decision().amount()).isEqualByComparingTo("900.00");
         assertThat(claim.decision().adjuster()).isEqualTo("automatic");

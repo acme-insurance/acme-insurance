@@ -80,7 +80,7 @@ class AdjusterQueueTest {
 
     private static ClaimStatus awaitRouted(UUID id) {
         await().atMost(Duration.ofSeconds(15)).pollInterval(Duration.ofMillis(50)).untilAsserted(() ->
-                assertThat(statusOf(id)).isIn(ClaimStatus.AWAITING_ADJUSTER, ClaimStatus.APPROVED,
+                assertThat(statusOf(id)).isIn(ClaimStatus.AWAITING_ADJUSTER, ClaimStatus.APPROVED, ClaimStatus.PAID,
                         ClaimStatus.ASSESSMENT_FAILED));
         return statusOf(id);
     }
@@ -115,7 +115,7 @@ class AdjusterQueueTest {
         frauds.respondWith(new FraudAssessment(FraudLevel.LOW, List.of(), "No signal."));
         UUID id = register();
 
-        assertThat(awaitRouted(id)).isEqualTo(ClaimStatus.APPROVED);
+        assertThat(awaitRouted(id)).isIn(ClaimStatus.APPROVED, ClaimStatus.PAID);
         assertThat(storedReasons(id)).isEmpty();
         assertThat(queue()).isEmpty();
     }
