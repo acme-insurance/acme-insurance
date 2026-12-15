@@ -35,12 +35,13 @@ public class RetentionTaskEntity extends PanacheEntity {
     public RetentionTaskStatus status;
 
     /**
-     * Lists the open tasks, oldest first.
+     * Lists the oldest open tasks, oldest first.
      *
+     * @param limit the maximum number of tasks
      * @return the open tasks, empty if there is none
      */
-    public static List<RetentionTaskEntity> listOpen() {
-        return list("status = ?1 order by createdAt", RetentionTaskStatus.OPEN);
+    public static List<RetentionTaskEntity> listOpen(int limit) {
+        return find("status = ?1 order by createdAt, id", RetentionTaskStatus.OPEN).page(0, limit).list();
     }
 
     /**
