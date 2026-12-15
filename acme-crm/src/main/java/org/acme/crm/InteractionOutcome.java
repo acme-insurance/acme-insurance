@@ -15,6 +15,9 @@ public enum InteractionOutcome {
      * @return the matching claim outcome
      */
     public ClaimOutcome toClaimOutcome() {
-        throw new UnsupportedOperationException();
+        return switch (this) {
+            case APPROVED -> ClaimOutcome.APPROVED;
+            case REJECTED -> ClaimOutcome.REJECTED;
+        };
     }
 }
