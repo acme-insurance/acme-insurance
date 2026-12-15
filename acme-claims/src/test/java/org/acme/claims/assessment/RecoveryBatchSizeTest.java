@@ -94,7 +94,14 @@ class RecoveryBatchSizeTest {
         List<UUID> ids = List.of(registered(1), registered(2), registered(3), registered(4), registered(5));
 
         recovery.recover();
+
+        assertThat(ids.subList(0, 3)).allMatch(RecoveryBatchSizeTest::stillRegistered);
+
         recovery.recover();
+
+        assertThat(ids.subList(0, 1)).allMatch(RecoveryBatchSizeTest::stillRegistered);
+        assertThat(ids.subList(1, 5)).noneMatch(RecoveryBatchSizeTest::stillRegistered);
+
         recovery.recover();
 
         assertThat(ids).noneMatch(RecoveryBatchSizeTest::stillRegistered);
