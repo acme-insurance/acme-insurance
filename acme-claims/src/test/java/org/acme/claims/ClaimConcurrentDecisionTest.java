@@ -12,7 +12,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -40,7 +39,7 @@ class ClaimConcurrentDecisionTest {
     @BeforeEach
     @AfterEach
     void clean() {
-        // An approved claim is paid in the background: retry when its status changes during the delete.
+        // An approved claim is paid in the background: the bulk delete skips the version check, so it cannot fail on that.
         ClaimCleanup.deleteAll();
     }
 
