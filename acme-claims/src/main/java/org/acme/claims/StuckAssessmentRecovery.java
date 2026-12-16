@@ -8,6 +8,7 @@ import org.acme.api.claims.ClaimStatus;
 import org.jboss.logging.Logger;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -35,12 +36,15 @@ public class StuckAssessmentRecovery {
     }
 
     /**
-     * Starts the assessment of the oldest claims in {@code REGISTERED} since longer than the configured timeout, counted
-     * from its registration, at most {@code acme.claims.recovery-batch-size} of them; the next run takes the rest. The assessor moves the claim with a conditional update, so when several runs meet on a
-     * claim only one assesses it. A claim whose start throws stays {@code REGISTERED} for the next run; the claim id
-     * and the exception class are logged, never the message. Then fails every claim in {@code ASSESSING} since longer than the configured timeout, or with no
-     * {@code assessingSince} (set before that column existed). Each claim is failed in its
-     * own transaction, so one failure does not stop the others. A claim that finished meanwhile is left alone.
+     * Starts the assessment of the oldest claims in {@code REGISTERED} since longer than the configured timeout,
+     * counted from their registration, at most {@code acme.claims.recovery-batch-size} of them; the next run takes
+     * the rest. The assessor moves the claim with a conditional update, so when several runs meet on a claim only
+     * one assesses it. A claim whose start throws stays {@code REGISTERED} for the next run; the claim id and the
+     * exception class are logged, never the message.
+     *
+     * <p>Then fails every claim in {@code ASSESSING} since longer than the configured timeout, or with no
+     * {@code assessingSince} (set before that column existed). Each claim is failed in its own transaction, so one
+     * failure does not stop the others. A claim that finished meanwhile is left alone.
      */
     @Scheduled(every = "{acme.claims.recovery-interval}", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
     @RunOnVirtualThread
@@ -50,8 +54,9 @@ public class StuckAssessmentRecovery {
     }
 
     private void assessOverdueRegistered() {
+        Instant cutoff = clock.instant().minus(config.assessmentTimeout());
         List<UUID> overdue = QuarkusTransaction.requiringNew().call(() ->
-                ClaimEntity.registeredBefore(clock.instant().minus(config.assessmentTimeout()), config.recoveryBatchSize()));
+                ClaimEntity.registeredBefore(cutoff, config.recoveryBatchSize()));
         for (UUID id : overdue) {
             try {
                 assessor.assess(id);
@@ -77,7 +82,8 @@ public class StuckAssessmentRecovery {
     private void fail(UUID id) {
         ClaimEntity claim = ClaimEntity.findById(id);
         if (claim == null || claim.status != ClaimStatus.ASSESSING
-                || (claim.assessingSince != null && !claim.assessingSince.isBefore(clock.instant().minus(config.assessmentTimeout())))) {
+                || (claim.assessingSince != null
+                        && !claim.assessingSince.isBefore(clock.instant().minus(config.assessmentTimeout())))) {
             return;
         }
         claim.status = ClaimStatus.ASSESSMENT_FAILED;
