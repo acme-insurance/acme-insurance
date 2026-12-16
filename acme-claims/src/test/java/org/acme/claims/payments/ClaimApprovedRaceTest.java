@@ -27,14 +27,13 @@ class ClaimApprovedRaceTest {
     @Test
     void ac3APaymentRecordedByAConcurrentDeliveryIsStillAcked() {
         UUID claimId = UUID.randomUUID();
-        UUID next = UUID.randomUUID();
 
         ClaimApprovedMessages.publish(claimId, ClaimApprovedMessages.marie(claimId), UUID.randomUUID().toString());
-        ClaimApprovedMessages.publish(next, ClaimApprovedMessages.marie(next), UUID.randomUUID().toString());
 
         await().atMost(Duration.ofSeconds(60)).untilAsserted(
-                () -> assertThat(payments.paymentsOf(next)).hasSize(1));
-        assertThat(payments.paymentsOf(claimId)).hasSize(1);
+                () -> assertThat(payments.paymentsOf(claimId)).hasSize(1));
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(
+                () -> assertThat(ClaimApprovedOffsets.unacknowledgedMessages()).isZero());
         assertThat(KafkaTopic.recordsWithKey(DEAD_LETTER_TOPIC, claimId.toString())).isEmpty();
     }
 }
