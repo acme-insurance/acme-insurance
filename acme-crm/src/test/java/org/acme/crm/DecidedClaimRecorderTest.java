@@ -28,12 +28,12 @@ class DecidedClaimRecorderTest {
     void ac1_recordingTheSameOutboxIdAgainReturnsFalseAndStoresNothing() {
         String outboxId = UUID.randomUUID().toString();
         UUID claimId = UUID.randomUUID();
-        assertThat(recorder.record(outboxId, "C-8001", claimId, "P-1", InteractionOutcome.APPROVED, DECIDED_AT))
+        assertThat(recorder.record(outboxId, "C-8001", claimId, "P-1", InteractionOutcome.APPROVED, DECIDED_AT, null))
                 .isTrue();
 
         boolean[] second = new boolean[1];
         assertThatCode(() -> second[0] = recorder.record(outboxId, "C-8001", claimId, "P-1",
-                InteractionOutcome.APPROVED, DECIDED_AT)).doesNotThrowAnyException();
+                InteractionOutcome.APPROVED, DECIDED_AT, null)).doesNotThrowAnyException();
 
         assertThat(second[0]).isFalse();
         List<InteractionEntity> stored = QuarkusTransaction.requiringNew()
