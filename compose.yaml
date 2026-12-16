@@ -48,6 +48,10 @@ services:
       QUARKUS_DATASOURCE_PASSWORD: acme
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       OPENAI_API_KEY:
+      # The end-to-end test points this at a fake model server on the host.
+      QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL: ${QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL:-https://api.openai.com/v1/}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy
@@ -78,6 +82,7 @@ services:
       QUARKUS_DATASOURCE_USERNAME: acme
       QUARKUS_DATASOURCE_PASSWORD: acme
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      OPENAI_API_KEY:
     depends_on:
       postgres:
         condition: service_healthy

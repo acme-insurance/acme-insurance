@@ -62,24 +62,101 @@ class MarieClaimAcrossApplicationsTest {
     @Test
     @Order(1)
     void ac1MarieClaimReachesAwaitingAdjusterWithTheFraudFlag() throws Exception {
-        throw new UnsupportedOperationException("not implemented");
+        for (String base : List.of(CLAIMS, PRICING, CRM)) {
+            await().atMost(Duration.ofMinutes(2)).pollInterval(Duration.ofSeconds(1)).ignoreExceptions()
+                    .untilAsserted(() -> assertThat(send(HttpRequest.newBuilder(URI.create(base + "/q/health/ready")))
+                            .statusCode()).isEqualTo(200));
+        }
+        Map<String, Object> registration = Map.of(
+                "policyNumber", "CAR-2024-0042",
+                "incidentDate", "2026-11-20",
+                "incidentType", "HAIL",
+                "description", "Hail damaged the roof, the hood and the windscreen",
+                "documentIds", List.of("DOC-EST-1001", "DOC-IMG-1001", "DOC-IMG-1002", "DOC-IMG-1003"));
+        HttpResponse<String> created = send(post(CLAIMS + "/claims", registration));
+        assertThat(created.statusCode()).isEqualTo(201);
+        claimId = mapper.readValue(created.body(), ClaimResponse.class).id();
+
+        await().atMost(Duration.ofMinutes(2)).pollInterval(Duration.ofSeconds(1)).ignoreExceptions()
+                .untilAsserted(() -> assertThat(claim().status()).isEqualTo(ClaimStatus.AWAITING_ADJUSTER));
+        assertThat(claim().proposal().fraud().level()).isEqualTo(FraudLevel.MEDIUM);
     }
 
     @Test
     @Order(2)
     void ac2ApprovalReachesPaymentsPricingAndCrmOnce() throws Exception {
-        throw new UnsupportedOperationException("not implemented");
+        Map<String, Object> decision = Map.of("outcome", "APPROVED", "amount", "4800.00", "adjuster", "j.dupont",
+                "rationale", "The repair estimate is fair.");
+        assertThat(send(post(CLAIMS + "/claims/" + claimId + "/decision", decision)).statusCode()).isEqualTo(200);
+
+        await().atMost(Duration.ofMinutes(2)).pollInterval(Duration.ofSeconds(1)).ignoreExceptions().untilAsserted(() -> {
+            assertThat(payments()).hasSize(1);
+            assertThat(losses()).hasSize(1);
+            assertThat(interactions()).hasSize(1);
+        });
+        assertOnceForTheApprovedAmount();
     }
 
     @Test
     @Order(3)
     void ac3RestartingClaimsDoesNotDuplicateAnything() throws Exception {
-        throw new UnsupportedOperationException("not implemented");
+        ComposeStack.restartClaims();
+        await().atMost(Duration.ofMinutes(2)).pollInterval(Duration.ofSeconds(1)).ignoreExceptions()
+                .untilAsserted(() -> assertThat(send(HttpRequest.newBuilder(URI.create(CLAIMS + "/q/health/ready")))
+                        .statusCode()).isEqualTo(200));
+        Thread.sleep(Duration.ofSeconds(30));
+
+        assertOnceForTheApprovedAmount();
     }
 
     @Test
     @Order(4)
     void ac4TheModelNeverReceivedTheMedicalNotes() {
-        throw new UnsupportedOperationException("not implemented");
+        assertThat(model.requests()).hasSizeGreaterThanOrEqualTo(4);
+        assertThat(model.requests()).noneMatch(request -> request.contains("hypertension"));
+        assertThat(model.requests()).noneMatch(request -> request.contains("medicalNotes"));
+    }
+
+    private void assertOnceForTheApprovedAmount() throws Exception {
+        List<PaymentResponse> payments = payments();
+        assertThat(payments).hasSize(1);
+        assertThat(payments.getFirst().amount()).isEqualByComparingTo(new BigDecimal("4800.00"));
+        assertThat(payments.getFirst().currency()).isEqualTo("EUR");
+        List<LossResponse> losses = losses();
+        assertThat(losses).hasSize(1);
+        assertThat(losses.getFirst().amount()).isEqualByComparingTo(new BigDecimal("4800.00"));
+        assertThat(interactions()).hasSize(1);
+    }
+
+    private ClaimResponse claim() throws Exception {
+        return mapper.readValue(send(HttpRequest.newBuilder(URI.create(CLAIMS + "/claims/" + claimId))).body(),
+                ClaimResponse.class);
+    }
+
+    private List<PaymentResponse> payments() throws Exception {
+        return list(CLAIMS + "/claims/" + claimId + "/payments", new TypeReference<>() { });
+    }
+
+    private List<LossResponse> losses() throws Exception {
+        return list(PRICING + "/claims/" + claimId + "/losses", new TypeReference<>() { });
+    }
+
+    private List<InteractionResponse> interactions() throws Exception {
+        return list(CRM + "/claims/" + claimId + "/interactions", new TypeReference<>() { });
+    }
+
+    private <T> List<T> list(String url, TypeReference<List<T>> type) throws Exception {
+        HttpResponse<String> response = send(HttpRequest.newBuilder(URI.create(url)));
+        assertThat(response.statusCode()).isEqualTo(200);
+        return mapper.readValue(response.body(), type);
+    }
+
+    private HttpRequest.Builder post(String url, Object body) throws IOException {
+        return HttpRequest.newBuilder(URI.create(url)).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body)));
+    }
+
+    private HttpResponse<String> send(HttpRequest.Builder request) throws IOException, InterruptedException {
+        return http.send(request.timeout(Duration.ofSeconds(30)).build(), HttpResponse.BodyHandlers.ofString());
     }
 }

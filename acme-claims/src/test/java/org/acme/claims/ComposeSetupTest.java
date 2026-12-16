@@ -53,9 +53,8 @@ class ComposeSetupTest {
             assertThat(env.get("KAFKA_BOOTSTRAP_SERVERS")).startsWith("kafka:");
         }
         assertThat(rawEnvironment(service("acme-claims"))).contains("OPENAI_API_KEY").doesNotContain("OPENAI_API_KEY=");
-        for (String app : List.of("acme-pricing", "acme-crm")) {
-            assertThat(environment(service(app))).doesNotContainKey("OPENAI_API_KEY");
-        }
+        assertThat(rawEnvironment(service("acme-crm"))).contains("OPENAI_API_KEY").doesNotContain("OPENAI_API_KEY=");
+        assertThat(environment(service("acme-pricing"))).doesNotContainKey("OPENAI_API_KEY");
     }
 
     @Test
