@@ -7,6 +7,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -17,14 +18,16 @@ import java.util.List;
 public class FakeActivePolicies implements ActivePolicies {
 
     private final List<SamplePolicy> policies;
+    private final Clock clock;
 
-    public FakeActivePolicies(PolicyFakeConfig config, ObjectMapper mapper) {
+    public FakeActivePolicies(PolicyFakeConfig config, ObjectMapper mapper, Clock clock) {
+        this.clock = clock;
         this.policies = load(mapper, config.policiesResource());
     }
 
     @Override
     public int countActive(String customerId) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         return (int) policies.stream()
                 .filter(policy -> policy.customerId().equals(customerId))
                 .filter(policy -> !today.isBefore(policy.startDate()) && !today.isAfter(policy.endDate()))

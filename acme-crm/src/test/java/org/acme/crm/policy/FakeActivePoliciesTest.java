@@ -1,0 +1,48 @@
+package org.acme.crm.policy;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+
+import io.quarkus.test.junit.QuarkusTest;
+import tools.jackson.databind.ObjectMapper;
+
+@QuarkusTest
+class FakeActivePoliciesTest {
+
+    @Inject
+    ObjectMapper mapper;
+
+    @Inject
+    Clock clock;
+
+    private static final PolicyFakeConfig CONFIG = () -> "policy/test-policies.json";
+
+    private static Clock fixed(String day) {
+        return Clock.fixed(LocalDate.parse(day).atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+    }
+
+    @Test
+    void policyEndingTheDayBeforeIsExcluded() {
+        var policies = new FakeActivePolicies(CONFIG, mapper, fixed("2030-01-11"));
+        assertThat(policies.countActive("C-END")).isZero();
+    }
+
+    @Test
+    void policyEndingThatDayIsIncluded() {
+        var policies = new FakeActivePolicies(CONFIG, mapper, fixed("2030-01-10"));
+        assertThat(policies.countActive("C-END")).isEqualTo(1);
+    }
+
+    @Test
+    void injectedClockIsTheSystemClock() {
+        assertThat(clock.instant()).isBetween(Instant.now().minusSeconds(60), Instant.now().plusSeconds(60));
+    }
+}
