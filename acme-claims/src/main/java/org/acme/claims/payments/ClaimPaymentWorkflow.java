@@ -5,6 +5,7 @@ import cloud.openworkflow.sdk.impl.WorkflowInstance;
 import io.cloudevents.CloudEvent;
 import io.cloudevents.core.builder.CloudEventBuilder;
 import io.quarkiverse.flow.Flow;
+import io.quarkus.virtual.threads.VirtualThreads;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.acme.api.claims.ClaimStatus;
 import org.jboss.logging.Logger;
@@ -18,6 +19,9 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static io.quarkiverse.flow.dsl.FlowDSL.consumed;
@@ -56,18 +60,24 @@ public class ClaimPaymentWorkflow extends Flow {
     private final PaymentService payments;
     private final ClaimPaymentRecorder recorder;
     private final ObjectMapper mapper;
+    private final PaymentWorkflowConfig config;
+    private final ExecutorService executor;
     private final ConcurrentMap<UUID, Run> runs = new ConcurrentHashMap<>();
 
-    public ClaimPaymentWorkflow(PaymentService payments, ClaimPaymentRecorder recorder, ObjectMapper mapper) {
+    public ClaimPaymentWorkflow(PaymentService payments, ClaimPaymentRecorder recorder, ObjectMapper mapper,
+            PaymentWorkflowConfig config, @VirtualThreads ExecutorService executor) {
         this.payments = payments;
         this.recorder = recorder;
         this.mapper = mapper;
+        this.config = config;
+        this.executor = executor;
     }
 
     /**
      * Starts the workflow for one claim and returns when the instance ends or starts to wait for a corrected IBAN, so
      * a rejected payment does not hold the caller. Does nothing when an instance already runs for the claim. A
-     * failure of a step is thrown as it was raised by the step.
+     * failure of a step is thrown as it was raised by the step. When the instance does neither within
+     * {@code acme.claims.payments.settle-timeout}, the claim is forgotten and an {@link IllegalStateException} is thrown.
      *
      * @param request the claim to pay
      */
@@ -77,16 +87,28 @@ public class ClaimPaymentWorkflow extends Flow {
         if (runs.putIfAbsent(request.claimId(), run) != null) {
             return;
         }
-        run.instance().start().whenComplete((model, failure) -> {
-            runs.remove(request.claimId(), run);
-            if (failure == null) {
-                settled.complete(null);
-            } else {
-                settled.completeExceptionally(failure);
+        // start() runs the first steps on the calling thread: start on another one, so the wait below has a limit.
+        executor.execute(() -> {
+            try {
+                run.instance().start().whenComplete((model, failure) -> {
+                    runs.remove(request.claimId(), run);
+                    if (failure == null) {
+                        settled.complete(null);
+                    } else {
+                        settled.completeExceptionally(failure);
+                    }
+                });
+            } catch (RuntimeException e) {
+                runs.remove(request.claimId(), run);
+                settled.completeExceptionally(e);
             }
         });
         try {
-            settled.get();
+            settled.get(config.settleTimeout().toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            runs.remove(request.claimId(), run);
+            throw new IllegalStateException("Payment workflow of claim " + request.claimId() + " did not settle within "
+                    + config.settleTimeout(), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while paying claim " + request.claimId(), e);
@@ -98,6 +120,16 @@ public class ClaimPaymentWorkflow extends Flow {
             }
             throw new IllegalStateException("Payment workflow failed for claim " + request.claimId(), cause);
         }
+    }
+
+    /**
+     * Tells whether an instance is in progress for a claim.
+     *
+     * @param claimId the claim to pay
+     * @return true when an instance is registered for the claim
+     */
+    boolean isRunning(UUID claimId) {
+        return runs.containsKey(claimId);
     }
 
     /**
