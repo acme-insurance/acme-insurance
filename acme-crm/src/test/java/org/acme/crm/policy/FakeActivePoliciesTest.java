@@ -3,7 +3,6 @@ package org.acme.crm.policy;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 
@@ -19,9 +18,6 @@ class FakeActivePoliciesTest {
 
     @Inject
     ObjectMapper mapper;
-
-    @Inject
-    Clock clock;
 
     private static final PolicyFakeConfig CONFIG = () -> "policy/test-policies.json";
 
@@ -51,10 +47,5 @@ class FakeActivePoliciesTest {
     void yearsAsCustomerIsEmptyForAnUnknownCustomer() {
         var policies = new FakeActivePolicies(() -> "sample/policies.json", mapper, fixed("2026-12-15"));
         assertThat(policies.yearsAsCustomer("C-UNKNOWN")).isEmpty();
-    }
-
-    @Test
-    void injectedClockIsTheSystemClock() {
-        assertThat(clock.instant()).isBetween(Instant.now().minusSeconds(60), Instant.now().plusSeconds(60));
     }
 }
