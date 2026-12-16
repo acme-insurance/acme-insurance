@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
 
 import io.quarkus.test.junit.QuarkusTest;
@@ -85,14 +86,17 @@ class AgentCallTimeoutTest {
 
     private final UUID claim = UUID.randomUUID();
 
+    private final CountDownLatch release = new CountDownLatch(1);
+
     @BeforeEach
     void slowModel() {
         model.reset();
         model.answerWith(() -> {
             try {
-                Thread.sleep(Duration.ofSeconds(20));
+                release.await();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+                throw new IllegalStateException("The call was interrupted before the test released it", e);
             }
             return StubChatModel.ANSWER;
         });
@@ -100,6 +104,7 @@ class AgentCallTimeoutTest {
 
     @AfterEach
     void resetModel() {
+        release.countDown();
         model.reset();
     }
 
