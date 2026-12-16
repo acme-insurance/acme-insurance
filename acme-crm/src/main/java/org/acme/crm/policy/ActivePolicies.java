@@ -25,6 +25,14 @@ public interface ActivePolicies {
     Optional<PolicyFacts> findFacts(String policyNumber);
 
     /**
+     * Counts the whole months from today to the end date of one policy.
+     *
+     * @param policyNumber the policy number
+     * @return the number of whole months, empty when the number is unknown
+     */
+    OptionalInt monthsBeforeRenewal(String policyNumber);
+
+    /**
      * Counts the whole years from the earliest start date of the customer's policies to today.
      *
      * @param customerId the customer id
