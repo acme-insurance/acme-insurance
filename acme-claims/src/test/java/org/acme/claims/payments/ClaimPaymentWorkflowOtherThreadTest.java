@@ -51,13 +51,17 @@ class ClaimPaymentWorkflowOtherThreadTest {
         assertThat(StuckPaymentService.interrupted.await(10, TimeUnit.SECONDS)).isTrue();
     }
 
+    private ClaimPaymentRequest cancelledRunOf(ClaimPaymentRequest request) {
+        return request.withRunId(workflow.cancelledRunId(request.claimId()).orElseThrow());
+    }
+
     @Test
     void ac1RecordAnswerOnAnotherThreadThrowsAfterTheTimeout() throws Exception {
         UUID claimId = ClaimPaymentWorkflowTest.approvedClaim();
         ClaimPaymentRequest request = request(claimId);
         timeOut(request);
 
-        assertThatThrownBy(() -> onAnotherThread(() -> workflow.recordAnswer(request)))
+        assertThatThrownBy(() -> onAnotherThread(() -> workflow.recordAnswer(cancelledRunOf(request))))
                 .isInstanceOf(ExecutionException.class).hasCauseInstanceOf(CancellationException.class);
 
         assertThat(StuckPaymentService.lookups).hasValue(0);
@@ -71,7 +75,7 @@ class ClaimPaymentWorkflowOtherThreadTest {
         timeOut(request);
 
         assertThatThrownBy(
-                () -> onAnotherThread(() -> workflow.markWaiting(new ClaimPaymentWorkflow.PaymentAnswer(request, true))))
+                () -> onAnotherThread(() -> workflow.markWaiting(new ClaimPaymentWorkflow.PaymentAnswer(cancelledRunOf(request), true))))
                 .isInstanceOf(ExecutionException.class).hasCauseInstanceOf(CancellationException.class);
 
         assertThat(workflow.waitingInstance(claimId)).isEmpty();
@@ -89,6 +93,21 @@ class ClaimPaymentWorkflowOtherThreadTest {
         ClaimPaymentWorkflow.PaymentAnswer marked = onAnotherThread(() -> workflow.markWaiting(answer));
 
         assertThat(answer.rejected()).isFalse();
+        assertThat(marked).isEqualTo(answer);
+    }
+
+    @Test
+    void aRetryAfterATimeoutIsNotCancelledByTheOldInstance() throws Exception {
+        StuckPaymentService.recordPayment = true;
+        UUID claimId = ClaimPaymentWorkflowTest.approvedClaim();
+        ClaimPaymentRequest request = request(claimId);
+        timeOut(request);
+        ClaimPaymentRequest retry = request.withRunId(UUID.randomUUID());
+
+        ClaimPaymentWorkflow.PaymentAnswer answer = onAnotherThread(() -> workflow.recordAnswer(retry));
+        ClaimPaymentWorkflow.PaymentAnswer marked = onAnotherThread(() -> workflow.markWaiting(answer));
+
+        assertThat(workflow.cancelledRunId(claimId)).isPresent();
         assertThat(marked).isEqualTo(answer);
     }
 }

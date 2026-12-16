@@ -50,7 +50,7 @@ public class ClaimPaymentWorkflow extends Flow {
      * An instance in progress. {@code settled} completes when the instance ends, fails or starts to wait for the
      * correction, whichever comes first.
      */
-    private record Run(WorkflowInstance instance, CompletableFuture<Void> settled, AtomicBoolean waiting,
+    private record Run(UUID id, WorkflowInstance instance, CompletableFuture<Void> settled, AtomicBoolean waiting,
             AtomicBoolean cancelled, AtomicReference<Thread> thread) {
     }
 
@@ -91,8 +91,9 @@ public class ClaimPaymentWorkflow extends Flow {
      */
     public void run(ClaimPaymentRequest request) {
         CompletableFuture<Void> settled = new CompletableFuture<>();
-        Run run = new Run(instance(request), settled, new AtomicBoolean(), new AtomicBoolean(),
-                new AtomicReference<>());
+        UUID runId = UUID.randomUUID();
+        Run run = new Run(runId, instance(request.withRunId(runId)), settled, new AtomicBoolean(),
+                new AtomicBoolean(), new AtomicReference<>());
         if (runs.putIfAbsent(request.claimId(), run) != null) {
             return;
         }
@@ -148,14 +149,26 @@ public class ClaimPaymentWorkflow extends Flow {
     }
 
     /**
-     * Throws when the instance of the claim timed out, whatever thread runs the step.
+     * Throws when the instance that runs the step timed out, whatever thread runs the step. A later instance of the
+     * same claim is not affected.
      *
-     * @param claimId the claim to pay
+     * @param request the request of the instance that runs the step
      */
-    private void checkNotCancelled(UUID claimId) {
-        if (cancelledRuns.containsKey(claimId)) {
+    private void checkNotCancelled(ClaimPaymentRequest request) {
+        Run cancelled = cancelledRuns.get(request.claimId());
+        if (cancelled != null && cancelled.id().equals(request.runId())) {
             throw new CancellationException("The payment workflow instance timed out");
         }
+    }
+
+    /**
+     * Finds the id of the timed-out instance of a claim that has not ended yet.
+     *
+     * @param claimId the claim to pay
+     * @return the instance id, empty when none is cancelled
+     */
+    Optional<UUID> cancelledRunId(UUID claimId) {
+        return Optional.ofNullable(cancelledRuns.get(claimId)).map(Run::id);
     }
 
     /**
@@ -214,13 +227,13 @@ public class ClaimPaymentWorkflow extends Flow {
     }
 
     PaymentAnswer recordAnswer(ClaimPaymentRequest request) {
-        checkNotCancelled(request.claimId());
+        checkNotCancelled(request);
         boolean rejected = recorder.record(request.claimId()).filter(ClaimStatus.PAYMENT_REJECTED::equals).isPresent();
         return new PaymentAnswer(request, rejected);
     }
 
     PaymentAnswer markWaiting(PaymentAnswer answer) {
-        checkNotCancelled(answer.request().claimId());
+        checkNotCancelled(answer.request());
         Run run = runs.get(answer.request().claimId());
         if (run != null) {
             run.waiting().set(true);
