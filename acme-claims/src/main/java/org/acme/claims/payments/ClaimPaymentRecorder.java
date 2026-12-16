@@ -57,6 +57,7 @@ public class ClaimPaymentRecorder {
         }
         Payment last = payments.paymentsOf(claimId).stream().max(Comparator.comparing(Payment::recordedAt)).orElse(null);
         if (last == null) {
+            LOG.debugf("No payment to record on approved claim %s", claimId);
             return;
         }
         ClaimStatus from = claim.status;
