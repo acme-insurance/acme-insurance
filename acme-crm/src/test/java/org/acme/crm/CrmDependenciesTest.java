@@ -16,11 +16,11 @@ class CrmDependenciesTest {
             .compile("<dependency>\\s*<groupId>org\\.acme</groupId>\\s*<artifactId>([^<]+)</artifactId>");
 
     @Test
-    void ac1_theOnlyAcmeDependencyIsAcmeApi() throws Exception {
+    void ac1_theOnlyAcmeDependenciesAreAcmeApiAndAcmeMiddleware() throws Exception {
         String pom = Files.readString(Path.of("pom.xml"));
         Matcher matcher = DEPENDENCY.matcher(pom);
         List<String> acmeDependencies = matcher.results().map(result -> result.group(1)).toList();
 
-        assertThat(acmeDependencies).containsExactly("acme-api");
+        assertThat(acmeDependencies).containsExactly("acme-api", "acme-middleware");
     }
 }
