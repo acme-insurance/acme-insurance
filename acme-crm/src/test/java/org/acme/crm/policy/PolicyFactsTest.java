@@ -1,18 +1,27 @@
 package org.acme.crm.policy;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @QuarkusTest
 class PolicyFactsTest {
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final Set<String> ALLOWED_KEYS =
+            Set.of("number", "customerId", "productType", "options", "startDate", "endDate");
 
     @Inject
     ActivePolicies policies;
@@ -43,10 +52,37 @@ class PolicyFactsTest {
     }
 
     @Test
-    void ac4_sampleFileHasNoMedicalNote() throws IOException {
+    void ac1_nullOptionsBecomeEmptyList() {
+        PolicyFacts facts = new PolicyFacts(ProductType.CAR, null, LocalDate.parse("2024-05-01"), LocalDate.parse("2027-04-30"));
+
+        assertThat(facts.options()).isEmpty();
+    }
+
+    @Test
+    void ac2_sampleFileHasOnlyAllowedKeys() throws IOException {
         try (InputStream in = getClass().getClassLoader().getResourceAsStream("sample/policies.json")) {
-            String json = new String(in.readAllBytes(), StandardCharsets.UTF_8).toLowerCase();
-            assertThat(json).doesNotContain("medical").doesNotContain("health").doesNotContain("note");
+            JsonNode sample = MAPPER.readTree(in);
+
+            assertThat(sample.size()).isPositive();
+            assertThat(keysOf(sample)).isSubsetOf(ALLOWED_KEYS);
         }
+    }
+
+    @Test
+    void ac3_extraKeyFailsTheKeyCheck() throws IOException {
+        JsonNode sample = MAPPER.readTree("""
+                [{"number": "CAR-1", "customerId": "C-1", "productType": "CAR", "options": [],
+                  "startDate": "2024-05-01", "endDate": "2027-04-30", "medicalNote": "x"}]
+                """);
+
+        assertThatThrownBy(() -> assertThat(keysOf(sample)).isSubsetOf(ALLOWED_KEYS))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("medicalNote");
+    }
+
+    private static Set<String> keysOf(JsonNode policies) {
+        Set<String> keys = new TreeSet<>();
+        policies.forEach(policy -> policy.fieldNames().forEachRemaining(keys::add));
+        return keys;
     }
 }
