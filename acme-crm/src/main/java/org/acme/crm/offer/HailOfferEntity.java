@@ -40,6 +40,25 @@ public class HailOfferEntity extends PanacheEntity {
     @Column(nullable = false, updatable = false)
     public Instant createdAt;
 
+    @Column(length = 200)
+    public String decidedBy;
+
+    @Column(length = 2000)
+    public String decisionReason;
+
+    public Instant decidedAt;
+
+    /**
+     * Lists the oldest offers with a status, at most one page.
+     *
+     * @param status the status
+     * @param limit the maximum number of offers
+     * @return the offers, empty if there is none
+     */
+    public static List<HailOfferEntity> listByStatus(HailOfferStatus status, int limit) {
+        return find("status = ?1 order by createdAt, id", status).page(0, limit).list();
+    }
+
     /**
      * Lists the offers of a claim.
      *
