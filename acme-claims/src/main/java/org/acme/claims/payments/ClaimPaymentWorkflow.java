@@ -108,6 +108,16 @@ public class ClaimPaymentWorkflow extends Flow {
     }
 
     /**
+     * Tells whether the instance of a claim listens for a corrected IBAN.
+     *
+     * @param claimId the claim to pay
+     * @return true when an instance of the claim has registered its listener
+     */
+    boolean listening(UUID claimId) {
+        throw new UnsupportedOperationException("Not implemented yet");
+    }
+
+    /**
      * Hands a correction to the instance that waits for it.
      *
      * @param event the corrected IBAN of a claim
