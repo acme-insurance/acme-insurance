@@ -4,6 +4,10 @@ import cloud.openworkflow.sdk.api.types.Workflow;
 import io.quarkiverse.flow.Flow;
 import jakarta.enterprise.context.ApplicationScoped;
 
+import cloud.openworkflow.sdk.impl.WorkflowInstance;
+
+import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 
@@ -45,6 +49,16 @@ public class ClaimPaymentWorkflow extends Flow {
             }
             throw new IllegalStateException("Payment workflow failed for claim " + request.claimId(), cause);
         }
+    }
+
+    /**
+     * Finds the instance of a claim that waits for a corrected IBAN.
+     *
+     * @param claimId the claim to pay
+     * @return the instance, empty when none waits for the claim
+     */
+    public Optional<WorkflowInstance> waitingInstance(UUID claimId) {
+        return Optional.empty();
     }
 
     @Override

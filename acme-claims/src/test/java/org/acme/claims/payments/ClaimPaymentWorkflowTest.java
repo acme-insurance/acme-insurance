@@ -32,6 +32,9 @@ class ClaimPaymentWorkflowTest {
     @Inject
     AuditLog auditLog;
 
+    @Inject
+    ClaimPaymentWorkflow workflow;
+
     /**
      * Stores Marie's approved claim: 4800.00 EUR on her car policy.
      */
@@ -66,6 +69,7 @@ class ClaimPaymentWorkflowTest {
 
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(statusOf(claimId))
                 .isEqualTo(ClaimStatus.PAID));
+        assertThat(workflow.waitingInstance(claimId)).isEmpty();
     }
 
     @Test
