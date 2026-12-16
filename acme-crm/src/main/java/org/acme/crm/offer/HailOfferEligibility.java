@@ -6,6 +6,8 @@ import java.time.LocalDate;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.acme.api.claims.IncidentType;
 import org.acme.crm.policy.PolicyFacts;
+import org.acme.crm.policy.PolicyOption;
+import org.acme.crm.policy.ProductType;
 
 /**
  * Decides if a customer is eligible for the hail protection offer.
@@ -27,6 +29,13 @@ public class HailOfferEligibility {
      * @return true when the claim is a hail claim on an active car policy without hail protection
      */
     public boolean isEligible(PolicyFacts facts, IncidentType incidentType) {
-        throw new UnsupportedOperationException();
+        if (incidentType != IncidentType.HAIL) {
+            return false;
+        }
+        if (facts.productType() != ProductType.CAR || facts.options().contains(PolicyOption.HAIL_PROTECTION)) {
+            return false;
+        }
+        LocalDate today = LocalDate.now(clock);
+        return !today.isBefore(facts.startDate()) && !today.isAfter(facts.endDate());
     }
 }
