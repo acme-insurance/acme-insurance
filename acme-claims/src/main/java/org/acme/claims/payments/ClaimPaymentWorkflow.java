@@ -211,13 +211,13 @@ public class ClaimPaymentWorkflow extends Flow {
         return request;
     }
 
-    private PaymentAnswer recordAnswer(ClaimPaymentRequest request) {
+    PaymentAnswer recordAnswer(ClaimPaymentRequest request) {
         checkNotCancelled();
         boolean rejected = recorder.record(request.claimId()).filter(ClaimStatus.PAYMENT_REJECTED::equals).isPresent();
         return new PaymentAnswer(request, rejected);
     }
 
-    private PaymentAnswer markWaiting(PaymentAnswer answer) {
+    PaymentAnswer markWaiting(PaymentAnswer answer) {
         checkNotCancelled();
         Run run = runs.get(answer.request().claimId());
         if (run != null) {
