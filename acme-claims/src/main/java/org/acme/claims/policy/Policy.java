@@ -32,6 +32,9 @@ public record Policy(String number, String customerId, PolicyType type, LocalDat
         Objects.requireNonNull(deductible, "deductible");
         Objects.requireNonNull(limit, "limit");
         Objects.requireNonNull(region, () -> "Policy " + number + " has no region");
+        if (region.isBlank()) {
+            throw new IllegalArgumentException("Policy " + number + " has a blank region");
+        }
         coverages = coverages == null ? List.of() : List.copyOf(coverages);
     }
 
