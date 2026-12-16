@@ -35,8 +35,8 @@ public class StuckAssessmentRecovery {
     }
 
     /**
-     * Starts the assessment of every claim in {@code REGISTERED} since longer than the configured timeout, counted
-     * from its registration. The assessor moves the claim with a conditional update, so when several runs meet on a
+     * Starts the assessment of the oldest claims in {@code REGISTERED} since longer than the configured timeout, counted
+     * from its registration, at most {@code acme.claims.recovery-batch-size} of them; the next run takes the rest. The assessor moves the claim with a conditional update, so when several runs meet on a
      * claim only one assesses it. A claim whose start throws stays {@code REGISTERED} for the next run; the claim id
      * and the exception class are logged, never the message. Then fails every claim in {@code ASSESSING} since longer than the configured timeout, or with no
      * {@code assessingSince} (set before that column existed). Each claim is failed in its
@@ -51,7 +51,7 @@ public class StuckAssessmentRecovery {
 
     private void assessOverdueRegistered() {
         List<UUID> overdue = QuarkusTransaction.requiringNew().call(() ->
-                ClaimEntity.registeredBefore(clock.instant().minus(config.assessmentTimeout())));
+                ClaimEntity.registeredBefore(clock.instant().minus(config.assessmentTimeout()), config.recoveryBatchSize()));
         for (UUID id : overdue) {
             try {
                 assessor.assess(id);

@@ -243,14 +243,16 @@ public class ClaimEntity extends PanacheEntityBase {
      * Lists the ids of the claims that have been {@code REGISTERED} since before a given instant, oldest first.
      *
      * @param cutoff the instant before which the claim must have been registered
+     * @param limit the largest number of ids to return
      * @return the ids, empty when there are none
      */
-    public static List<UUID> registeredBefore(Instant cutoff) {
+    public static List<UUID> registeredBefore(Instant cutoff, int limit) {
         return getEntityManager().createQuery(
                 "select c.id from ClaimEntity c where c.status = :status and c.registeredAt < :cutoff "
                         + "order by c.registeredAt, c.id", UUID.class)
                 .setParameter("status", ClaimStatus.REGISTERED)
                 .setParameter("cutoff", cutoff)
+                .setMaxResults(limit)
                 .getResultList();
     }
 
