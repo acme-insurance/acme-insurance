@@ -10,6 +10,7 @@ import java.io.UncheckedIOException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -52,6 +53,17 @@ public class FakeActivePolicies implements ActivePolicies {
                 .filter(policy -> policy.number().equals(policyNumber))
                 .findFirst()
                 .map(policy -> OptionalInt.of((int) ChronoUnit.MONTHS.between(today, policy.endDate())))
+                .orElseGet(OptionalInt::empty);
+    }
+
+    @Override
+    public OptionalInt yearsAsCustomer(String customerId) {
+        LocalDate today = LocalDate.now(clock);
+        return policies.stream()
+                .filter(policy -> policy.customerId().equals(customerId))
+                .map(SamplePolicy::startDate)
+                .min(Comparator.naturalOrder())
+                .map(start -> OptionalInt.of((int) ChronoUnit.YEARS.between(start, today)))
                 .orElseGet(OptionalInt::empty);
     }
 

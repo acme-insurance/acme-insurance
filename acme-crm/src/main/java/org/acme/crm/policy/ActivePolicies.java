@@ -31,4 +31,12 @@ public interface ActivePolicies {
      * @return the number of whole months, empty when the number is unknown
      */
     OptionalInt monthsBeforeRenewal(String policyNumber);
+
+    /**
+     * Counts the whole years from the earliest start date of the customer's policies to today.
+     *
+     * @param customerId the customer id
+     * @return the number of whole years, empty when the customer is unknown
+     */
+    OptionalInt yearsAsCustomer(String customerId);
 }

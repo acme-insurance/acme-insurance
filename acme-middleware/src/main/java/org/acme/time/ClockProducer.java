@@ -1,4 +1,4 @@
-package org.acme.claims.time;
+package org.acme.time;
 
 import java.time.Clock;
 

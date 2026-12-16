@@ -11,7 +11,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
  * ADR 0008: the middleware packages depend on no other Acme module. The Maven Enforcer rule in
  * the pom checks the artifacts, these rules check the compiled classes.
  */
-@AnalyzeClasses(packages = {"org.acme.audit", "org.acme.promptversion"}, importOptions = ImportOption.DoNotIncludeTests.class)
+@AnalyzeClasses(packages = {"org.acme.audit", "org.acme.promptversion", "org.acme.time"}, importOptions = ImportOption.DoNotIncludeTests.class)
 class MiddlewareArchitectureTest {
 
     @ArchTest
