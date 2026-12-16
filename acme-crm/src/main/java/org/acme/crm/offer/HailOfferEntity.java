@@ -1,0 +1,62 @@
+package org.acme.crm.offer;
+
+import io.quarkus.hibernate.orm.panache.PanacheEntity;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * A hail protection offer written after an approved hail claim. There is at most one per claim.
+ */
+@Entity
+@Table(name = "hail_offer")
+public class HailOfferEntity extends PanacheEntity {
+
+    @Column(nullable = false, updatable = false, unique = true)
+    public UUID claimId;
+
+    @Column(nullable = false, updatable = false)
+    public String customerId;
+
+    @Column(nullable = false, updatable = false)
+    public String policyNumber;
+
+    @Column(nullable = false, updatable = false, length = 4000)
+    public String text;
+
+    @Column(nullable = false, updatable = false, length = 4000)
+    public String rationale;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    public HailOfferStatus status;
+
+    @Column(nullable = false, updatable = false)
+    public Instant createdAt;
+
+    /**
+     * Lists the offers of a claim.
+     *
+     * @param claimId the claim id
+     * @return the offers, empty if there is none
+     */
+    public static List<HailOfferEntity> listByClaimId(UUID claimId) {
+        return list("claimId", claimId);
+    }
+
+    /**
+     * Tells whether an offer exists for a claim.
+     *
+     * @param claimId the claim id
+     * @return true if an offer exists
+     */
+    public static boolean existsByClaimId(UUID claimId) {
+        return count("claimId", claimId) > 0;
+    }
+}
