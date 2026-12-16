@@ -52,32 +52,36 @@ class PolicyFactsTest {
     }
 
     @Test
-    void ac1_nullOptionsBecomeEmptyList() {
+    void nullOptionsBecomeEmptyList() {
         PolicyFacts facts = new PolicyFacts(ProductType.CAR, null, LocalDate.parse("2024-05-01"), LocalDate.parse("2027-04-30"));
 
         assertThat(facts.options()).isEmpty();
     }
 
     @Test
-    void ac2_sampleFileHasOnlyAllowedKeys() throws IOException {
+    void sampleFileHasOnlyAllowedKeys() throws IOException {
         try (InputStream in = getClass().getClassLoader().getResourceAsStream("sample/policies.json")) {
             JsonNode sample = MAPPER.readTree(in);
 
             assertThat(sample.size()).isPositive();
-            assertThat(keysOf(sample)).isSubsetOf(ALLOWED_KEYS);
+            assertOnlyAllowedKeys(sample);
         }
     }
 
     @Test
-    void ac3_extraKeyFailsTheKeyCheck() throws IOException {
+    void extraKeyFailsTheKeyCheck() throws IOException {
         JsonNode sample = MAPPER.readTree("""
                 [{"number": "CAR-1", "customerId": "C-1", "productType": "CAR", "options": [],
                   "startDate": "2024-05-01", "endDate": "2027-04-30", "medicalNote": "x"}]
                 """);
 
-        assertThatThrownBy(() -> assertThat(keysOf(sample)).isSubsetOf(ALLOWED_KEYS))
+        assertThatThrownBy(() -> assertOnlyAllowedKeys(sample))
                 .isInstanceOf(AssertionError.class)
                 .hasMessageContaining("medicalNote");
+    }
+
+    private static void assertOnlyAllowedKeys(JsonNode policies) {
+        assertThat(keysOf(policies)).isSubsetOf(ALLOWED_KEYS);
     }
 
     private static Set<String> keysOf(JsonNode policies) {
