@@ -51,13 +51,19 @@ class Losses {
 
     @Transactional
     void insertLoss(String outboxId, String region, IncidentType incidentType, String amount, Instant approvedAt) {
+        insertLoss(outboxId, region, incidentType, amount, "EUR", approvedAt);
+    }
+
+    @Transactional
+    void insertLoss(String outboxId, String region, IncidentType incidentType, String amount, String currency,
+            Instant approvedAt) {
         LossEntity loss = new LossEntity();
         loss.outboxId = outboxId;
         loss.claimId = UUID.randomUUID();
         loss.policyNumber = "CAR-2024-0042";
         loss.customerId = "CUST-1001";
         loss.amount = new BigDecimal(amount);
-        loss.currency = "EUR";
+        loss.currency = currency;
         loss.approvedAt = approvedAt;
         loss.incidentType = incidentType;
         loss.region = region;
