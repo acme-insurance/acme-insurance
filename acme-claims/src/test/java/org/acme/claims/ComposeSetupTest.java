@@ -59,6 +59,26 @@ class ComposeSetupTest {
     }
 
     @Test
+    void claimsTakesTheModelBaseUrlFromTheShellAndReachesTheHost() throws IOException {
+        Map<String, String> env = environment(service("acme-claims"));
+        assertThat(env.get("QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL"))
+                .isEqualTo("${QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL:-https://api.openai.com/v1/}");
+        assertThat(extraHosts(service("acme-claims"))).contains("host.docker.internal:host-gateway");
+    }
+
+    @Test
+    void theE2eModuleIsOnlyInTheE2eProfile() throws IOException {
+        String pom = Files.readString(ROOT.resolve("pom.xml"));
+        int profile = pom.indexOf("<id>e2e</id>");
+        assertThat(profile).isPositive();
+        assertThat(pom.indexOf("<module>acme-e2e</module>")).isGreaterThan(profile);
+        assertThat(pom.substring(0, profile)).doesNotContain("acme-e2e");
+        assertThat(Files.readString(ROOT.resolve("acme-e2e/pom.xml"))).contains("<artifactId>acme-api</artifactId>")
+                .doesNotContain("<artifactId>acme-claims</artifactId>").doesNotContain("<artifactId>acme-pricing</artifactId>")
+                .doesNotContain("<artifactId>acme-crm</artifactId>").doesNotContain("<artifactId>acme-middleware</artifactId>");
+    }
+
+    @Test
     void modulesUpdateTheSchemaInProdAndBuildFromFastJar() throws IOException {
         for (String app : APPS) {
             String properties = Files.readString(ROOT.resolve(app + "/src/main/resources/application.properties"));
@@ -99,7 +119,7 @@ class ComposeSetupTest {
             while (matcher.find()) {
                 assertThat(matcher.group(1)).as("host in %s", file)
                         .isIn("kafka", "postgres", "localhost", "acme-claims", "acme-pricing", "acme-crm",
-                                "quarkus.io", "www.hadronic.com");
+                                "quarkus.io", "www.hadronic.com", "api.openai.com");
             }
         }
     }
@@ -153,6 +173,11 @@ class ComposeSetupTest {
         Object build = service.get("build");
         return build instanceof Map<?, ?> m ? String.valueOf(((Map<String, Object>) m).get("context"))
                 : String.valueOf(build);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> extraHosts(Map<String, Object> service) {
+        return ((List<Object>) service.getOrDefault("extra_hosts", List.of())).stream().map(String::valueOf).toList();
     }
 
     @SuppressWarnings("unchecked")
