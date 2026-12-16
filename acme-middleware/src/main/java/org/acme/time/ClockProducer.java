@@ -19,6 +19,6 @@ public class ClockProducer {
     @Produces
     @ApplicationScoped
     public Clock clock() {
-        throw new UnsupportedOperationException();
+        return Clock.systemDefaultZone();
     }
 }
