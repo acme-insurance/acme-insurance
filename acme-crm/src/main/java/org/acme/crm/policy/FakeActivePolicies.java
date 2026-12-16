@@ -11,6 +11,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 /**
  * In-process fake of the policy administration system, loaded from a JSON sample file.
@@ -41,6 +42,11 @@ public class FakeActivePolicies implements ActivePolicies {
                 .filter(policy -> policy.number().equals(policyNumber))
                 .findFirst()
                 .map(policy -> new PolicyFacts(policy.productType(), policy.options(), policy.startDate(), policy.endDate()));
+    }
+
+    @Override
+    public OptionalInt monthsBeforeRenewal(String policyNumber) {
+        throw new UnsupportedOperationException();
     }
 
     private static List<SamplePolicy> load(ObjectMapper mapper, String resource) {

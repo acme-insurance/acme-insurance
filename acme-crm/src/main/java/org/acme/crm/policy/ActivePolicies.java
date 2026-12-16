@@ -1,6 +1,7 @@
 package org.acme.crm.policy;
 
 import java.util.Optional;
+import java.util.OptionalInt;
 
 /**
  * Reads the policies of a customer from the policy administration system. CRM uses an in-process fake (ADR 0005).
@@ -22,4 +23,12 @@ public interface ActivePolicies {
      * @return the facts, empty when the number is unknown
      */
     Optional<PolicyFacts> findFacts(String policyNumber);
+
+    /**
+     * Counts the whole months from today to the end date of one policy.
+     *
+     * @param policyNumber the policy number
+     * @return the number of whole months, empty when the number is unknown
+     */
+    OptionalInt monthsBeforeRenewal(String policyNumber);
 }
