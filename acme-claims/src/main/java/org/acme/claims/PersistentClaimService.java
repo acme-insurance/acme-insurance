@@ -41,17 +41,19 @@ public class PersistentClaimService implements ClaimService {
     private final ObjectMapper mapper;
     private final Clock clock;
     private final AdjusterQueueConfig queue;
+    private final ClaimListConfig list;
     private final DecisionRecorder decisions;
     private final AuditLog auditLog;
     private final PaymentService payments;
 
     public PersistentClaimService(Signal<ClaimRegistered> registered, ObjectMapper mapper, Clock clock,
-            AdjusterQueueConfig queue, DecisionRecorder decisions, AuditLog auditLog,
+            AdjusterQueueConfig queue, ClaimListConfig list, DecisionRecorder decisions, AuditLog auditLog,
             PaymentService payments) {
         this.registered = registered;
         this.mapper = mapper;
         this.clock = clock;
         this.queue = queue;
+        this.list = list;
         this.decisions = decisions;
         this.auditLog = auditLog;
         this.payments = payments;
@@ -76,7 +78,8 @@ public class PersistentClaimService implements ClaimService {
 
     @Override
     public List<ClaimResponse> list(ClaimStatus status, int page) {
-        throw new UnsupportedOperationException();
+        return QuarkusTransaction.requiringNew().call(() -> ClaimEntity.newestFirst(status, page, list.listPageSize())
+                .stream().map(this::toResponse).toList());
     }
 
     @Override

@@ -176,7 +176,7 @@ class ClaimResourceTest {
             }
             if (List.class.isAssignableFrom(returned)) {
                 returned = (Class<?>) ((ParameterizedType) method.getGenericReturnType()).getActualTypeArguments()[0];
-                assertThat(returned).as(method.getName()).isIn(AuditEntryResponse.class, PaymentResponse.class);
+                assertThat(returned).as(method.getName()).isIn(AuditEntryResponse.class, PaymentResponse.class, ClaimResponse.class);
             }
             assertThat(returned.isAnnotationPresent(Entity.class)).as(method.getName()).isFalse();
             if (!returned.equals(AuditEntryResponse.class) && !returned.equals(PaymentResponse.class)) {
