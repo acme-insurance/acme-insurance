@@ -53,6 +53,25 @@ class ExposureResourceTest {
     }
 
     @Test
+    void countsOnlyTheEurLosses() {
+        Instant recent = Instant.now().minus(Duration.ofDays(10));
+        losses.insertLoss("exp-7", "FR-69", IncidentType.HAIL, "300.00", "EUR", recent);
+        losses.insertLoss("exp-8", "FR-69", IncidentType.HAIL, "5000.00", "USD", recent);
+
+        JsonPath response = read("FR-69");
+
+        assertThat(response.getLong("losses")).isEqualTo(1);
+        assertThat(new BigDecimal(response.getString("total"))).isEqualByComparingTo("300.00");
+    }
+
+    @Test
+    void rejectsARequestWithoutIncidentType() {
+        losses.insertLoss("exp-9", "FR-69", IncidentType.HAIL, "300.00", Instant.now().minus(Duration.ofDays(10)));
+
+        given().when().get("/exposures/{region}", "FR-69").then().statusCode(400);
+    }
+
+    @Test
     void returnsZeroForARegionWithoutLoss() {
         JsonPath response = read("FR-13");
 
