@@ -1,39 +1,89 @@
 package org.acme.claims.payments;
 
 import cloud.openworkflow.sdk.api.types.Workflow;
+import cloud.openworkflow.sdk.impl.WorkflowInstance;
+import io.cloudevents.CloudEvent;
+import io.cloudevents.core.builder.CloudEventBuilder;
 import io.quarkiverse.flow.Flow;
 import jakarta.enterprise.context.ApplicationScoped;
+import org.acme.api.claims.ClaimStatus;
+import tools.jackson.databind.ObjectMapper;
 
+import java.net.URI;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
+import static io.quarkiverse.flow.dsl.FlowDSL.consumed;
 import static io.quarkiverse.flow.dsl.FlowDSL.function;
+import static io.quarkiverse.flow.dsl.FlowDSL.listen;
+import static io.quarkiverse.flow.dsl.FlowDSL.toOne;
 import static io.quarkiverse.flow.dsl.FlowWorkflowBuilder.workflow;
 
 /**
- * The payment of an approved claim (ADR 0010): ask the bank to pay, then record its answer on the claim. The steps
- * are written by developers, no model chooses them. The state of the workflow is not persisted yet.
+ * The payment of an approved claim (ADR 0010): ask the bank to pay, then record its answer on the claim. When the bank
+ * rejects the payment, the instance waits for an {@link IbanCorrected} event of its claim and then ends; paying again
+ * is a later step. The steps are written by developers, no model chooses them. The state of the workflow is not
+ * persisted yet.
  */
 @ApplicationScoped
 public class ClaimPaymentWorkflow extends Flow {
 
-    private final PaymentService payments;
-    private final ClaimPaymentRecorder recorder;
+    static final String IBAN_CORRECTED_TYPE = "org.acme.claims.iban-corrected";
+    private static final URI EVENT_SOURCE = URI.create("urn:acme:claims:payments");
 
-    public ClaimPaymentWorkflow(PaymentService payments, ClaimPaymentRecorder recorder) {
-        this.payments = payments;
-        this.recorder = recorder;
+    /**
+     * An instance in progress. {@code settled} completes when the instance ends, fails or starts to wait for the
+     * correction, whichever comes first.
+     */
+    private record Run(WorkflowInstance instance, CompletableFuture<Void> settled, AtomicBoolean waiting) {
     }
 
     /**
-     * Runs the workflow for one claim and waits for its end. A failure of a step is thrown as it was raised by the
-     * step.
+     * The result of recording the bank's answer.
+     */
+    public record PaymentAnswer(ClaimPaymentRequest request, boolean rejected) {
+    }
+
+    private final PaymentService payments;
+    private final ClaimPaymentRecorder recorder;
+    private final ObjectMapper mapper;
+    private final ConcurrentMap<UUID, Run> runs = new ConcurrentHashMap<>();
+
+    public ClaimPaymentWorkflow(PaymentService payments, ClaimPaymentRecorder recorder, ObjectMapper mapper) {
+        this.payments = payments;
+        this.recorder = recorder;
+        this.mapper = mapper;
+    }
+
+    /**
+     * Starts the workflow for one claim and returns when the instance ends or starts to wait for a corrected IBAN, so
+     * a rejected payment does not hold the caller. Does nothing when an instance already runs for the claim. A
+     * failure of a step is thrown as it was raised by the step.
      *
      * @param request the claim to pay
      */
     public void run(ClaimPaymentRequest request) {
+        CompletableFuture<Void> settled = new CompletableFuture<>();
+        Run run = new Run(instance(request), settled, new AtomicBoolean());
+        if (runs.putIfAbsent(request.claimId(), run) != null) {
+            return;
+        }
+        run.instance().start().whenComplete((model, failure) -> {
+            runs.remove(request.claimId(), run);
+            if (failure == null) {
+                settled.complete(null);
+            } else {
+                settled.completeExceptionally(failure);
+            }
+        });
         try {
-            instance(request).start().toCompletableFuture().get();
+            settled.get();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while paying claim " + request.claimId(), e);
@@ -47,12 +97,39 @@ public class ClaimPaymentWorkflow extends Flow {
         }
     }
 
+    /**
+     * Finds the instance of a claim that waits for a corrected IBAN.
+     *
+     * @param claimId the claim to pay
+     * @return the instance, empty when none waits for the claim
+     */
+    public Optional<WorkflowInstance> waitingInstance(UUID claimId) {
+        return Optional.ofNullable(runs.get(claimId)).filter(run -> run.waiting().get()).map(Run::instance);
+    }
+
+    /**
+     * Hands a correction to the instance that waits for it.
+     *
+     * @param event the corrected IBAN of a claim
+     */
+    void deliver(IbanCorrected event) {
+        CloudEvent cloudEvent = CloudEventBuilder.v1().withId(UUID.randomUUID().toString())
+                .withType(IBAN_CORRECTED_TYPE).withSource(EVENT_SOURCE)
+                .withData("application/json", mapper.writeValueAsBytes(event)).build();
+        definition().application().eventPublishers().forEach(publisher -> publisher.publish(cloudEvent));
+    }
+
     @Override
     public Workflow descriptor() {
         return workflow("claim-payment")
                 .tasks(
                         function("pay", this::pay, ClaimPaymentRequest.class),
-                        function("record-answer", this::recordAnswer, ClaimPaymentRequest.class))
+                        function("record-answer", this::recordAnswer, ClaimPaymentRequest.class),
+                        function("mark-waiting", this::markWaiting, PaymentAnswer.class)
+                                .when(PaymentAnswer::rejected, PaymentAnswer.class),
+                        listen("wait-for-correction",
+                                toOne(consumed(IBAN_CORRECTED_TYPE).dataAs(IbanCorrected.class, this::isForInstance)))
+                                .when(PaymentAnswer::rejected, PaymentAnswer.class))
                 .build();
     }
 
@@ -62,8 +139,23 @@ public class ClaimPaymentWorkflow extends Flow {
         return request;
     }
 
-    private ClaimPaymentRequest recordAnswer(ClaimPaymentRequest request) {
-        recorder.record(request.claimId());
-        return request;
+    private PaymentAnswer recordAnswer(ClaimPaymentRequest request) {
+        boolean rejected = recorder.record(request.claimId()).filter(ClaimStatus.PAYMENT_REJECTED::equals).isPresent();
+        return new PaymentAnswer(request, rejected);
+    }
+
+    private PaymentAnswer markWaiting(PaymentAnswer answer) {
+        Run run = runs.get(answer.request().claimId());
+        if (run != null) {
+            run.waiting().set(true);
+            run.settled().complete(null);
+        }
+        return answer;
+    }
+
+    private boolean isForInstance(IbanCorrected event, cloud.openworkflow.sdk.impl.WorkflowContextData workflow,
+            cloud.openworkflow.sdk.impl.TaskContextData task) {
+        Run run = runs.get(event.claimId());
+        return run != null && run.instance().id().equals(workflow.instanceData().id());
     }
 }

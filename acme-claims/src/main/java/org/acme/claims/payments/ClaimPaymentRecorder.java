@@ -11,6 +11,7 @@ import org.jboss.logging.Logger;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.Comparator;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -47,22 +48,24 @@ public class ClaimPaymentRecorder {
      * answer was already recorded, or there is nothing to record.
      *
      * @param claimId the claim that was paid
+     * @return the status that was just set, empty when nothing was recorded
      */
     @Transactional
-    public void record(UUID claimId) {
+    public Optional<ClaimStatus> record(UUID claimId) {
         ClaimEntity claim = ClaimEntity.findById(claimId);
         if (claim == null || claim.status != ClaimStatus.APPROVED) {
             LOG.debugf("No payment answer to record on claim %s", claimId);
-            return;
+            return Optional.empty();
         }
         Payment last = payments.paymentsOf(claimId).stream().max(Comparator.comparing(Payment::recordedAt)).orElse(null);
         if (last == null) {
             LOG.debugf("No payment to record on approved claim %s", claimId);
-            return;
+            return Optional.empty();
         }
         ClaimStatus from = claim.status;
         claim.status = last.status() == PaymentStatus.PAID ? ClaimStatus.PAID : ClaimStatus.PAYMENT_REJECTED;
         auditLog.record(claimId.toString(), ACTOR, STATUS_CHANGE,
                 mapper.writeValueAsString(new StatusChange(from, claim.status, last.rejectionReason())));
+        return Optional.of(claim.status);
     }
 }
