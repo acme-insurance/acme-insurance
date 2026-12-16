@@ -6,6 +6,7 @@ description: A template for the Acme Insurance project
 parent: tpl-minimal
 packages:
   - java-25-openjdk-devel
+  - podman-compose
 tools:
   - maven-3
   - claude
