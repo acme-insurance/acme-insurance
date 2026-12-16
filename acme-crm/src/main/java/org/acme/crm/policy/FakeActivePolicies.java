@@ -9,6 +9,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -46,7 +47,12 @@ public class FakeActivePolicies implements ActivePolicies {
 
     @Override
     public OptionalInt monthsBeforeRenewal(String policyNumber) {
-        throw new UnsupportedOperationException();
+        LocalDate today = LocalDate.now(clock);
+        return policies.stream()
+                .filter(policy -> policy.number().equals(policyNumber))
+                .findFirst()
+                .map(policy -> OptionalInt.of((int) ChronoUnit.MONTHS.between(today, policy.endDate())))
+                .orElseGet(OptionalInt::empty);
     }
 
     private static List<SamplePolicy> load(ObjectMapper mapper, String resource) {
