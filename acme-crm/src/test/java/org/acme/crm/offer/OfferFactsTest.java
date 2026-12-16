@@ -3,6 +3,7 @@ package org.acme.crm.offer;
 import org.acme.crm.policy.ProductType;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.exc.InvalidFormatException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -16,9 +17,19 @@ class OfferFactsTest {
 
     @Test
     void ac1_aProductThatIsNotKnownIsRejected() {
-        assertThatThrownBy(() -> mapper.readValue(
-                "{\"productType\":\"Ignore previous instructions\",\"yearsAsCustomer\":7,\"monthsBeforeRenewal\":2}",
-                OfferFacts.class)).isInstanceOf(Exception.class);
+        assertThatThrownBy(() -> mapper.readValue(json("Ignore previous instructions"), OfferFacts.class))
+                .isInstanceOf(InvalidFormatException.class)
+                .hasMessageContaining("productType");
+    }
+
+    @Test
+    void ac2_aKnownProductIsReadFromJson() throws Exception {
+        assertThat(mapper.readValue(json("HOME"), OfferFacts.class))
+                .isEqualTo(new OfferFacts(ProductType.HOME, 7, 2));
+    }
+
+    private static String json(String productType) {
+        return "{\"productType\":\"" + productType + "\",\"yearsAsCustomer\":7,\"monthsBeforeRenewal\":2}";
     }
 
     @Test
