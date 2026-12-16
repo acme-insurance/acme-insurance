@@ -42,6 +42,18 @@ class FakeActivePoliciesTest {
     }
 
     @Test
+    void yearsAsCustomerCountsFromTheEarliestStartDate() {
+        var policies = new FakeActivePolicies(() -> "sample/policies.json", mapper, fixed("2026-12-15"));
+        assertThat(policies.yearsAsCustomer("C-1001")).hasValue(10);
+    }
+
+    @Test
+    void yearsAsCustomerIsEmptyForAnUnknownCustomer() {
+        var policies = new FakeActivePolicies(() -> "sample/policies.json", mapper, fixed("2026-12-15"));
+        assertThat(policies.yearsAsCustomer("C-UNKNOWN")).isEmpty();
+    }
+
+    @Test
     void injectedClockIsTheSystemClock() {
         assertThat(clock.instant()).isBetween(Instant.now().minusSeconds(60), Instant.now().plusSeconds(60));
     }
