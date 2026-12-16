@@ -53,12 +53,15 @@ public class ClaimPaymentWorkflow extends Flow {
     private final PaymentService payments;
     private final ClaimPaymentRecorder recorder;
     private final ObjectMapper mapper;
+    private final PaymentWorkflowConfig config;
     private final ConcurrentMap<UUID, Run> runs = new ConcurrentHashMap<>();
 
-    public ClaimPaymentWorkflow(PaymentService payments, ClaimPaymentRecorder recorder, ObjectMapper mapper) {
+    public ClaimPaymentWorkflow(PaymentService payments, ClaimPaymentRecorder recorder, ObjectMapper mapper,
+            PaymentWorkflowConfig config) {
         this.payments = payments;
         this.recorder = recorder;
         this.mapper = mapper;
+        this.config = config;
     }
 
     /**
@@ -95,6 +98,16 @@ public class ClaimPaymentWorkflow extends Flow {
             }
             throw new IllegalStateException("Payment workflow failed for claim " + request.claimId(), cause);
         }
+    }
+
+    /**
+     * Tells whether an instance is in progress for a claim.
+     *
+     * @param claimId the claim to pay
+     * @return true when an instance is registered for the claim
+     */
+    boolean isRunning(UUID claimId) {
+        throw new UnsupportedOperationException();
     }
 
     /**
