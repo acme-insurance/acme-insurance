@@ -15,18 +15,14 @@ import org.apache.kafka.common.header.Header;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 
-import java.lang.reflect.RecordComponent;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -117,9 +113,8 @@ class ClaimDecisionEventsTest {
         decide(id, approval()).statusCode(200);
 
         String value = awaitMessages(APPROVED_TOPIC, id).getFirst().value();
-        Set<String> documented = Arrays.stream(ClaimApproved.class.getRecordComponents())
-                .map(RecordComponent::getName).collect(Collectors.toSet());
-        assertThat(mapper.readTree(value).propertyNames()).containsExactlyInAnyOrderElementsOf(documented);
+        assertThat(mapper.readTree(value).propertyNames()).containsExactlyInAnyOrder("claimId", "policyNumber",
+                "customerId", "amount", "currency", "approvedAt", "incidentType", "region");
         assertThat(value).doesNotContain("Hail damaged the roof").doesNotContain("Carrosserie")
                 .doesNotContain("The repair estimate is fair.");
     }
