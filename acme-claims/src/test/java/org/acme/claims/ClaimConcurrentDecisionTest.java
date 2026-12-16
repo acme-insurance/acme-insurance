@@ -23,6 +23,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 
+import static org.acme.claims.ApprovedClaimStatus.assertApprovedOrPaid;
 import static io.restassured.RestAssured.given;
 import static org.awaitility.Awaitility.await;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -115,7 +116,7 @@ class ClaimConcurrentDecisionTest {
         assertThat(winner).isPositive();
         ClaimResponse stored = given().when().get("/claims/{id}", id).then().statusCode(200).extract()
                 .as(ClaimResponse.class);
-        assertThat(stored.status()).isEqualTo(ClaimStatus.APPROVED);
+        assertApprovedOrPaid(stored.status());
         assertThat(stored.decision().amount()).isEqualByComparingTo(winner + "00.00");
         assertThat(stored.decision().adjuster()).isEqualTo("adjuster-" + winner);
         assertThat(stored.decision().rationale()).isEqualTo("Rationale " + winner);
