@@ -42,7 +42,7 @@ public class DecidedClaimConsumer {
             throw unreadable();
         }
         store(kafka, event.customerId(), event.claimId(), event.policyNumber(), InteractionOutcome.APPROVED,
-                event.approvedAt());
+                event.approvedAt(), event.incidentType());
     }
 
     /**
@@ -59,11 +59,12 @@ public class DecidedClaimConsumer {
             throw unreadable();
         }
         store(kafka, event.customerId(), event.claimId(), event.policyNumber(), InteractionOutcome.REJECTED,
-                event.rejectedAt());
+                event.rejectedAt(), null);
     }
 
     private void store(IncomingKafkaRecordMetadata<?, ?> kafka, String customerId, java.util.UUID claimId,
-            String policyNumber, InteractionOutcome outcome, java.time.Instant decidedAt) {
+            String policyNumber, InteractionOutcome outcome, java.time.Instant decidedAt,
+            org.acme.api.claims.IncidentType incidentType) {
         Optional<String> header = outboxId(kafka);
         if (header.isEmpty()) {
             LOG.errorf("Claim decision of claim %s without %s header, sent to the dead-letter topic", claimId,
@@ -72,7 +73,8 @@ public class DecidedClaimConsumer {
         }
         String outboxId = header.get();
         try {
-            boolean stored = recorder.record(outboxId, customerId, claimId, policyNumber, outcome, decidedAt);
+            boolean stored = recorder.record(outboxId, customerId, claimId, policyNumber, outcome, decidedAt,
+                    incidentType);
             if (!stored) {
                 LOG.debugf("Duplicate message ignored, outbox-id=%s", outboxId);
             }

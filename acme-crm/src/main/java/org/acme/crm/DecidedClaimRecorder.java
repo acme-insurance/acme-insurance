@@ -2,6 +2,8 @@ package org.acme.crm;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
+import org.acme.api.claims.IncidentType;
+import org.acme.crm.offer.HailOfferCreator;
 import org.acme.crm.retention.RetentionTaskCreator;
 
 import java.time.Instant;
@@ -15,9 +17,11 @@ import java.util.UUID;
 public class DecidedClaimRecorder {
 
     private final RetentionTaskCreator retention;
+    private final HailOfferCreator hailOffers;
 
-    public DecidedClaimRecorder(RetentionTaskCreator retention) {
+    public DecidedClaimRecorder(RetentionTaskCreator retention, HailOfferCreator hailOffers) {
         this.retention = retention;
+        this.hailOffers = hailOffers;
     }
 
     /**
@@ -29,11 +33,12 @@ public class DecidedClaimRecorder {
      * @param policyNumber the policy number
      * @param outcome the decision
      * @param decidedAt when the claim was decided
+     * @param incidentType the incident type of an approved claim, {@code null} when unknown or rejected
      * @return true if an interaction was stored, false if the message was a duplicate
      */
     @Transactional
     public boolean record(String outboxId, String customerId, UUID claimId, String policyNumber,
-            InteractionOutcome outcome, Instant decidedAt) {
+            InteractionOutcome outcome, Instant decidedAt, IncidentType incidentType) {
         if (InteractionEntity.existsByOutboxId(outboxId)) {
             return false;
         }
@@ -47,6 +52,8 @@ public class DecidedClaimRecorder {
         interaction.persist();
         if (outcome == InteractionOutcome.REJECTED) {
             retention.openIfAtRisk(customerId, claimId);
+        } else {
+            hailOffers.proposeIfEligible(customerId, claimId, policyNumber, incidentType);
         }
         return true;
     }
