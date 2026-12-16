@@ -7,6 +7,7 @@ import io.cloudevents.core.builder.CloudEventBuilder;
 import io.quarkiverse.flow.Flow;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.acme.api.claims.ClaimStatus;
+import org.jboss.logging.Logger;
 import tools.jackson.databind.ObjectMapper;
 
 import java.net.URI;
@@ -33,6 +34,8 @@ import static io.quarkiverse.flow.dsl.FlowWorkflowBuilder.workflow;
  */
 @ApplicationScoped
 public class ClaimPaymentWorkflow extends Flow {
+
+    private static final Logger LOG = Logger.getLogger(ClaimPaymentWorkflow.class);
 
     static final String IBAN_CORRECTED_TYPE = "org.acme.claims.iban-corrected";
     private static final URI EVENT_SOURCE = URI.create("urn:acme:claims:payments");
@@ -108,11 +111,14 @@ public class ClaimPaymentWorkflow extends Flow {
     }
 
     /**
-     * Hands a correction to the instance that waits for it.
+     * Hands a correction to the instance that waits for it, and logs a debug line with the claim id when none waits.
      *
      * @param event the corrected IBAN of a claim
      */
     void deliver(IbanCorrected event) {
+        if (waitingInstance(event.claimId()).isEmpty()) {
+            LOG.debugf("No instance waits for the corrected IBAN of claim %s", event.claimId());
+        }
         CloudEvent cloudEvent = CloudEventBuilder.v1().withId(UUID.randomUUID().toString())
                 .withType(IBAN_CORRECTED_TYPE).withSource(EVENT_SOURCE)
                 .withData("application/json", mapper.writeValueAsBytes(event)).build();
