@@ -10,6 +10,7 @@ import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 import org.acme.audit.AuditEntry;
 import org.acme.audit.AuditLog;
+import org.acme.crm.policy.ProductType;
 import org.acme.crm.llm.StubChatModel;
 import org.acme.promptversion.PromptVersions;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,7 +33,7 @@ class LlmHailOfferWriterTest {
              "rationale":"Seven years as a customer and renewal in two months."}
             """;
 
-    private static final OfferFacts MARIE = new OfferFacts("HOME", 7, 2);
+    private static final OfferFacts MARIE = new OfferFacts(ProductType.HOME, 7, 2);
 
     /**
      * Shortens the timeouts so the timeout test does not wait for the default.
