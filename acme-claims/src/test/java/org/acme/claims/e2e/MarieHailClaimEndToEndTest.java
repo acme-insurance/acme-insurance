@@ -37,6 +37,7 @@ import static org.awaitility.Awaitility.await;
 @QuarkusTest
 class MarieHailClaimEndToEndTest {
 
+    // These four answers must match the files in acme-e2e/src/test/resources/canned.
     private static final String ESTIMATE_ANSWER = """
             {"garageName":"Carrosserie Martin","vehiclePlate":"AB-123-CD","currency":"EUR","total":5100.00,
              "lineItems":[{"description":"Paintless dent repair, roof","amount":1450.00},
