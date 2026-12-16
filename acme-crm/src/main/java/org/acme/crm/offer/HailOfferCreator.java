@@ -8,6 +8,7 @@ import org.acme.crm.policy.PolicyFacts;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
 
 /**
@@ -28,8 +29,8 @@ public class HailOfferCreator {
     }
 
     /**
-     * Stores an offer for the claim if it is an eligible hail claim and no offer exists yet for it. It joins the
-     * transaction of the caller.
+     * Stores an offer for the claim if it is an eligible hail claim, no offer exists yet for it, and both the
+     * years-as-customer and the months-before-renewal values are known. It joins the transaction of the caller.
      *
      * @param customerId the customer id
      * @param claimId the approved claim
@@ -47,9 +48,12 @@ public class HailOfferCreator {
         if (facts.isEmpty() || !eligibility.isEligible(facts.get(), incidentType)) {
             return false;
         }
-        OfferFacts offerFacts = new OfferFacts(facts.get().productType(),
-                policies.yearsAsCustomer(customerId).orElse(0),
-                policies.monthsBeforeRenewal(policyNumber).orElse(0));
+        OptionalInt years = policies.yearsAsCustomer(customerId);
+        OptionalInt months = policies.monthsBeforeRenewal(policyNumber);
+        if (years.isEmpty() || months.isEmpty()) {
+            return false;
+        }
+        OfferFacts offerFacts = new OfferFacts(facts.get().productType(), years.getAsInt(), months.getAsInt());
         HailOffer offer = writer.write(offerFacts, claimId.toString());
         HailOfferEntity entity = new HailOfferEntity();
         entity.claimId = claimId;
