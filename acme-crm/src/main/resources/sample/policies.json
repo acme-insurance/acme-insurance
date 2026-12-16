@@ -1,8 +1,8 @@
 [
-  {"number": "CAR-2024-0042", "customerId": "C-1001", "startDate": "2024-05-01", "endDate": "2027-04-30"},
-  {"number": "HOME-2019-0117", "customerId": "C-1001", "startDate": "2019-06-01", "endDate": "2027-05-31"},
-  {"number": "LIFE-2016-0008", "customerId": "C-1001", "startDate": "2016-09-01", "endDate": "2046-08-31"},
-  {"number": "CAR-2025-0310", "customerId": "C-1002", "startDate": "2025-01-01", "endDate": "2030-12-31"},
-  {"number": "CAR-2025-0311", "customerId": "C-1003", "startDate": "2025-01-01", "endDate": "2030-12-31"},
-  {"number": "HOME-2025-0312", "customerId": "C-1003", "startDate": "2025-01-01", "endDate": "2030-12-31"}
+  {"number": "CAR-2024-0042", "customerId": "C-1001", "productType": "CAR", "options": [], "startDate": "2024-05-01", "endDate": "2027-04-30"},
+  {"number": "HOME-2019-0117", "customerId": "C-1001", "productType": "HOME", "options": [], "startDate": "2019-06-01", "endDate": "2027-05-31"},
+  {"number": "LIFE-2016-0008", "customerId": "C-1001", "productType": "LIFE", "options": [], "startDate": "2016-09-01", "endDate": "2046-08-31"},
+  {"number": "CAR-2025-0310", "customerId": "C-1002", "productType": "CAR", "options": ["HAIL_PROTECTION"], "startDate": "2025-01-01", "endDate": "2030-12-31"},
+  {"number": "CAR-2025-0311", "customerId": "C-1003", "productType": "CAR", "options": [], "startDate": "2025-01-01", "endDate": "2030-12-31"},
+  {"number": "HOME-2025-0312", "customerId": "C-1003", "productType": "HOME", "options": [], "startDate": "2025-01-01", "endDate": "2030-12-31"}
 ]
