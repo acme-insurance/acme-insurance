@@ -67,9 +67,10 @@ public class ClaimPaymentWorkflow extends Flow {
     private final ExecutorService executor;
     private final ConcurrentMap<UUID, Run> runs = new ConcurrentHashMap<>();
     /**
-     * The instance that the current thread runs, set while {@code start()} runs the steps on the thread.
+     * The timed-out instances, by claim, until their workflow ends. The steps look here, so a step that runs on any
+     * thread sees the cancellation.
      */
-    private final ThreadLocal<Run> current = new ThreadLocal<>();
+    private final ConcurrentMap<UUID, Run> cancelledRuns = new ConcurrentHashMap<>();
 
     public ClaimPaymentWorkflow(PaymentService payments, ClaimPaymentRecorder recorder, ObjectMapper mapper,
             PaymentWorkflowConfig config, @VirtualThreads ExecutorService executor) {
@@ -98,10 +99,10 @@ public class ClaimPaymentWorkflow extends Flow {
         // start() runs the first steps on the calling thread: start on another one, so the wait below has a limit.
         executor.execute(() -> {
             run.thread().set(Thread.currentThread());
-            current.set(run);
             try {
                 run.instance().start().whenComplete((model, failure) -> {
                     runs.remove(request.claimId(), run);
+                    cancelledRuns.remove(request.claimId(), run);
                     if (failure == null) {
                         settled.complete(null);
                     } else {
@@ -110,16 +111,14 @@ public class ClaimPaymentWorkflow extends Flow {
                 });
             } catch (RuntimeException e) {
                 runs.remove(request.claimId(), run);
+                cancelledRuns.remove(request.claimId(), run);
                 settled.completeExceptionally(e);
-            } finally {
-                current.remove();
             }
         });
         try {
             settled.get(config.settleTimeout().toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
-            runs.remove(request.claimId(), run);
-            cancel(run);
+            cancel(request.claimId(), run);
             throw new IllegalStateException("Payment workflow of claim " + request.claimId() + " did not settle within "
                     + config.settleTimeout(), e);
         } catch (InterruptedException e) {
@@ -138,8 +137,10 @@ public class ClaimPaymentWorkflow extends Flow {
     /**
      * Stops a timed-out instance: its thread is interrupted, and the steps that start after a step returns do nothing.
      */
-    private void cancel(Run run) {
+    private void cancel(UUID claimId, Run run) {
         run.cancelled().set(true);
+        cancelledRuns.put(claimId, run);
+        runs.remove(claimId, run);
         Thread thread = run.thread().get();
         if (thread != null) {
             thread.interrupt();
@@ -147,11 +148,12 @@ public class ClaimPaymentWorkflow extends Flow {
     }
 
     /**
-     * Throws when the instance that runs on the current thread was cancelled.
+     * Throws when the instance of the claim timed out, whatever thread runs the step.
+     *
+     * @param claimId the claim to pay
      */
-    private void checkNotCancelled() {
-        Run run = current.get();
-        if (run != null && run.cancelled().get()) {
+    private void checkNotCancelled(UUID claimId) {
+        if (cancelledRuns.containsKey(claimId)) {
             throw new CancellationException("The payment workflow instance timed out");
         }
     }
@@ -212,13 +214,13 @@ public class ClaimPaymentWorkflow extends Flow {
     }
 
     PaymentAnswer recordAnswer(ClaimPaymentRequest request) {
-        checkNotCancelled();
+        checkNotCancelled(request.claimId());
         boolean rejected = recorder.record(request.claimId()).filter(ClaimStatus.PAYMENT_REJECTED::equals).isPresent();
         return new PaymentAnswer(request, rejected);
     }
 
     PaymentAnswer markWaiting(PaymentAnswer answer) {
-        checkNotCancelled();
+        checkNotCancelled(answer.request().claimId());
         Run run = runs.get(answer.request().claimId());
         if (run != null) {
             run.waiting().set(true);
