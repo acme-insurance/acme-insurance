@@ -4,6 +4,7 @@ import org.acme.api.claims.AdjusterClaimResponse;
 import org.acme.api.claims.AuditEntryResponse;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
+import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.DecisionRequest;
 import org.acme.api.claims.PaymentResponse;
 
@@ -19,6 +20,15 @@ public interface ClaimService {
     ClaimResponse register(ClaimRegistrationRequest request);
 
     Optional<ClaimResponse> find(UUID id);
+
+    /**
+     * Lists one page of claims, newest registration first, ties by id.
+     *
+     * @param status the status to keep, or {@code null} for every status
+     * @param page the page number, starting at 0
+     * @return the claims of the page, empty when there are none
+     */
+    List<ClaimResponse> list(ClaimStatus status, int page);
 
     /**
      * Stores the adjuster's approval or rejection of a claim that awaits an adjuster.

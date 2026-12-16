@@ -75,6 +75,11 @@ public class PersistentClaimService implements ClaimService {
     }
 
     @Override
+    public List<ClaimResponse> list(ClaimStatus status, int page) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
     public List<AdjusterClaimResponse> awaitingAdjuster(int page) {
         return QuarkusTransaction.requiringNew().call(() -> {
             ClaimEntity.awaitingAdjusterWithoutProposal().forEach(id -> LOG.warnf(
