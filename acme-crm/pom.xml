@@ -99,7 +99,7 @@
                         <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
                     </systemPropertyVariables>
                     <excludes>
-                        <exclude>**/RetentionPageSize*StartupTest.java</exclude>
+                        <exclude>**/*StartupTest.java</exclude>
                     </excludes>
                 </configuration>
                 <executions>
@@ -112,7 +112,7 @@
                         <configuration>
                             <excludes combine.self="override"/>
                             <includes>
-                                <include>**/RetentionPageSize*StartupTest.java</include>
+                                <include>**/*StartupTest.java</include>
                             </includes>
                         </configuration>
                     </execution>
