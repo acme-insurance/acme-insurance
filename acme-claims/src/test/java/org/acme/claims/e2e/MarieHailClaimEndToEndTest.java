@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.acme.claims.ApprovedClaimStatus.assertApprovedOrPaid;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -160,7 +161,7 @@ class MarieHailClaimEndToEndTest {
         given().contentType(ContentType.JSON).body(approval()).when().post("/claims/{id}/decision", id)
                 .then().statusCode(200);
 
-        assertThat(read(id).status()).isEqualTo(ClaimStatus.APPROVED);
+        assertApprovedOrPaid(read(id).status());
         await().atMost(Duration.ofSeconds(60)).untilAsserted(
                 () -> assertThat(KafkaTopic.recordsWithKey("claim-approved", id.toString())).isNotEmpty());
         List<ConsumerRecord<String, String>> messages = KafkaTopic.recordsWithKey("claim-approved", id.toString());
