@@ -1,0 +1,29 @@
+@import "@fontsource/fraunces/index.css";
+@import "@fontsource/instrument-sans/index.css";
+@import "@fontsource/ibm-plex-mono/index.css";
+
+:root {
+  --bg: #05080f;
+  --bg-raise: #090d17;
+  --bg-panel: #0b101c;
+  --ink: #e7ecf3;
+  --ink-body: #c6cfdb;
+  --ink-dim: #aab5c5;
+  --ink-faint: #7e8a9c;
+  --accent: #66e0ff;
+  --accent-dim: #2e97b8;
+  --accent-glow: rgba(102, 224, 255, .14);
+  --hairline: rgba(151, 173, 199, .14);
+  --hairline-strong: rgba(151, 173, 199, .26);
+  --font-display: "Fraunces", Georgia, serif;
+  --font-body: "Instrument Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --w-max: 1180px;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink-body);
+  font-family: var(--font-body);
+}
