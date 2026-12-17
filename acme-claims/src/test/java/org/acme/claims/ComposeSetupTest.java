@@ -156,6 +156,36 @@ class ComposeSetupTest {
         assertThat(readme.indexOf("docker compose up -d")).isGreaterThan(readme.indexOf("mvn package"));
     }
 
+    @Test
+    void composeRunsTheConsoleOnPort8070BuiltFromItsModule() throws IOException {
+        Map<String, Object> console = service("acme-console");
+
+        assertThat(console).isNotNull();
+        assertThat(build(console)).isEqualTo("acme-console");
+        assertThat(ports(console)).anyMatch(p -> p.startsWith("8070:"));
+    }
+
+    @Test
+    void consolePointsAtTheThreeApplicationsAndDependsOnThem() throws IOException {
+        Map<String, Object> console = service("acme-console");
+        Map<String, String> env = environment(console);
+
+        assertThat(env).containsEntry("ACME_CONSOLE_CLAIMS_URL", "http://acme-claims:8080")
+                .containsEntry("ACME_CONSOLE_PRICING_URL", "http://acme-pricing:8085")
+                .containsEntry("ACME_CONSOLE_CRM_URL", "http://acme-crm:8090");
+        assertThat(dependsOn(console)).contains("acme-claims", "acme-pricing", "acme-crm");
+    }
+
+    @Test
+    void consoleDockerfileExposesPort8070() throws IOException {
+        Path dockerfile = ROOT.resolve("acme-console/Dockerfile");
+
+        assertThat(dockerfile).exists();
+        String content = Files.readString(dockerfile);
+        assertThat(content).containsPattern("(?m)^EXPOSE\\s+8070\\s*$")
+                .contains("target/quarkus-app/quarkus-run.jar").contains("ENTRYPOINT");
+    }
+
     @SuppressWarnings("unchecked")
     private static Map<String, Object> services() throws IOException {
         Map<String, Object> compose = new Yaml().load(Files.readString(ROOT.resolve("compose.yaml")));
@@ -177,6 +207,15 @@ class ComposeSetupTest {
     @SuppressWarnings("unchecked")
     private static List<String> extraHosts(Map<String, Object> service) {
         return ((List<Object>) service.getOrDefault("extra_hosts", List.of())).stream().map(String::valueOf).toList();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static java.util.Set<String> dependsOn(Map<String, Object> service) {
+        Object dependsOn = service.get("depends_on");
+        if (dependsOn instanceof Map<?, ?> m) {
+            return m.keySet().stream().map(String::valueOf).collect(java.util.stream.Collectors.toSet());
+        }
+        return new java.util.HashSet<>((List<String>) dependsOn);
     }
 
     @SuppressWarnings("unchecked")
