@@ -1,11 +1,13 @@
 package org.acme.e2e;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Drives the Docker Compose stack of the repository root through {@code docker compose}.
@@ -47,38 +49,57 @@ final class ComposeStack {
      * The timeout of {@code up}: the system property when set, else {@link #UP_TIMEOUT}.
      */
     static Duration upTimeout() {
-        throw new UnsupportedOperationException();
+        return timeout(UP_TIMEOUT);
     }
 
     /**
      * The timeout of {@code restart} and {@code down}: the system property when set, else {@link #SHORT_TIMEOUT}.
      */
     static Duration shortTimeout() {
-        throw new UnsupportedOperationException();
+        return timeout(SHORT_TIMEOUT);
+    }
+
+    private static Duration timeout(Duration defaultTimeout) {
+        String override = System.getProperty(TIMEOUT_PROPERTY);
+        return override == null ? defaultTimeout : Duration.parse(override);
     }
 
     /**
-     * Runs a command and fails when it does not exit 0 within the timeout.
+     * Runs a command and fails when it does not exit 0 within the timeout. A command that outlives the timeout is destroyed.
      */
     static void run(Duration timeout, Map<String, String> environment, List<String> command) {
-        throw new UnsupportedOperationException();
+        String text = String.join(" ", command);
+        ProcessBuilder builder = new ProcessBuilder(command).directory(ROOT.toFile()).inheritIO();
+        builder.environment().putAll(environment);
+        Process process = null;
+        try {
+            process = builder.start();
+            if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+                destroy(process);
+                throw new IllegalStateException(text + " did not exit within " + timeout);
+            }
+            if (process.exitValue() != 0) {
+                throw new IllegalStateException(text + " exited with " + process.exitValue());
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (InterruptedException e) {
+            if (process != null) {
+                destroy(process);
+            }
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void destroy(Process process) {
+        process.descendants().forEach(ProcessHandle::destroyForcibly);
+        process.destroyForcibly();
     }
 
     private static void compose(Duration timeout, Map<String, String> environment, String... arguments) {
         List<String> command = new ArrayList<>(List.of("docker", "compose"));
         command.addAll(List.of(arguments));
-        ProcessBuilder builder = new ProcessBuilder(command).directory(ROOT.toFile()).inheritIO();
-        builder.environment().putAll(environment);
-        try {
-            int exit = builder.start().waitFor();
-            if (exit != 0) {
-                throw new IllegalStateException(String.join(" ", command) + " exited with " + exit);
-            }
-        } catch (IOException e) {
-            throw new java.io.UncheckedIOException(e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(e);
-        }
+        run(timeout, environment, command);
     }
 }
