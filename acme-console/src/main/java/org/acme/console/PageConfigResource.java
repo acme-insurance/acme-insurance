@@ -19,6 +19,6 @@ public class PageConfigResource {
 
     @GET
     public PageConfig get() {
-        throw new UnsupportedOperationException();
+        return new PageConfig(config.pollInterval().toMillis());
     }
 }

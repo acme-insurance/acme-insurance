@@ -1,2 +1,4 @@
 import './hadronic.css';
 import './app-shell.js';
+import './acme-claim-timeline.js';
+import './acme-proposal-card.js';
