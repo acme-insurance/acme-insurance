@@ -50,7 +50,7 @@ public class ClaimPaymentWorkflow extends Flow {
      * An instance in progress. {@code settled} completes when the instance ends, fails or starts to wait for the
      * correction, whichever comes first.
      */
-    private record Run(WorkflowInstance instance, CompletableFuture<Void> settled, AtomicBoolean waiting,
+    private record Run(UUID id, WorkflowInstance instance, CompletableFuture<Void> settled, AtomicBoolean waiting,
             AtomicBoolean cancelled, AtomicReference<Thread> thread) {
     }
 
@@ -67,9 +67,10 @@ public class ClaimPaymentWorkflow extends Flow {
     private final ExecutorService executor;
     private final ConcurrentMap<UUID, Run> runs = new ConcurrentHashMap<>();
     /**
-     * The instance that the current thread runs, set while {@code start()} runs the steps on the thread.
+     * The timed-out instances, by claim, until their workflow ends. The steps look here, so a step that runs on any
+     * thread sees the cancellation.
      */
-    private final ThreadLocal<Run> current = new ThreadLocal<>();
+    private final ConcurrentMap<UUID, Run> cancelledRuns = new ConcurrentHashMap<>();
 
     public ClaimPaymentWorkflow(PaymentService payments, ClaimPaymentRecorder recorder, ObjectMapper mapper,
             PaymentWorkflowConfig config, @VirtualThreads ExecutorService executor) {
@@ -90,18 +91,19 @@ public class ClaimPaymentWorkflow extends Flow {
      */
     public void run(ClaimPaymentRequest request) {
         CompletableFuture<Void> settled = new CompletableFuture<>();
-        Run run = new Run(instance(request), settled, new AtomicBoolean(), new AtomicBoolean(),
-                new AtomicReference<>());
+        UUID runId = UUID.randomUUID();
+        Run run = new Run(runId, instance(request.withRunId(runId)), settled, new AtomicBoolean(),
+                new AtomicBoolean(), new AtomicReference<>());
         if (runs.putIfAbsent(request.claimId(), run) != null) {
             return;
         }
         // start() runs the first steps on the calling thread: start on another one, so the wait below has a limit.
         executor.execute(() -> {
             run.thread().set(Thread.currentThread());
-            current.set(run);
             try {
                 run.instance().start().whenComplete((model, failure) -> {
                     runs.remove(request.claimId(), run);
+                    cancelledRuns.remove(request.claimId(), run);
                     if (failure == null) {
                         settled.complete(null);
                     } else {
@@ -110,16 +112,14 @@ public class ClaimPaymentWorkflow extends Flow {
                 });
             } catch (RuntimeException e) {
                 runs.remove(request.claimId(), run);
+                cancelledRuns.remove(request.claimId(), run);
                 settled.completeExceptionally(e);
-            } finally {
-                current.remove();
             }
         });
         try {
             settled.get(config.settleTimeout().toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
-            runs.remove(request.claimId(), run);
-            cancel(run);
+            cancel(request.claimId(), run);
             throw new IllegalStateException("Payment workflow of claim " + request.claimId() + " did not settle within "
                     + config.settleTimeout(), e);
         } catch (InterruptedException e) {
@@ -138,8 +138,10 @@ public class ClaimPaymentWorkflow extends Flow {
     /**
      * Stops a timed-out instance: its thread is interrupted, and the steps that start after a step returns do nothing.
      */
-    private void cancel(Run run) {
+    private void cancel(UUID claimId, Run run) {
         run.cancelled().set(true);
+        cancelledRuns.put(claimId, run);
+        runs.remove(claimId, run);
         Thread thread = run.thread().get();
         if (thread != null) {
             thread.interrupt();
@@ -147,13 +149,26 @@ public class ClaimPaymentWorkflow extends Flow {
     }
 
     /**
-     * Throws when the instance that runs on the current thread was cancelled.
+     * Throws when the instance that runs the step timed out, whatever thread runs the step. A later instance of the
+     * same claim is not affected.
+     *
+     * @param request the request of the instance that runs the step
      */
-    private void checkNotCancelled() {
-        Run run = current.get();
-        if (run != null && run.cancelled().get()) {
+    private void checkNotCancelled(ClaimPaymentRequest request) {
+        Run cancelled = cancelledRuns.get(request.claimId());
+        if (cancelled != null && cancelled.id().equals(request.runId())) {
             throw new CancellationException("The payment workflow instance timed out");
         }
+    }
+
+    /**
+     * Finds the id of the timed-out instance of a claim that has not ended yet.
+     *
+     * @param claimId the claim to pay
+     * @return the instance id, empty when none is cancelled
+     */
+    Optional<UUID> cancelledRunId(UUID claimId) {
+        return Optional.ofNullable(cancelledRuns.get(claimId)).map(Run::id);
     }
 
     /**
@@ -211,14 +226,14 @@ public class ClaimPaymentWorkflow extends Flow {
         return request;
     }
 
-    private PaymentAnswer recordAnswer(ClaimPaymentRequest request) {
-        checkNotCancelled();
+    PaymentAnswer recordAnswer(ClaimPaymentRequest request) {
+        checkNotCancelled(request);
         boolean rejected = recorder.record(request.claimId()).filter(ClaimStatus.PAYMENT_REJECTED::equals).isPresent();
         return new PaymentAnswer(request, rejected);
     }
 
-    private PaymentAnswer markWaiting(PaymentAnswer answer) {
-        checkNotCancelled();
+    PaymentAnswer markWaiting(PaymentAnswer answer) {
+        checkNotCancelled(answer.request());
         Run run = runs.get(answer.request().claimId());
         if (run != null) {
             run.waiting().set(true);
