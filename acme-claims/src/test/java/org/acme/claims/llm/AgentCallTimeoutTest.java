@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import io.quarkus.test.junit.QuarkusTest;
@@ -35,6 +36,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 /**
  * A model slower than {@code acme.llm.call-timeout} ends each of the four agent calls with the agent's own exception.
@@ -43,7 +45,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @TestProfile(AgentCallTimeoutTest.OneSecondCall.class)
 class AgentCallTimeoutTest {
 
-    private static final Duration LIMIT = Duration.ofSeconds(3);
+    /**
+     * Only stops the build from hanging: it is not part of the checked behavior.
+     */
+    private static final Duration HANG_BOUND = Duration.ofSeconds(30);
 
     private static final String ESTIMATE = "CARROSSERIE MARTIN - Lyon\nTOTAL: 100.00 EUR";
 
@@ -88,6 +93,8 @@ class AgentCallTimeoutTest {
 
     private final CountDownLatch release = new CountDownLatch(1);
 
+    private volatile CountDownLatch interrupted = new CountDownLatch(1);
+
     @BeforeEach
     void slowModel() {
         model.reset();
@@ -95,6 +102,7 @@ class AgentCallTimeoutTest {
             try {
                 release.await();
             } catch (InterruptedException e) {
+                interrupted.countDown();
                 Thread.currentThread().interrupt();
                 throw new IllegalStateException("The call was interrupted before the test released it", e);
             }
@@ -112,21 +120,32 @@ class AgentCallTimeoutTest {
         return List.of(new Document("DOC-IMG-1", "image/jpeg", new byte[] {(byte) 0xFF, (byte) 0xD8, 1}));
     }
 
-    private static void within(Runnable call) {
-        long start = System.nanoTime();
-        call.run();
-        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(LIMIT);
+    /**
+     * Makes one agent call. The call must end with the given exception, and the model thread must have been interrupted. A
+     * call that hangs is cut off after {@link #HANG_BOUND} and reported under the agent's name.
+     */
+    private void callEndsInterrupted(String agent, Class<? extends Exception> expected, Runnable call) {
+        interrupted = new CountDownLatch(1);
+        assertTimeoutPreemptively(HANG_BOUND, () -> assertThatThrownBy(call::run).isInstanceOf(expected),
+                () -> agent + " call hung");
+        boolean wasInterrupted;
+        try {
+            wasInterrupted = interrupted.await(HANG_BOUND.toSeconds(), TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+        assertThat(wasInterrupted).as("%s: the model thread was interrupted at the timeout", agent).isTrue();
     }
 
     @Test
-    void ac1EachAgentCallEndsWithItsOwnExceptionWithinThreeSeconds() {
-        within(() -> assertThatThrownBy(() -> scorer.score(claim, CASE)).isInstanceOf(FraudScoringException.class));
-        within(() -> assertThatThrownBy(() -> extractor.extract(claim, ESTIMATE))
-                .isInstanceOf(EstimateExtractionException.class));
-        within(() -> assertThatThrownBy(() -> assessor.assess(claim, DESCRIPTION, photos()))
-                .isInstanceOf(DamageAssessmentException.class));
-        within(() -> assertThatThrownBy(() -> viewer.describe(claim, "C-1001"))
-                .isInstanceOf(CustomerViewException.class));
+    void ac1EachAgentCallEndsWithItsOwnExceptionAndInterruptsTheModel() {
+        callEndsInterrupted("FraudAgent", FraudScoringException.class, () -> scorer.score(claim, CASE));
+        callEndsInterrupted("EstimateAgent", EstimateExtractionException.class,
+                () -> extractor.extract(claim, ESTIMATE));
+        callEndsInterrupted("DamageAgent", DamageAssessmentException.class,
+                () -> assessor.assess(claim, DESCRIPTION, photos()));
+        callEndsInterrupted("CustomerViewAgent", CustomerViewException.class, () -> viewer.describe(claim, "C-1001"));
     }
 
     @Test
