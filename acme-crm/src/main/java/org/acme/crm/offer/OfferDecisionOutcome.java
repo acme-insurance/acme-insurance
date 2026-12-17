@@ -19,6 +19,9 @@ public enum OfferDecisionOutcome {
      * @return the status
      */
     public HailOfferStatus toStatus() {
-        return HailOfferStatus.valueOf(name());
+        return switch (this) {
+            case APPROVED -> HailOfferStatus.APPROVED;
+            case REJECTED -> HailOfferStatus.REJECTED;
+        };
     }
 }
