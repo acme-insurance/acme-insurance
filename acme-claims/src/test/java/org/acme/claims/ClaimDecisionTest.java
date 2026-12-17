@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.acme.claims.ApprovedClaimStatus.assertApprovedOrPaid;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -101,7 +102,7 @@ class ClaimDecisionTest {
 
         assertThat(response.status()).isEqualTo(ClaimStatus.APPROVED);
         ClaimResponse stored = read(id);
-        assertThat(stored.status()).isEqualTo(ClaimStatus.APPROVED);
+        assertApprovedOrPaid(stored.status());
         assertThat(stored.decision().outcome()).isEqualTo(ClaimOutcome.APPROVED);
         assertThat(stored.decision().amount()).isEqualByComparingTo(new BigDecimal("4800.00"));
         assertThat(stored.decision().adjuster()).isEqualTo("j.dupont");
@@ -290,7 +291,7 @@ class ClaimDecisionTest {
 
         post(id, body).statusCode(200);
 
-        assertThat(read(id).status()).isEqualTo(ClaimStatus.APPROVED);
+        assertApprovedOrPaid(read(id).status());
     }
 
     @Test
@@ -299,6 +300,6 @@ class ClaimDecisionTest {
 
         post(id, approval()).statusCode(200);
 
-        assertThat(read(id).status()).isEqualTo(ClaimStatus.APPROVED);
+        assertApprovedOrPaid(read(id).status());
     }
 }

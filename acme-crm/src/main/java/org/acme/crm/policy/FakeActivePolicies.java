@@ -47,6 +47,16 @@ public class FakeActivePolicies implements ActivePolicies {
     }
 
     @Override
+    public OptionalInt monthsBeforeRenewal(String policyNumber) {
+        LocalDate today = LocalDate.now(clock);
+        return policies.stream()
+                .filter(policy -> policy.number().equals(policyNumber))
+                .findFirst()
+                .map(policy -> OptionalInt.of((int) ChronoUnit.MONTHS.between(today, policy.endDate())))
+                .orElseGet(OptionalInt::empty);
+    }
+
+    @Override
     public OptionalInt yearsAsCustomer(String customerId) {
         LocalDate today = LocalDate.now(clock);
         return policies.stream()

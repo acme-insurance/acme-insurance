@@ -1,0 +1,5 @@
+{"garageName":"Carrosserie Martin","vehiclePlate":"AB-123-CD","currency":"EUR","total":5100.00,
+"lineItems":[{"description":"Paintless dent repair, roof","amount":1450.00},
+{"description":"Paintless dent repair, hood","amount":1150.00},
+{"description":"Windscreen replacement","amount":1300.00},
+{"description":"Labour (14 h)","amount":1200.00}]}

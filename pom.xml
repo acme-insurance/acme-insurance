@@ -37,6 +37,15 @@
         <maven.compiler.parameters>true</maven.compiler.parameters>
     </properties>
 
+    <profiles>
+        <profile>
+            <id>e2e</id>
+            <modules>
+                <module>acme-e2e</module>
+            </modules>
+        </profile>
+    </profiles>
+
     <dependencyManagement>
         <dependencies>
             <dependency>

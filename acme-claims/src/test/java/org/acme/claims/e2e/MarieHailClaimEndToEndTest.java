@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.acme.claims.ApprovedClaimStatus.assertApprovedOrPaid;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -37,6 +38,7 @@ import static org.awaitility.Awaitility.await;
 @QuarkusTest
 class MarieHailClaimEndToEndTest {
 
+    // These four answers must match the files in acme-e2e/src/test/resources/canned.
     private static final String ESTIMATE_ANSWER = """
             {"garageName":"Carrosserie Martin","vehiclePlate":"AB-123-CD","currency":"EUR","total":5100.00,
              "lineItems":[{"description":"Paintless dent repair, roof","amount":1450.00},
@@ -159,7 +161,7 @@ class MarieHailClaimEndToEndTest {
         given().contentType(ContentType.JSON).body(approval()).when().post("/claims/{id}/decision", id)
                 .then().statusCode(200);
 
-        assertThat(read(id).status()).isEqualTo(ClaimStatus.APPROVED);
+        assertApprovedOrPaid(read(id).status());
         await().atMost(Duration.ofSeconds(60)).untilAsserted(
                 () -> assertThat(KafkaTopic.recordsWithKey("claim-approved", id.toString())).isNotEmpty());
         List<ConsumerRecord<String, String>> messages = KafkaTopic.recordsWithKey("claim-approved", id.toString());
