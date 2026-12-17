@@ -124,7 +124,7 @@ public class ClaimPaymentWorkflow extends Flow {
         try {
             settled.get(config.settleTimeout().toMillis(), TimeUnit.MILLISECONDS);
             if (run.waiting().get()) {
-                awaitListening(run);
+                awaitListening(request.claimId(), run);
             }
         } catch (TimeoutException e) {
             cancel(request.claimId(), run);
@@ -212,12 +212,13 @@ public class ClaimPaymentWorkflow extends Flow {
     /**
      * Returns once the listener of the instance is registered. The workflow engine gives no signal for it, so this
      * sends probe events of a claim that does not exist: the filter of the listener sees them, and marks the instance
-     * as listening, only when the listener is registered.
+     * as listening, only when the listener is registered. On timeout, the run is cancelled and forgotten.
      */
-    private void awaitListening(Run run) {
+    private void awaitListening(UUID claimId, Run run) {
         Instant deadline = Instant.now().plus(LISTENER_TIMEOUT);
         while (!run.listening().get()) {
             if (Instant.now().isAfter(deadline)) {
+                cancel(claimId, run);
                 throw new IllegalStateException("The payment workflow does not listen for a corrected IBAN");
             }
             publish(new IbanCorrected(UUID.randomUUID(), PROBE_IBAN));
