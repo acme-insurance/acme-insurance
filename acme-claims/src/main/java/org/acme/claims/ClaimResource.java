@@ -3,15 +3,20 @@ package org.acme.claims;
 import io.smallrye.common.annotation.RunOnVirtualThread;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
-import jakarta.ws.rs.NotFoundException;
+import jakarta.validation.constraints.Pattern;
+import jakarta.ws.rs.BadRequestException;
+import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.UriBuilder;
 import org.acme.api.claims.AuditEntryResponse;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
+import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.DecisionRequest;
 import org.acme.api.claims.PaymentResponse;
 import org.jboss.resteasy.reactive.RestResponse;
@@ -35,6 +40,28 @@ public class ClaimResource {
         ClaimResponse created = claims.register(request);
         URI location = UriBuilder.fromResource(ClaimResource.class).path("{id}").build(created.id());
         return RestResponse.ResponseBuilder.<ClaimResponse>created(location).entity(created).build();
+    }
+
+    /**
+     * Lists claims, newest registration first.
+     *
+     * @param page the page number, starting at 0; a number that is not a non-negative integer gives a 400.
+     *             The parameter is a string because a failed conversion of an {@code int} would give a 404
+     * @param status the status to keep, or absent for every status; an unknown name gives a 400
+     * @return the claims of the page, empty when there are none
+     */
+    @GET
+    public List<ClaimResponse> list(@QueryParam("page") @DefaultValue("0") @Pattern(regexp = "\\d{1,9}") String page,
+            @QueryParam("status") String status) {
+        ClaimStatus wanted = null;
+        if (status != null && !status.isEmpty()) {
+            try {
+                wanted = ClaimStatus.valueOf(status);
+            } catch (IllegalArgumentException e) {
+                throw new BadRequestException("Unknown status", e);
+            }
+        }
+        return claims.list(wanted, Integer.parseInt(page));
     }
 
     @GET
