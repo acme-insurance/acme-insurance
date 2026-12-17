@@ -35,8 +35,8 @@ import static io.quarkiverse.flow.dsl.FlowWorkflowBuilder.workflow;
 /**
  * The payment of an approved claim (ADR 0010): ask the bank to pay, then record its answer on the claim. When the bank
  * rejects the payment, the instance waits for an {@link IbanCorrected} event of its claim and then ends; paying again
- * is a later step. The steps are written by developers, no model chooses them. The state of the workflow is not
- * persisted yet.
+ * is a later step. The steps are written by developers, no model chooses them. The state of the workflow is persisted with the JPA
+ * provider of Quarkus Flow in the database of Claims, so a waiting instance survives a restart.
  */
 @ApplicationScoped
 public class ClaimPaymentWorkflow extends Flow {
@@ -220,6 +220,12 @@ public class ClaimPaymentWorkflow extends Flow {
     }
 
     private ClaimPaymentRequest pay(ClaimPaymentRequest request) {
+        // With the JPA provider the steps do not run on the thread that started the instance: a timeout must
+        // interrupt the thread that holds the payment.
+        Run run = runs.get(request.claimId());
+        if (run != null && run.id().equals(request.runId())) {
+            run.thread().set(Thread.currentThread());
+        }
         payments.pay(request.outboxId(), request.claimId(), request.policyNumber(), request.amount(),
                 request.currency());
         return request;

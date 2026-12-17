@@ -52,10 +52,10 @@ class ClaimPaymentWorkflowCancelTest {
 
         assertThatThrownBy(() -> workflow.run(request(claimId))).isInstanceOf(IllegalStateException.class);
         assertThat(StuckPaymentService.interrupted.await(10, TimeUnit.SECONDS)).isTrue();
-        Thread thread = StuckPaymentService.thread;
         StuckPaymentService.release.countDown();
 
-        await().atMost(Duration.ofSeconds(10)).until(() -> !thread.isAlive());
+        // The JPA provider runs the steps on a pooled thread that stays alive: wait for the instance to end instead.
+        await().atMost(Duration.ofSeconds(10)).until(() -> workflow.cancelledRunId(claimId).isEmpty());
         assertThat(StuckPaymentService.lookups).hasValue(0);
         assertThat(ClaimPaymentWorkflowTest.statusOf(claimId)).isEqualTo(ClaimStatus.APPROVED);
         assertThat(workflow.isRunning(claimId)).isFalse();
