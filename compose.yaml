@@ -1,4 +1,4 @@
-# "Prod" setup: the three applications from their JVM build (run `mvn package` first), Kafka and PostgreSQL.
+# "Prod" setup: the three applications and the demo console from their JVM build (run `mvn package` first), Kafka and PostgreSQL.
 # OPENAI_API_KEY is read from the shell environment only.
 services:
   postgres:
@@ -88,6 +88,19 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+
+  acme-console:
+    build: acme-console
+    ports:
+      - "8070:8070"
+    environment:
+      ACME_CONSOLE_CLAIMS_URL: http://acme-claims:8080
+      ACME_CONSOLE_PRICING_URL: http://acme-pricing:8085
+      ACME_CONSOLE_CRM_URL: http://acme-crm:8090
+    depends_on:
+      - acme-claims
+      - acme-pricing
+      - acme-crm
 
 configs:
   postgres-init:
