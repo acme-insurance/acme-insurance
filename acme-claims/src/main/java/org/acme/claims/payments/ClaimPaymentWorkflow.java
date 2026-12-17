@@ -13,6 +13,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.net.URI;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
@@ -67,10 +68,10 @@ public class ClaimPaymentWorkflow extends Flow {
     private final ExecutorService executor;
     private final ConcurrentMap<UUID, Run> runs = new ConcurrentHashMap<>();
     /**
-     * The timed-out instances, by claim, until their workflow ends. The steps look here, so a step that runs on any
-     * thread sees the cancellation.
+     * The ids of the timed-out instances of each claim, until their workflow ends. The steps look here, so a step that
+     * runs on any thread sees the cancellation, and a later timeout of the same claim does not hide an earlier one.
      */
-    private final ConcurrentMap<UUID, Run> cancelledRuns = new ConcurrentHashMap<>();
+    private final ConcurrentMap<UUID, Set<UUID>> cancelledRuns = new ConcurrentHashMap<>();
 
     public ClaimPaymentWorkflow(PaymentService payments, ClaimPaymentRecorder recorder, ObjectMapper mapper,
             PaymentWorkflowConfig config, @VirtualThreads ExecutorService executor) {
@@ -102,8 +103,7 @@ public class ClaimPaymentWorkflow extends Flow {
             run.thread().set(Thread.currentThread());
             try {
                 run.instance().start().whenComplete((model, failure) -> {
-                    runs.remove(request.claimId(), run);
-                    cancelledRuns.remove(request.claimId(), run);
+                    forget(request.claimId(), run);
                     if (failure == null) {
                         settled.complete(null);
                     } else {
@@ -111,8 +111,7 @@ public class ClaimPaymentWorkflow extends Flow {
                     }
                 });
             } catch (RuntimeException e) {
-                runs.remove(request.claimId(), run);
-                cancelledRuns.remove(request.claimId(), run);
+                forget(request.claimId(), run);
                 settled.completeExceptionally(e);
             }
         });
@@ -140,7 +139,7 @@ public class ClaimPaymentWorkflow extends Flow {
      */
     private void cancel(UUID claimId, Run run) {
         run.cancelled().set(true);
-        cancelledRuns.put(claimId, run);
+        cancelledRuns.computeIfAbsent(claimId, id -> ConcurrentHashMap.newKeySet()).add(run.id());
         runs.remove(claimId, run);
         Thread thread = run.thread().get();
         if (thread != null) {
@@ -155,20 +154,32 @@ public class ClaimPaymentWorkflow extends Flow {
      * @param request the request of the instance that runs the step
      */
     private void checkNotCancelled(ClaimPaymentRequest request) {
-        Run cancelled = cancelledRuns.get(request.claimId());
-        if (cancelled != null && cancelled.id().equals(request.runId())) {
+        if (request.runId() != null
+                && cancelledRuns.getOrDefault(request.claimId(), Set.of()).contains(request.runId())) {
             throw new CancellationException("The payment workflow instance timed out");
         }
     }
 
     /**
-     * Finds the id of the timed-out instance of a claim that has not ended yet.
+     * Finds the ids of the timed-out instances of a claim that have not ended yet. The tests use it to build a
+     * request that belongs to a cancelled instance.
      *
      * @param claimId the claim to pay
-     * @return the instance id, empty when none is cancelled
+     * @return the instance ids, empty when none is cancelled
      */
-    Optional<UUID> cancelledRunId(UUID claimId) {
-        return Optional.ofNullable(cancelledRuns.get(claimId)).map(Run::id);
+    Set<UUID> cancelledRunIds(UUID claimId) {
+        return Set.copyOf(cancelledRuns.getOrDefault(claimId, Set.of()));
+    }
+
+    /**
+     * Drops the cancellation of an instance whose workflow ended.
+     */
+    private void forget(UUID claimId, Run run) {
+        runs.remove(claimId, run);
+        cancelledRuns.computeIfPresent(claimId, (id, ids) -> {
+            ids.remove(run.id());
+            return ids.isEmpty() ? null : ids;
+        });
     }
 
     /**

@@ -52,7 +52,7 @@ class ClaimPaymentWorkflowOtherThreadTest {
     }
 
     private ClaimPaymentRequest cancelledRunOf(ClaimPaymentRequest request) {
-        return request.withRunId(workflow.cancelledRunId(request.claimId()).orElseThrow());
+        return request.withRunId(workflow.cancelledRunIds(request.claimId()).iterator().next());
     }
 
     @Test
@@ -107,7 +107,20 @@ class ClaimPaymentWorkflowOtherThreadTest {
         ClaimPaymentWorkflow.PaymentAnswer answer = onAnotherThread(() -> workflow.recordAnswer(retry));
         ClaimPaymentWorkflow.PaymentAnswer marked = onAnotherThread(() -> workflow.markWaiting(answer));
 
-        assertThat(workflow.cancelledRunId(claimId)).isPresent();
+        assertThat(workflow.cancelledRunIds(claimId)).hasSize(1);
         assertThat(marked).isEqualTo(answer);
+    }
+
+    @Test
+    void aSecondTimeoutKeepsTheFirstInstanceCancelled() throws Exception {
+        UUID claimId = ClaimPaymentWorkflowTest.approvedClaim();
+        ClaimPaymentRequest request = request(claimId);
+        timeOut(request);
+        ClaimPaymentRequest first = cancelledRunOf(request);
+        timeOut(request);
+
+        assertThat(workflow.cancelledRunIds(claimId)).hasSize(2).contains(first.runId());
+        assertThatThrownBy(() -> onAnotherThread(() -> workflow.recordAnswer(first)))
+                .isInstanceOf(ExecutionException.class).hasCauseInstanceOf(CancellationException.class);
     }
 }
