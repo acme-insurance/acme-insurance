@@ -51,7 +51,7 @@ public class ClaimPaymentWorkflow extends Flow {
      * correction, whichever comes first.
      */
     private record Run(UUID id, WorkflowInstance instance, CompletableFuture<Void> settled, AtomicBoolean waiting,
-            AtomicBoolean cancelled, AtomicReference<Thread> thread) {
+            AtomicReference<Thread> thread) {
     }
 
     /**
@@ -93,7 +93,7 @@ public class ClaimPaymentWorkflow extends Flow {
         CompletableFuture<Void> settled = new CompletableFuture<>();
         UUID runId = UUID.randomUUID();
         Run run = new Run(runId, instance(request.withRunId(runId)), settled, new AtomicBoolean(),
-                new AtomicBoolean(), new AtomicReference<>());
+                new AtomicReference<>());
         if (runs.putIfAbsent(request.claimId(), run) != null) {
             return;
         }
@@ -139,7 +139,6 @@ public class ClaimPaymentWorkflow extends Flow {
      * Stops a timed-out instance: its thread is interrupted, and the steps that start after a step returns do nothing.
      */
     private void cancel(UUID claimId, Run run) {
-        run.cancelled().set(true);
         cancelledRuns.put(claimId, run);
         runs.remove(claimId, run);
         Thread thread = run.thread().get();
