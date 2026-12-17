@@ -92,6 +92,49 @@ class OfferResourceTest {
     }
 
     @Test
+    void ac1_approvedOffersAreListedOldestFirstWithoutRejectedOnes() {
+        UUID newer = UUID.randomUUID();
+        UUID older = UUID.randomUUID();
+        UUID rejected = UUID.randomUUID();
+        store(newer, HailOfferStatus.APPROVED, Instant.parse("2020-01-03T00:00:00Z"));
+        store(older, HailOfferStatus.APPROVED, Instant.parse("2020-01-02T00:00:00Z"));
+        store(rejected, HailOfferStatus.REJECTED, Instant.parse("2020-01-01T00:00:00Z"));
+
+        List<Map<String, Object>> offers = list("APPROVED");
+
+        assertThat(offers).extracting(o -> o.get("status")).containsOnly("APPROVED");
+        assertThat(offers).extracting(o -> o.get("claimId")).doesNotContain(rejected.toString())
+                .filteredOn(id -> id.equals(older.toString()) || id.equals(newer.toString()))
+                .containsExactly(older.toString(), newer.toString());
+    }
+
+    @Test
+    void ac2_rejectedOffersAreListedWithoutApprovedOnes() {
+        UUID rejected = UUID.randomUUID();
+        UUID approved = UUID.randomUUID();
+        store(rejected, HailOfferStatus.REJECTED, Instant.parse("2020-01-01T00:00:00Z"));
+        store(approved, HailOfferStatus.APPROVED, Instant.parse("2020-01-01T00:00:00Z"));
+
+        List<Map<String, Object>> offers = list("REJECTED");
+
+        assertThat(offers).extracting(o -> o.get("status")).containsOnly("REJECTED");
+        assertThat(offers).extracting(o -> o.get("claimId")).contains(rejected.toString())
+                .doesNotContain(approved.toString());
+    }
+
+    @Test
+    void ac3_listWithoutStatusAnswers400() {
+        store(UUID.randomUUID(), HailOfferStatus.PROPOSED);
+
+        given().when().get("/offers").then().statusCode(400);
+    }
+
+    @Test
+    void ac4_listWithUnknownStatusAnswers400() {
+        given().queryParam("status", "FOO").when().get("/offers").then().statusCode(400);
+    }
+
+    @Test
     void unknownOfferAnswers404() {
         decide(Long.MAX_VALUE, "APPROVED", "Sam Rep", "Fits Marie").then().statusCode(404);
     }
@@ -106,7 +149,16 @@ class OfferResourceTest {
         return QuarkusTransaction.requiringNew().call(() -> ((HailOfferEntity) HailOfferEntity.findById(id)).status);
     }
 
+    private static List<Map<String, Object>> list(String status) {
+        return given().queryParam("status", status).when().get("/offers")
+                .then().statusCode(200).extract().jsonPath().getList("$");
+    }
+
     private static long store(UUID claimId, HailOfferStatus status) {
+        return store(claimId, status, Instant.parse("2020-01-01T00:00:00Z"));
+    }
+
+    private static long store(UUID claimId, HailOfferStatus status, Instant createdAt) {
         return QuarkusTransaction.requiringNew().call(() -> {
             HailOfferEntity entity = new HailOfferEntity();
             entity.claimId = claimId;
@@ -115,7 +167,7 @@ class OfferResourceTest {
             entity.text = "Add hail protection.";
             entity.rationale = "Hail claim approved.";
             entity.status = status;
-            entity.createdAt = Instant.parse("2020-01-01T00:00:00Z");
+            entity.createdAt = createdAt;
             entity.persist();
             return entity.id;
         });

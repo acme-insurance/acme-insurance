@@ -3,6 +3,7 @@ package org.acme.crm.offer;
 import io.smallrye.common.annotation.RunOnVirtualThread;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -27,12 +28,19 @@ public class OfferResource {
     /**
      * Lists the oldest offers with a status, at most one page.
      *
-     * @param status the status
+     * @param status the name of the status
      * @return the offers, empty if there is none
+     * @throws BadRequestException when the status is missing or unknown
      */
     @GET
-    public List<OfferResponse> list(@QueryParam("status") @NotNull HailOfferStatus status) {
-        return decider.list(status);
+    public List<OfferResponse> list(@QueryParam("status") @NotNull String status) {
+        HailOfferStatus parsed;
+        try {
+            parsed = HailOfferStatus.valueOf(status);
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException("Unknown status: " + status);
+        }
+        return decider.list(parsed);
     }
 
     /**

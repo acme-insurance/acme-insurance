@@ -75,6 +75,7 @@ The POC focuses on the Claims, Pricing and CRM applications. Policy, Payments an
 | `acme-claims`  | Claims application                       | 8080 |
 | `acme-pricing` | Pricing and underwriting application     | 8085 |
 | `acme-crm`     | Sales and CRM application                | 8090 |
+| `acme-console` | Demo console: Lit UI and API proxy       | 8070 |
 
 The target acceptance test is Marie's claim, end to end, as described above. It is not implemented yet.
 
