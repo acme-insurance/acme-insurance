@@ -3,13 +3,18 @@ package org.acme.e2e;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Tests the timeout of the Compose calls without Docker, with plain shell commands.
@@ -25,12 +30,15 @@ class ComposeStackTest {
      * AC1.
      */
     @Test
-    void aCommandThatOutlivesTheTimeoutIsDestroyedAndReported() {
-        Duration timeout = Duration.ofMillis(300);
-        assertThatThrownBy(() -> ComposeStack.run(timeout, Map.of(), List.of("sleep", "30")))
+    void aCommandThatOutlivesTheTimeoutIsDestroyedAndReported(@TempDir Path directory) throws IOException {
+        Path pidFile = directory.resolve("pid");
+        Duration timeout = Duration.ofSeconds(2);
+        assertThatThrownBy(() -> ComposeStack.run(timeout, Map.of(), List.of("sh", "-c", "echo $$ > " + pidFile + "; exec sleep 30")))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("sleep 30")
                 .hasMessageContaining(timeout.toString());
+        long pid = Long.parseLong(Files.readString(pidFile).trim());
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false)).isFalse());
     }
 
     /**
