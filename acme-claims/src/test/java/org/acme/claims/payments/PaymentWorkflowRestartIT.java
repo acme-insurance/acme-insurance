@@ -74,13 +74,13 @@ class PaymentWorkflowRestartIT {
         publishClaimApproved(claimId);
         await().atMost(Duration.ofSeconds(60)).untilAsserted(() -> assertThat(claimStatus(claimId))
                 .isEqualTo("PAYMENT_REJECTED"));
-        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(waitingInstances()).isEqualTo(1));
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(waitingInstances(claimId)).isEqualTo(1));
 
         stop(first);
         startApplication();
 
         await().during(Duration.ofSeconds(10)).atMost(Duration.ofSeconds(30)).untilAsserted(() -> {
-            assertThat(waitingInstances()).as("workflow instances that wait for a corrected IBAN").isEqualTo(1);
+            assertThat(waitingInstances(claimId)).as("workflow instances that wait for a corrected IBAN").isEqualTo(1);
             assertThat(claimStatus(claimId)).isEqualTo("PAYMENT_REJECTED");
             assertThat(paymentsOf(claimId)).as("payments recorded for the claim").isEqualTo(1);
         });
@@ -166,10 +166,10 @@ class PaymentWorkflowRestartIT {
     }
 
     /**
-     * Counts the persisted payment workflow instances that wait for a corrected IBAN: they ran {@code mark-waiting} and
-     * did not pass {@code wait-for-correction}.
+     * Counts the persisted payment workflow instances of one claim that wait for a corrected IBAN: their input holds the
+     * claim id, they ran {@code mark-waiting} and did not pass {@code wait-for-correction}.
      */
-    private static int waitingInstances() throws SQLException {
+    private static int waitingInstances(UUID claimId) throws SQLException {
         return query("""
                 select count(*) from workflowinstanceentity i
                 where i.workflowname = 'claim-payment'
@@ -177,7 +177,7 @@ class PaymentWorkflowRestartIT {
                       and t.jsonpointer = 'do/2/mark-waiting')
                   and not exists (select 1 from taskinfoentity t where t.workflowinstanceid = i.instanceid
                       and t.jsonpointer = 'do/3/wait-for-correction')
-                  and ? is not null""", "claim-payment", Long.class).intValue();
+                  and position(convert_to(?, 'UTF8') in i.input) > 0""", claimId.toString(), Long.class).intValue();
     }
 
     private static <T> T query(String sql, Object parameter, Class<T> type) throws SQLException {

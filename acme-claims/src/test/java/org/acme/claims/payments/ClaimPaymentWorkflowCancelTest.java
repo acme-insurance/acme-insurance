@@ -54,7 +54,9 @@ class ClaimPaymentWorkflowCancelTest {
         assertThat(StuckPaymentService.interrupted.await(10, TimeUnit.SECONDS)).isTrue();
         StuckPaymentService.release.countDown();
 
-        // The JPA provider runs the steps on a pooled thread that stays alive: wait for the instance to end instead.
+        // The JPA provider runs the steps on a pooled thread that stays alive: wait for the step to return and the
+        // instance to end instead.
+        assertThat(StuckPaymentService.returned.await(10, TimeUnit.SECONDS)).isTrue();
         await().atMost(Duration.ofSeconds(10)).until(() -> workflow.cancelledRunId(claimId).isEmpty());
         assertThat(StuckPaymentService.lookups).hasValue(0);
         assertThat(ClaimPaymentWorkflowTest.statusOf(claimId)).isEqualTo(ClaimStatus.APPROVED);
