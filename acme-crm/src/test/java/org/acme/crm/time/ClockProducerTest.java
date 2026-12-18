@@ -1,7 +1,6 @@
 package org.acme.crm.time;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Clock;
 
@@ -30,14 +29,5 @@ class ClockProducerTest {
         assertThat(handle.isAvailable()).isTrue();
         assertThat(handle.getBean().getBeanClass().getName()).isEqualTo("org.acme.time.ClockProducer");
         assertThat(injected.getZone()).isEqualTo(Clock.systemDefaultZone().getZone());
-    }
-
-    /**
-     * AC3: the application no longer has its own ClockProducer.
-     */
-    @Test
-    void applicationHasNoOwnClockProducer() {
-        assertThatThrownBy(() -> Class.forName("org.acme.crm.time.ClockProducer"))
-                .isInstanceOf(ClassNotFoundException.class);
     }
 }

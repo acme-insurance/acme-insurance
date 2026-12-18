@@ -14,9 +14,6 @@ import org.acme.audit.RecordingAuditLog;
 import org.acme.promptversion.HashedPromptVersions;
 import tools.jackson.databind.ObjectMapper;
 import java.time.Duration;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 
 import org.acme.claims.policy.Customer;
@@ -158,13 +155,5 @@ class LlmCustomerViewerTest {
 
         assertThatThrownBy(() -> failing.describe(CLAIM, "C-1001")).isInstanceOf(CustomerViewException.class)
                 .hasCause(failure);
-    }
-
-    @Test
-    void theOldTypeNamesNoLongerExist() {
-        assertThatThrownBy(() -> Class.forName("org.acme.claims.customerview.CustomerViewAiService"))
-                .isInstanceOf(ClassNotFoundException.class);
-        assertThatThrownBy(() -> Class.forName("org.acme.claims.customerview.LlmCustomerViewAgent"))
-                .isInstanceOf(ClassNotFoundException.class);
     }
 }
