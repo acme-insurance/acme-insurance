@@ -303,7 +303,10 @@ public class ClaimPaymentWorkflow extends Flow {
      * @return true when the input of the instance holds the claim of the event
      */
     boolean isForClaim(IbanCorrected event, cloud.openworkflow.sdk.impl.WorkflowContextData workflow) {
-        throw new UnsupportedOperationException();
+        return Optional.ofNullable(workflow.instanceData().input())
+                .flatMap(input -> input.as(ClaimPaymentRequest.class))
+                .map(request -> request.claimId().equals(event.claimId()))
+                .orElse(false);
     }
 
     private boolean isForInstance(IbanCorrected event, cloud.openworkflow.sdk.impl.WorkflowContextData workflow,
@@ -311,7 +314,6 @@ public class ClaimPaymentWorkflow extends Flow {
         // The filter runs only for a registered listener: it tells that the instance listens.
         runs.values().stream().filter(candidate -> candidate.instance().id().equals(workflow.instanceData().id()))
                 .forEach(candidate -> candidate.listening().set(true));
-        Run run = runs.get(event.claimId());
-        return run != null && run.instance().id().equals(workflow.instanceData().id());
+        return isForClaim(event, workflow);
     }
 }
