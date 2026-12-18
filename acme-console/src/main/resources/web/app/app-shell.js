@@ -1,5 +1,6 @@
 import { LitElement, html, css } from 'lit';
 import { sectionLabel } from './styles.js';
+import './acme-claim-view.js';
 
 const STEPS = ['File a claim', 'Assessment', 'Adjuster review', 'Payment', 'The ripple'];
 
@@ -74,7 +75,10 @@ export class AcmeAppShell extends LitElement {
     if (this._hash === '#/adjuster') {
       return html`<acme-adjuster-inbox></acme-adjuster-inbox>`;
     }
-    return html`<slot></slot>`;
+    const claim = /^#\/claim\/([^/]+)$/.exec(this._hash);
+    return claim
+      ? html`<acme-claim-view .claimId=${decodeURIComponent(claim[1])}></acme-claim-view>`
+      : html`<slot></slot>`;
   }
 
   render() {
