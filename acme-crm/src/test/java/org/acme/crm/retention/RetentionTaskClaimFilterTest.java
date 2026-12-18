@@ -28,6 +28,15 @@ class RetentionTaskClaimFilterTest {
     }
 
     @Test
+    void ac1_filterDoesNotReturnAClosedTaskOfTheClaim() {
+        RetentionTaskPageTestSupport.replaceTasksWith(3);
+        UUID claimId = UUID.randomUUID();
+        addTask(claimId, Instant.parse("2021-01-01T00:00:00Z"), RetentionTaskStatus.CLOSED);
+
+        assertThat(list("?claimId=" + claimId)).isEmpty();
+    }
+
+    @Test
     void ac1_filterDoesNotReturnTheTaskOfAClaimWithoutOne() {
         RetentionTaskPageTestSupport.replaceTasksWith(3);
 
