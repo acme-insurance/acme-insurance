@@ -210,6 +210,16 @@ public class ClaimPaymentWorkflow extends Flow {
     }
 
     /**
+     * Forgets the in-memory run of a claim, which leaves the instance in the state of one restored after a restart.
+     * For tests.
+     *
+     * @param claimId the claim whose run is forgotten
+     */
+    void forgetRun(UUID claimId) {
+        runs.remove(claimId);
+    }
+
+    /**
      * Returns once the listener of the instance is registered. The workflow engine gives no signal for it, so this
      * sends probe events of a claim that does not exist: the filter of the listener sees them, and marks the instance
      * as listening, only when the listener is registered. On timeout, the run is cancelled and forgotten.
