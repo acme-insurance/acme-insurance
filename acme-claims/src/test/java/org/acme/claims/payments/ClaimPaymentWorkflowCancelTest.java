@@ -4,6 +4,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 import org.acme.api.claims.ClaimStatus;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -31,6 +32,12 @@ class ClaimPaymentWorkflowCancelTest {
         StuckPaymentService.reset();
     }
 
+    @AfterAll
+    static void releaseHeldPayments() {
+        // A payment left waiting keeps its thread alive and delays the application's shutdown by 60 s.
+        StuckPaymentService.reset();
+    }
+
     private static ClaimPaymentRequest request(UUID claimId) {
         return new ClaimPaymentRequest(UUID.randomUUID().toString(), claimId, "CAR-2024-0042",
                 new BigDecimal("4800.00"), "EUR");
@@ -52,10 +59,12 @@ class ClaimPaymentWorkflowCancelTest {
 
         assertThatThrownBy(() -> workflow.run(request(claimId))).isInstanceOf(IllegalStateException.class);
         assertThat(StuckPaymentService.interrupted.await(10, TimeUnit.SECONDS)).isTrue();
-        Thread thread = StuckPaymentService.thread;
         StuckPaymentService.release.countDown();
 
-        await().atMost(Duration.ofSeconds(10)).until(() -> !thread.isAlive());
+        // The JPA provider runs the steps on a pooled thread that stays alive: wait for the step to return and the
+        // instance to end instead.
+        assertThat(StuckPaymentService.returned.await(10, TimeUnit.SECONDS)).isTrue();
+        await().atMost(Duration.ofSeconds(10)).until(() -> workflow.cancelledRunId(claimId).isEmpty());
         assertThat(StuckPaymentService.lookups).hasValue(0);
         assertThat(ClaimPaymentWorkflowTest.statusOf(claimId)).isEqualTo(ClaimStatus.APPROVED);
         assertThat(workflow.isRunning(claimId)).isFalse();

@@ -73,9 +73,8 @@ class ClaimDecisionEventsTest {
     }
 
     private static List<ConsumerRecord<String, String>> awaitMessages(String topic, UUID claimId) {
-        await().atMost(Duration.ofSeconds(60)).untilAsserted(
-                () -> assertThat(KafkaTopic.recordsWithKey(topic, claimId.toString())).isNotEmpty());
-        return KafkaTopic.recordsWithKey(topic, claimId.toString());
+        return await().atMost(Duration.ofSeconds(60))
+                .until(() -> KafkaTopic.recordsWithKey(topic, claimId.toString()), records -> !records.isEmpty());
     }
 
     @Test

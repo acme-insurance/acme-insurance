@@ -33,6 +33,11 @@ public class StuckPaymentService implements PaymentService {
     static volatile CountDownLatch interrupted = new CountDownLatch(1);
 
     /**
+     * Counted down when the payment step returns.
+     */
+    static volatile CountDownLatch returned = new CountDownLatch(1);
+
+    /**
      * When true, the payment keeps waiting after an interruption.
      */
     static volatile boolean ignoreInterrupt;
@@ -59,13 +64,16 @@ public class StuckPaymentService implements PaymentService {
     }
 
     /**
-     * Puts the double back in its initial state.
+     * Puts the double back in its initial state. Releases a payment still held by an earlier test first, so its
+     * thread ends and does not hold up the application's shutdown.
      */
     static void reset() {
+        ignoreInterrupt = false;
+        release.countDown();
         release = new CountDownLatch(1);
         entered = new CountDownLatch(1);
         interrupted = new CountDownLatch(1);
-        ignoreInterrupt = false;
+        returned = new CountDownLatch(1);
         recordPayment = false;
         thread = null;
         lookups.set(0);
@@ -73,6 +81,11 @@ public class StuckPaymentService implements PaymentService {
 
     @Override
     public boolean pay(String outboxId, UUID claimId, String policyNumber, BigDecimal amount, String currency) {
+        // Read the latches once: a payment still held when the next test calls reset() must not wait on, or count
+        // down, the latches of that next test.
+        CountDownLatch release = StuckPaymentService.release;
+        CountDownLatch interrupted = StuckPaymentService.interrupted;
+        CountDownLatch returned = StuckPaymentService.returned;
         thread = Thread.currentThread();
         entered.countDown();
         boolean wasInterrupted = false;
@@ -91,7 +104,11 @@ public class StuckPaymentService implements PaymentService {
         if (wasInterrupted) {
             Thread.currentThread().interrupt();
         }
-        return recordPayment && delegate.pay(outboxId, claimId, policyNumber, amount, currency);
+        try {
+            return recordPayment && delegate.pay(outboxId, claimId, policyNumber, amount, currency);
+        } finally {
+            returned.countDown();
+        }
     }
 
     @Override

@@ -64,8 +64,8 @@ class RejectedPaymentTest {
             assertThat(payments.paymentsOf(claimId).getFirst().status()).isEqualTo(PaymentStatus.REJECTED);
             assertThat(payments.paymentsOf(later)).hasSize(1);
         });
-        await().during(Duration.ofSeconds(3)).atMost(Duration.ofSeconds(10)).untilAsserted(
-                () -> assertThat(KafkaTopic.recordsWithKey(DEAD_LETTER_TOPIC, claimId.toString())).isEmpty());
+        ClaimApprovedOffsets.awaitAllAcknowledged();
+        assertThat(KafkaTopic.recordsWithKey(DEAD_LETTER_TOPIC, claimId.toString())).isEmpty();
     }
 
     @Test
@@ -82,7 +82,8 @@ class RejectedPaymentTest {
             assertThat(payments.paymentsOf(claimId)).hasSize(1);
             assertThat(payments.paymentsOf(later)).hasSize(1);
         });
-        await().during(Duration.ofSeconds(3)).atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
+        ClaimApprovedOffsets.awaitAllAcknowledged();
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
             assertThat(payments.paymentsOf(claimId)).hasSize(1);
             Payment payment = payments.paymentsOf(claimId).getFirst();
             assertThat(payment.status()).isEqualTo(PaymentStatus.REJECTED);

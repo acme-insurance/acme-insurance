@@ -82,7 +82,8 @@ class ClaimPaymentWorkflowTest {
 
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(statusOf(claimId))
                 .isEqualTo(ClaimStatus.PAID));
-        await().during(Duration.ofSeconds(3)).atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
+        ClaimApprovedOffsets.awaitAllAcknowledged();
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
             List<AuditEntry> changes = statusChanges(auditLog, claimId);
             assertThat(changes).hasSize(1);
             assertThat(changes.getFirst().details()).contains("PAID");

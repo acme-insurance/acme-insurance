@@ -1,9 +1,25 @@
 name: CI
 
+# Changes to docs, specs and pipeline files only do not build the application.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'wiki/**'
+      - '**/*.md'
+      - '.sdlc/**'
+      - '.claude/**'
   pull_request:
+    paths-ignore:
+      - 'wiki/**'
+      - '**/*.md'
+      - '.sdlc/**'
+      - '.claude/**'
+
+# A new push to a pull request cancels the run it replaces. Runs on main are never cancelled.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -16,4 +32,19 @@ jobs:
           java-version: '25'
           cache: maven
       # Maven 3.9.x is preinstalled on ubuntu-latest; Docker is available for Dev Services.
-      - run: mvn -B clean verify
+      # -T 4 builds modules that do not depend on each other in parallel; tests listen on a random HTTP port.
+      - run: mvn -B -T 4 clean verify
+      - name: Slowest test classes
+        if: always()
+        run: |
+          {
+            echo '### Slowest test classes'
+            echo
+            echo '| Seconds | Class |'
+            echo '| ---: | --- |'
+            for f in */target/surefire-reports/TEST-*.xml; do
+              [ -f "$f" ] || continue
+              time=$(grep -o '<testsuite [^>]*' "$f" | grep -o ' time="[0-9.,]*"' | head -1 | tr -dc '0-9.')
+              echo "$time $(basename "$f" .xml | sed 's/^TEST-//')"
+            done | sort -rn | head -10 | awk '{ printf "| %s | %s |\n", $1, $2 }'
+          } >> "$GITHUB_STEP_SUMMARY"
