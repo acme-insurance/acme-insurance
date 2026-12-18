@@ -40,6 +40,33 @@ export class AcmeAppShell extends LitElement {
     `,
   ];
 
+  static properties = {
+    _hash: { state: true },
+  };
+
+  constructor() {
+    super();
+    this._hash = window.location.hash;
+    this._onHashChange = () => {
+      this._hash = window.location.hash;
+    };
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    window.addEventListener('hashchange', this._onHashChange);
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    window.removeEventListener('hashchange', this._onHashChange);
+  }
+
+  _screen() {
+    const ripple = /^#\/claim\/([^/]+)\/ripple$/.exec(this._hash);
+    return ripple ? html`<acme-ripple claim-id=${ripple[1]}></acme-ripple>` : html`<slot></slot>`;
+  }
+
   render() {
     return html`
       <header>
@@ -55,7 +82,7 @@ export class AcmeAppShell extends LitElement {
           )}
         </nav>
       </header>
-      <main><slot></slot></main>
+      <main>${this._screen()}</main>
     `;
   }
 }
