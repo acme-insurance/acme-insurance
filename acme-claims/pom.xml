@@ -135,25 +135,7 @@
                     <systemPropertyVariables>
                         <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
                     </systemPropertyVariables>
-                    <excludes>
-                        <exclude>**/*StartupTest.java</exclude>
-                    </excludes>
                 </configuration>
-                <executions>
-                    <!-- QuarkusExtensionTest cannot share a JVM run with @QuarkusTest -->
-                    <execution>
-                        <id>startup-failure-tests</id>
-                        <goals>
-                            <goal>test</goal>
-                        </goals>
-                        <configuration>
-                            <excludes combine.self="override"/>
-                            <includes>
-                                <include>**/*StartupTest.java</include>
-                            </includes>
-                        </configuration>
-                    </execution>
-                </executions>
             </plugin>
         </plugins>
     </build>
