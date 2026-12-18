@@ -4,6 +4,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 import org.acme.api.claims.ClaimStatus;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -28,6 +29,12 @@ class ClaimPaymentWorkflowCancelTest {
 
     @BeforeEach
     void reset() {
+        StuckPaymentService.reset();
+    }
+
+    @AfterAll
+    static void releaseHeldPayments() {
+        // A payment left waiting keeps its thread alive and delays the application's shutdown by 60 s.
         StuckPaymentService.reset();
     }
 

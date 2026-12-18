@@ -1,5 +1,6 @@
 package org.acme.claims.damage;
 
+import org.acme.claims.llm.ShortLlmTimeoutProfile;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -24,19 +25,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @QuarkusTest
-@TestProfile(LlmDamageAssessorTest.ShortTimeout.class)
+@TestProfile(ShortLlmTimeoutProfile.class)
 class LlmDamageAssessorTest {
-
-    /**
-     * Shortens the model timeout so that the timeout test stays fast.
-     */
-    public static class ShortTimeout implements QuarkusTestProfile {
-
-        @Override
-        public Map<String, String> getConfigOverrides() {
-            return Map.of("acme.llm.timeout", "300ms", "acme.llm.call-timeout", "1");
-        }
-    }
 
     private static final java.util.UUID CLAIM = java.util.UUID.randomUUID();
 

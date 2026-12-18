@@ -46,6 +46,11 @@ Read [README.md](README.md) first: it describes Acme, its applications, the end-
 - AI agents are tested without calling the real model: use a mock or a custom implementation of `ChatModel`.
 - Evaluation tests (https://docs.quarkiverse.io/quarkus-langchain4j/dev/testing.html) are used to assess agent quality, but they do not run on CI for now.
 - The target acceptance test is Marie's claim end to end (see README). It is not implemented yet.
+- Keep the build fast. Each distinct `@TestProfile` restarts the application (about 5 s). Reuse an existing profile; add one only when no existing profile fits, and say why in the PR.
+- Use a plain unit test when the code under test needs no database, Kafka or CDI wiring. Check a `@ConfigMapping` default or validation with `SmallRyeConfigBuilder`, not by starting the application.
+- No fixed waits: no `Thread.sleep`, no `await().during(...)`, no polling for a fixed time. Wait for the condition. To check that a message changed nothing, first wait until the consumer has acknowledged every message, then check once.
+- Release anything a test double holds (latches, blocked threads) at the end of the test class, or the application waits 60 s at shutdown.
+- Test behaviour, not text. Do not write tests that read Javadoc, `pom.xml` or other source files, check a property value in `application.properties`, or check that a removed class is gone. An acceptance criterion about documentation, configuration wording or the build is checked in review.
 
 ## Architecture guidelines
 

@@ -1,5 +1,6 @@
 package org.acme.claims.fraud;
 
+import org.acme.claims.llm.ShortLlmTimeoutProfile;
 import org.acme.api.claims.FraudLevel;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -21,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @QuarkusTest
-@TestProfile(LlmFraudScorerTest.ShortTimeout.class)
+@TestProfile(ShortLlmTimeoutProfile.class)
 class LlmFraudScorerTest {
 
     private static final java.util.UUID CLAIM = java.util.UUID.randomUUID();
@@ -35,17 +36,6 @@ class LlmFraudScorerTest {
 
     private static final FraudCase MARIE = new FraudCase(IncidentType.HAIL, LocalDate.of(2026, 6, 14),
             new BigDecimal("5100.00"), 21, true, true, 0, 0, false);
-
-    /**
-     * Shortens the model timeout so the timeout test does not wait for the default.
-     */
-    public static class ShortTimeout implements QuarkusTestProfile {
-
-        @Override
-        public Map<String, String> getConfigOverrides() {
-            return Map.of("acme.llm.timeout", "300ms", "acme.llm.call-timeout", "1");
-        }
-    }
 
     @Inject
     FraudScorer scorer;

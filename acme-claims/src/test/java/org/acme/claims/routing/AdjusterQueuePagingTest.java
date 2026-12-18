@@ -1,5 +1,6 @@
 package org.acme.claims.routing;
 
+import org.acme.claims.PageOfTwoProfile;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
@@ -28,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Pages of the adjuster queue stay full when a claim without a stored proposal is skipped.
  */
 @QuarkusTest
-@TestProfile(AdjusterQueuePagingProfile.class)
+@TestProfile(PageOfTwoProfile.class)
 class AdjusterQueuePagingTest {
 
     private static final String PROPOSAL = """

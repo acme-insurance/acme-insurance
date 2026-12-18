@@ -1,37 +1,27 @@
 package org.acme.claims.damage;
 
-import java.util.Map;
-
-import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.junit.QuarkusTestProfile;
-import io.quarkus.test.junit.TestProfile;
-import jakarta.inject.Inject;
+import io.smallrye.config.PropertiesConfigSource;
+import io.smallrye.config.SmallRyeConfigBuilder;
 import org.junit.jupiter.api.Test;
+
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The term list is read from configuration.
+ * The term list is read from configuration. A plain config test: no application start is needed.
  */
-@QuarkusTest
-@TestProfile(HealthRedactionConfiguredTermsTest.Custom.class)
 class HealthRedactionConfiguredTermsTest {
-
-    /**
-     * Replaces the default term list.
-     */
-    public static class Custom implements QuarkusTestProfile {
-        @Override
-        public Map<String, String> getConfigOverrides() {
-            return Map.of("acme.claims.health-redaction.terms", "lumbago,shingles");
-        }
-    }
-
-    @Inject
-    HealthRedactionConfig config;
 
     @Test
     void ac5TheTermListIsReadFromConfiguration() {
+        HealthRedactionConfig config = new SmallRyeConfigBuilder()
+                .withSources(new PropertiesConfigSource(
+                        Map.of("acme.claims.health-redaction.terms", "lumbago,shingles"), "test", 100))
+                .withMapping(HealthRedactionConfig.class)
+                .build()
+                .getConfigMapping(HealthRedactionConfig.class);
+
         assertThat(config.terms()).containsExactly("lumbago", "shingles");
     }
 }
