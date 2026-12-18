@@ -1,5 +1,10 @@
 package org.acme.claims.payments;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+
+import java.time.Duration;
+
 import org.apache.kafka.clients.admin.AdminClient;
 import org.apache.kafka.clients.admin.OffsetSpec;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
@@ -47,5 +52,14 @@ final class ClaimApprovedOffsets {
             }
             return lag;
         }
+    }
+
+    /**
+     * Waits until the payments group has committed every record of the {@code claim-approved} topic, so a check made
+     * afterwards sees the effect of every message published before the call. Use it instead of a fixed wait when a
+     * test checks that a duplicate changed nothing.
+     */
+    static void awaitAllAcknowledged() {
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(unacknowledgedMessages()).isZero());
     }
 }

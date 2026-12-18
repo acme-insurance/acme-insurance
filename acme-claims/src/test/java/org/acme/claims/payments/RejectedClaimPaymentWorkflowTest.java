@@ -54,7 +54,8 @@ class RejectedClaimPaymentWorkflowTest {
 
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(ClaimPaymentWorkflowTest.statusOf(claimId))
                 .isEqualTo(ClaimStatus.PAYMENT_REJECTED));
-        await().during(Duration.ofSeconds(3)).atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
+        ClaimApprovedOffsets.awaitAllAcknowledged();
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
             List<AuditEntry> changes = ClaimPaymentWorkflowTest.statusChanges(auditLog, claimId);
             assertThat(changes).hasSize(1);
             assertThat(changes.getFirst().details()).contains("PAYMENT_REJECTED").contains("INVALID_IBAN");
