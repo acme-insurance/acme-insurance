@@ -94,6 +94,9 @@ export class AcmeAppShell extends LitElement {
 
   _screen() {
     const ripple = /^#\/claim\/([^/]+)\/ripple$/.exec(this._hash);
+    if (this._hash === '#/file') {
+      return html`<acme-claim-form></acme-claim-form>`;
+    }
     if (ripple) {
       return html`<acme-ripple claim-id=${ripple[1]}></acme-ripple>`;
     }
