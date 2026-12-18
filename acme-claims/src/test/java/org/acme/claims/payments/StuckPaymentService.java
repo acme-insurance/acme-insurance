@@ -59,13 +59,15 @@ public class StuckPaymentService implements PaymentService {
     }
 
     /**
-     * Puts the double back in its initial state.
+     * Puts the double back in its initial state. Releases a payment still held by an earlier test first, so its
+     * thread ends and does not hold up the application's shutdown.
      */
     static void reset() {
+        ignoreInterrupt = false;
+        release.countDown();
         release = new CountDownLatch(1);
         entered = new CountDownLatch(1);
         interrupted = new CountDownLatch(1);
-        ignoreInterrupt = false;
         recordPayment = false;
         thread = null;
         lookups.set(0);
