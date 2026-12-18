@@ -7,7 +7,8 @@ const MAX_DESCRIPTION = 2000;
 const MAX_DOCUMENTS = 10;
 
 function today() {
-  return new Date().toISOString().slice(0, 10);
+  // en-CA formats as yyyy-MM-dd in the browser's local time zone, not UTC.
+  return new Date().toLocaleDateString('en-CA');
 }
 
 /**
