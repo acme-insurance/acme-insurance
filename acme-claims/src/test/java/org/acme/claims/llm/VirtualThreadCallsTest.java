@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @QuarkusTest
-@TestProfile(VirtualThreadCallsTest.ShortTimeout.class)
+@TestProfile(ShortLlmTimeoutProfile.class)
 class VirtualThreadCallsTest {
 
     private static final java.util.UUID CLAIM = java.util.UUID.randomUUID();
@@ -48,17 +48,6 @@ class VirtualThreadCallsTest {
             new BigDecimal("5100.00"), 21, true, true, 0, 0, false);
 
     private static final Duration TIMEOUT = Duration.ofMillis(300);
-
-    /**
-     * Shortens the model timeout so the timeout tests stay fast.
-     */
-    public static class ShortTimeout implements QuarkusTestProfile {
-
-        @Override
-        public Map<String, String> getConfigOverrides() {
-            return Map.of("acme.llm.timeout", "300ms", "acme.llm.call-timeout", "1");
-        }
-    }
 
     @Inject
     EstimateExtractor extractor;

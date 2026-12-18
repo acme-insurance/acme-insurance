@@ -24,19 +24,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code GET /claims}: newest first, filtered by status, paged, with a page size of two.
  */
 @QuarkusTest
-@TestProfile(ClaimListTest.PageOfTwoProfile.class)
+@TestProfile(PageOfTwoProfile.class)
 class ClaimListTest {
-
-    /**
-     * The assessment doubles, with a list page size of two claims.
-     */
-    public static class PageOfTwoProfile extends AssessmentProfile {
-
-        @Override
-        public Map<String, String> getConfigOverrides() {
-            return Map.of("acme.claims.list-page-size", "2");
-        }
-    }
 
     private static final Instant START = Instant.parse("2026-01-01T00:00:00Z");
 

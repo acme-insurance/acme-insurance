@@ -210,6 +210,16 @@ public class ClaimPaymentWorkflow extends Flow {
     }
 
     /**
+     * Forgets the in-memory run of a claim, which leaves the instance in the state of one restored after a restart.
+     * For tests.
+     *
+     * @param claimId the claim whose run is forgotten
+     */
+    void forgetRun(UUID claimId) {
+        runs.remove(claimId);
+    }
+
+    /**
      * Returns once the listener of the instance is registered. The workflow engine gives no signal for it, so this
      * sends probe events of a claim that does not exist: the filter of the listener sees them, and marks the instance
      * as listening, only when the listener is registered. On timeout, the run is cancelled and forgotten.
@@ -294,12 +304,26 @@ public class ClaimPaymentWorkflow extends Flow {
         return answer;
     }
 
+    /**
+     * Tells whether a correction is for the claim stored in the input of an instance, so an instance restored after a
+     * restart is matched too.
+     *
+     * @param event the corrected IBAN of a claim
+     * @param workflow the instance that listens
+     * @return true when the input of the instance holds the claim of the event
+     */
+    boolean isForClaim(IbanCorrected event, cloud.openworkflow.sdk.impl.WorkflowContextData workflow) {
+        return Optional.ofNullable(workflow.instanceData().input())
+                .flatMap(input -> input.as(ClaimPaymentRequest.class))
+                .map(request -> request.claimId().equals(event.claimId()))
+                .orElse(false);
+    }
+
     private boolean isForInstance(IbanCorrected event, cloud.openworkflow.sdk.impl.WorkflowContextData workflow,
             cloud.openworkflow.sdk.impl.TaskContextData task) {
         // The filter runs only for a registered listener: it tells that the instance listens.
         runs.values().stream().filter(candidate -> candidate.instance().id().equals(workflow.instanceData().id()))
                 .forEach(candidate -> candidate.listening().set(true));
-        Run run = runs.get(event.claimId());
-        return run != null && run.instance().id().equals(workflow.instanceData().id());
+        return isForClaim(event, workflow);
     }
 }

@@ -46,6 +46,16 @@ public class StubUpstreams implements QuarkusTestResourceLifecycleManager {
      */
     public static final String MARIE_CLAIM_JSON = marieClaimJson();
 
+    /**
+     * The audit trail of Marie's claim as Claims serves it: entries from four actors.
+     */
+    public static final String MARIE_AUDIT_JSON = "["
+            + "{\"actor\":\"ClaimRouter\",\"action\":\"ROUTED\",\"details\":\"{\\\"route\\\":\\\"adjuster\\\"}\",\"recordedAt\":\"2026-11-02T10:00:03Z\"},"
+            + "{\"actor\":\"CoverageChecker\",\"action\":\"COVERAGE_CHECKED\",\"details\":\"{\\\"covered\\\":true}\",\"recordedAt\":\"2026-11-02T10:00:01Z\"},"
+            + "{\"actor\":\"FraudScorer\",\"action\":\"FRAUD_SCORED\",\"details\":\"{\\\"level\\\":\\\"MEDIUM\\\"}\",\"recordedAt\":\"2026-11-02T10:00:02Z\"},"
+            + "{\"actor\":\"DamageAssessor\",\"action\":\"DAMAGE_ASSESSED\",\"details\":\"<b>not html</b>\",\"recordedAt\":\"2026-11-02T10:00:00Z\"}"
+            + "]";
+
     private static String marieClaimJson() {
         var estimate = new EstimateStep("Garage Dupont", "AB-123-CD",
                 List.of(new EstimateStep.LineItem("Bumper", new BigDecimal("1900.00")),
@@ -91,7 +101,8 @@ public class StubUpstreams implements QuarkusTestResourceLifecycleManager {
                 }
                 boolean marie = app.equals("claims") && path.equals("/claims/" + MARIE_CLAIM_ID);
                 boolean missing = path.endsWith("/missing") || path.equals("/claims/" + UNKNOWN_CLAIM_ID);
-                String body = marie ? MARIE_CLAIM_JSON : missing
+                boolean audit = app.equals("claims") && path.equals("/claims/" + MARIE_CLAIM_ID + "/audit");
+                String body = audit ? MARIE_AUDIT_JSON : marie ? MARIE_CLAIM_JSON : missing
                         ? "{\"error\":\"not here\"}"
                         : "{\"app\":\"" + app + "\",\"path\":\"" + path + "\",\"query\":\"" + (query == null ? "" : query) + "\"}";
                 byte[] bytes = body.getBytes(StandardCharsets.UTF_8);

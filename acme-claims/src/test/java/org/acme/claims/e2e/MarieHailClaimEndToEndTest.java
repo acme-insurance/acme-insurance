@@ -162,9 +162,8 @@ class MarieHailClaimEndToEndTest {
                 .then().statusCode(200);
 
         assertApprovedOrPaid(read(id).status());
-        await().atMost(Duration.ofSeconds(60)).untilAsserted(
-                () -> assertThat(KafkaTopic.recordsWithKey("claim-approved", id.toString())).isNotEmpty());
-        List<ConsumerRecord<String, String>> messages = KafkaTopic.recordsWithKey("claim-approved", id.toString());
+        List<ConsumerRecord<String, String>> messages = await().atMost(Duration.ofSeconds(60))
+                .until(() -> KafkaTopic.recordsWithKey("claim-approved", id.toString()), records -> !records.isEmpty());
         assertThat(messages).hasSize(1);
         ClaimApproved event = mapper.readValue(messages.getFirst().value(), ClaimApproved.class);
         assertThat(event.amount()).isEqualByComparingTo("4800.00");

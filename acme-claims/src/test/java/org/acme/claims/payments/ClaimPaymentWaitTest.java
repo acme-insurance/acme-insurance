@@ -79,6 +79,21 @@ class ClaimPaymentWaitTest {
     }
 
     @Test
+    void ac1ARestoredInstanceLeavesTheWaitOnTheCorrectionOfItsClaim() {
+        UUID claimId = rejectedClaim();
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(
+                () -> assertThat(workflow.waitingInstance(claimId)).isPresent());
+        WorkflowInstance instance = workflow.waitingInstance(claimId).orElseThrow();
+        workflow.forgetRun(claimId);
+        assertThat(workflow.waitingInstance(claimId)).as("no in-memory run, as after a restart").isEmpty();
+
+        ibanCorrected.publish(new IbanCorrected(claimId, "DE89370400440532013000"));
+
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(instance.completedAt()).isNotNull());
+        assertThat(ClaimPaymentWorkflowTest.statusOf(claimId)).isEqualTo(ClaimStatus.PAYMENT_REJECTED);
+    }
+
+    @Test
     void ac5ADuplicateMessageStartsNoSecondInstanceAndNoSecondPayment() {
         UUID claimId = ClaimPaymentWorkflowTest.approvedClaim();
         String outboxId = UUID.randomUUID().toString();

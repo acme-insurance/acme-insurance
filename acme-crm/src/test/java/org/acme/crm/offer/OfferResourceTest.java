@@ -135,6 +135,17 @@ class OfferResourceTest {
     }
 
     @Test
+    void unknownStatusIsNotEchoedAndAllowedValuesAreListed() {
+        String body = given().queryParam("status", "FOOBAR").when().get("/offers")
+                .then().statusCode(400).extract().asString();
+
+        assertThat(body).doesNotContain("FOOBAR");
+        for (HailOfferStatus allowed : HailOfferStatus.values()) {
+            assertThat(body).contains(allowed.name());
+        }
+    }
+
+    @Test
     void unknownOfferAnswers404() {
         decide(Long.MAX_VALUE, "APPROVED", "Sam Rep", "Fits Marie").then().statusCode(404);
     }

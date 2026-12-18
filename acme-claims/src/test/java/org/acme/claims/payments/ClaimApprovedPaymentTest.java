@@ -52,9 +52,9 @@ class ClaimApprovedPaymentTest {
             assertThat(payments.paymentsOf(claimId)).hasSize(1);
             assertThat(payments.paymentsOf(later)).hasSize(1);
         });
-        // Give the duplicate time to be consumed, then check again.
-        await().during(Duration.ofSeconds(3)).atMost(Duration.ofSeconds(10))
-                .untilAsserted(() -> assertThat(payments.paymentsOf(claimId)).hasSize(1));
+        // Once every message is consumed, the duplicate has been handled: check again.
+        ClaimApprovedOffsets.awaitAllAcknowledged();
+        assertThat(payments.paymentsOf(claimId)).hasSize(1);
     }
 
     @Test
@@ -64,7 +64,8 @@ class ClaimApprovedPaymentTest {
         ClaimApprovedMessages.publish(claimId, ClaimApprovedMessages.marie(claimId), UUID.randomUUID().toString());
         ClaimApprovedMessages.publish(claimId, ClaimApprovedMessages.marie(claimId), UUID.randomUUID().toString());
 
-        await().during(Duration.ofSeconds(5)).atMost(Duration.ofSeconds(30))
-                .untilAsserted(() -> assertThat(payments.paymentsOf(claimId)).hasSize(1));
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(payments.paymentsOf(claimId)).hasSize(1));
+        ClaimApprovedOffsets.awaitAllAcknowledged();
+        assertThat(payments.paymentsOf(claimId)).hasSize(1);
     }
 }
