@@ -9,7 +9,10 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -38,7 +41,10 @@ public class OfferResource {
         try {
             parsed = HailOfferStatus.valueOf(status);
         } catch (IllegalArgumentException e) {
-            throw new BadRequestException("Unknown status: " + status);
+            throw new BadRequestException(Response.status(Response.Status.BAD_REQUEST)
+                    .type(MediaType.TEXT_PLAIN)
+                    .entity("Unknown status, allowed values: " + Arrays.toString(HailOfferStatus.values()))
+                    .build());
         }
         return decider.list(parsed);
     }
