@@ -25,4 +25,15 @@ class RippleBundleTest {
 
         assertThat(bundle).contains("customElements.define(\"acme-ripple\"");
     }
+
+    @Test
+    void ac4_theBundleAsksCrmForTheTasksOfTheClaim() {
+        String html = given().when().get("/").then().statusCode(200).extract().asString();
+        Matcher script = SCRIPT_SRC.matcher(html);
+        assertThat(script.find()).as("a script tag in the page").isTrue();
+
+        String bundle = given().when().get(script.group(1)).then().statusCode(200).extract().asString();
+
+        assertThat(bundle).contains("retention-tasks?claimId=").doesNotContain("task.claimId ===");
+    }
 }
