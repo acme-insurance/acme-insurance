@@ -64,7 +64,7 @@ export class AcmeClaimView extends LitElement {
 
   async #load() {
     try {
-      const response = await fetch(`/api/claims/${encodeURIComponent(this.claimId)}`);
+      const response = await fetch(`/api/claims/claims/${encodeURIComponent(this.claimId)}`);
       if (response.status === 404) {
         this.notFound = true;
         return;

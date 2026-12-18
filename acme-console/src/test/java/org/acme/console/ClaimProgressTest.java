@@ -17,7 +17,7 @@ class ClaimProgressTest {
 
     @Test
     void returnsTheFiveStepsAndTheirRationalesUnchanged() {
-        String body = given().when().get("/api/claims/" + StubUpstreams.MARIE_CLAIM_ID)
+        String body = given().when().get("/api/claims/claims/" + StubUpstreams.MARIE_CLAIM_ID)
                 .then().statusCode(200).extract().asString();
 
         assertThat(body).isEqualTo(StubUpstreams.MARIE_CLAIM_JSON);
@@ -35,7 +35,7 @@ class ClaimProgressTest {
 
     @Test
     void answers404WhenClaimsDoesNotKnowTheClaim() {
-        given().when().get("/api/claims/" + StubUpstreams.UNKNOWN_CLAIM_ID).then().statusCode(404);
+        given().when().get("/api/claims/claims/" + StubUpstreams.UNKNOWN_CLAIM_ID).then().statusCode(404);
     }
 
     @Test

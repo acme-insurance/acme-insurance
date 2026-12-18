@@ -18,6 +18,6 @@ class ClaimPaymentWorkflowRunRecordTest {
 
         assertThat(run.getRecordComponents()).extracting(RecordComponent::getName).doesNotContain("cancelled");
         assertThat(Arrays.stream(run.getRecordComponents()).map(RecordComponent::getName))
-                .containsExactly("id", "instance", "settled", "waiting", "thread");
+                .containsExactly("id", "instance", "settled", "waiting", "thread", "listening");
     }
 }

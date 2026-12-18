@@ -41,17 +41,37 @@ export class AcmeAppShell extends LitElement {
     `,
   ];
 
-  static properties = { claimId: { state: true } };
+  static properties = {
+    _hash: { state: true },
+  };
 
   constructor() {
     super();
-    this.#route();
-    window.addEventListener('hashchange', () => this.#route());
+    this._hash = window.location.hash;
+    this._onHashChange = () => {
+      this._hash = window.location.hash;
+    };
   }
 
-  #route() {
-    const match = /^#\/claim\/([^/]+)$/.exec(window.location.hash);
-    this.claimId = match ? decodeURIComponent(match[1]) : undefined;
+  connectedCallback() {
+    super.connectedCallback();
+    window.addEventListener('hashchange', this._onHashChange);
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    window.removeEventListener('hashchange', this._onHashChange);
+  }
+
+  _screen() {
+    const ripple = /^#\/claim\/([^/]+)\/ripple$/.exec(this._hash);
+    if (ripple) {
+      return html`<acme-ripple claim-id=${ripple[1]}></acme-ripple>`;
+    }
+    const claim = /^#\/claim\/([^/]+)$/.exec(this._hash);
+    return claim
+      ? html`<acme-claim-view .claimId=${decodeURIComponent(claim[1])}></acme-claim-view>`
+      : html`<slot></slot>`;
   }
 
   render() {
@@ -69,9 +89,7 @@ export class AcmeAppShell extends LitElement {
           )}
         </nav>
       </header>
-      <main>
-        ${this.claimId ? html`<acme-claim-view .claimId=${this.claimId}></acme-claim-view>` : html`<slot></slot>`}
-      </main>
+      <main>${this._screen()}</main>
     `;
   }
 }
