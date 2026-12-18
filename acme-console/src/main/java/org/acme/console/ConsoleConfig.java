@@ -29,4 +29,9 @@ public interface ConsoleConfig {
      * Connect and read timeout of a forwarded call.
      */
     Duration timeout();
+
+    /**
+     * How often the page polls the status of a claim that is being assessed.
+     */
+    Duration pollInterval();
 }
