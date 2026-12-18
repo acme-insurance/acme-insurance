@@ -119,8 +119,8 @@ export class AcmeRipple extends LitElement {
     if (!interactions.length) {
       return null;
     }
-    const tasks = await getJson('/api/crm/retention-tasks');
-    return { interactions, tasks: tasks.filter((task) => task.claimId === this.claimId) };
+    const tasks = await getJson(`/api/crm/retention-tasks?claimId=${encodeURIComponent(this.claimId)}`);
+    return { interactions, tasks };
   }
 
   _waiting() {

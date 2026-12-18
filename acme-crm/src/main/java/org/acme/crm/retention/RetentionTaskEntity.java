@@ -45,6 +45,16 @@ public class RetentionTaskEntity extends PanacheEntity {
     }
 
     /**
+     * Lists the open tasks of a claim, oldest first.
+     *
+     * @param claimId the claim id
+     * @return the open tasks of the claim, empty if there is none
+     */
+    public static List<RetentionTaskEntity> listOpenByClaimId(UUID claimId) {
+        return list("status = ?1 and claimId = ?2 order by createdAt, id", RetentionTaskStatus.OPEN, claimId);
+    }
+
+    /**
      * Tells whether a task exists for a claim.
      *
      * @param claimId the claim id
