@@ -1,0 +1,32 @@
+package org.acme.console;
+
+import io.smallrye.config.ConfigMapping;
+import java.net.URI;
+import java.time.Duration;
+
+/**
+ * Where the console forwards calls to, and how long it waits for an answer.
+ */
+@ConfigMapping(prefix = "acme.console")
+public interface ConsoleConfig {
+
+    /**
+     * Base URL of the Claims application.
+     */
+    URI claimsUrl();
+
+    /**
+     * Base URL of the Pricing application.
+     */
+    URI pricingUrl();
+
+    /**
+     * Base URL of the CRM application.
+     */
+    URI crmUrl();
+
+    /**
+     * Connect and read timeout of a forwarded call.
+     */
+    Duration timeout();
+}
