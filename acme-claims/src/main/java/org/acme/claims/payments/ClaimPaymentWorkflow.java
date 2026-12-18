@@ -294,6 +294,18 @@ public class ClaimPaymentWorkflow extends Flow {
         return answer;
     }
 
+    /**
+     * Tells whether a correction is for the claim stored in the input of an instance, so an instance restored after a
+     * restart is matched too.
+     *
+     * @param event the corrected IBAN of a claim
+     * @param workflow the instance that listens
+     * @return true when the input of the instance holds the claim of the event
+     */
+    boolean isForClaim(IbanCorrected event, cloud.openworkflow.sdk.impl.WorkflowContextData workflow) {
+        throw new UnsupportedOperationException();
+    }
+
     private boolean isForInstance(IbanCorrected event, cloud.openworkflow.sdk.impl.WorkflowContextData workflow,
             cloud.openworkflow.sdk.impl.TaskContextData task) {
         // The filter runs only for a registered listener: it tells that the instance listens.
