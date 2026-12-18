@@ -99,7 +99,7 @@ export class AcmeRipple extends LitElement {
   }
 
   async _loadPayments() {
-    const payments = await getJson(`/api/claims/${this.claimId}/payments`);
+    const payments = await getJson(`/api/claims/claims/${this.claimId}/payments`);
     return payments.length ? payments : null;
   }
 
