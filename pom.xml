@@ -28,6 +28,7 @@
         <quarkus-langchain4j.version>2.0.0</quarkus-langchain4j.version>
         <quarkus-flow.version>2.0.0-CR1</quarkus-flow.version>
         <quarkus-messaging-outbox.version>0.2.0</quarkus-messaging-outbox.version>
+        <testcontainers.version>2.0.5</testcontainers.version>
         <quarkus-web-bundler.version>4.0.0</quarkus-web-bundler.version>
         <archunit.version>1.4.1</archunit.version>
         <enforcer-plugin.version>3.6.2</enforcer-plugin.version>
@@ -68,6 +69,13 @@
                 <groupId>io.quarkiverse.flow</groupId>
                 <artifactId>quarkus-flow-bom</artifactId>
                 <version>${quarkus-flow.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.testcontainers</groupId>
+                <artifactId>testcontainers-bom</artifactId>
+                <version>${testcontainers.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>

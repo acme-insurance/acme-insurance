@@ -26,7 +26,7 @@ class RippleProxyTest {
 
     @Test
     void returnsThePaymentTheLossAndTheInteractionOfAClaimUnchanged() {
-        String payments = given().when().get("/api/claims/" + CLAIM_ID + "/payments")
+        String payments = given().when().get("/api/claims/claims/" + CLAIM_ID + "/payments")
                 .then().statusCode(200).extract().asString();
         String losses = given().when().get("/api/pricing/claims/" + CLAIM_ID + "/losses")
                 .then().statusCode(200).extract().asString();
