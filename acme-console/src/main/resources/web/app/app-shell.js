@@ -64,7 +64,17 @@ export class AcmeAppShell extends LitElement {
 
   _screen() {
     const ripple = /^#\/claim\/([^/]+)\/ripple$/.exec(this._hash);
-    return ripple ? html`<acme-ripple claim-id=${ripple[1]}></acme-ripple>` : html`<slot></slot>`;
+    if (ripple) {
+      return html`<acme-ripple claim-id=${ripple[1]}></acme-ripple>`;
+    }
+    const decide = /^#\/adjuster\/([^/]+)$/.exec(this._hash);
+    if (decide) {
+      return html`<acme-decision-form claim-id=${decide[1]}></acme-decision-form>`;
+    }
+    if (this._hash === '#/adjuster') {
+      return html`<acme-adjuster-inbox></acme-adjuster-inbox>`;
+    }
+    return html`<slot></slot>`;
   }
 
   render() {
