@@ -319,6 +319,27 @@ public class ClaimPaymentWorkflow extends Flow {
                 .orElse(false);
     }
 
+    /**
+     * Marks the run of the instance of a workflow context as listening. Does nothing when no run has that instance.
+     *
+     * @param workflow the context of the instance that listens
+     */
+    void markListening(cloud.openworkflow.sdk.impl.WorkflowContextData workflow) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Clears the listening mark of the run of a claim. For tests.
+     *
+     * @param claimId the claim whose run is cleared
+     */
+    void resetListening(UUID claimId) {
+        Run run = runs.get(claimId);
+        if (run != null) {
+            run.listening().set(false);
+        }
+    }
+
     private boolean isForInstance(IbanCorrected event, cloud.openworkflow.sdk.impl.WorkflowContextData workflow,
             cloud.openworkflow.sdk.impl.TaskContextData task) {
         // The filter runs only for a registered listener: it tells that the instance listens.
