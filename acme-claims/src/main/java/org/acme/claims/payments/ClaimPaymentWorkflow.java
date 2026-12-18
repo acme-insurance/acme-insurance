@@ -12,6 +12,8 @@ import org.jboss.logging.Logger;
 import tools.jackson.databind.ObjectMapper;
 
 import java.net.URI;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
@@ -44,14 +46,17 @@ public class ClaimPaymentWorkflow extends Flow {
     private static final Logger LOG = Logger.getLogger(ClaimPaymentWorkflow.class);
 
     static final String IBAN_CORRECTED_TYPE = "org.acme.claims.iban-corrected";
+    private static final String PROBE_IBAN = "probe";
+    private static final Duration LISTENER_TIMEOUT = Duration.ofSeconds(10);
+    private static final Duration PROBE_INTERVAL = Duration.ofMillis(5);
     private static final URI EVENT_SOURCE = URI.create("urn:acme:claims:payments");
 
     /**
      * An instance in progress. {@code settled} completes when the instance ends, fails or starts to wait for the
-     * correction, whichever comes first.
+     * correction, whichever comes first. {@code listening} is set once the listener of the correction is registered.
      */
     private record Run(UUID id, WorkflowInstance instance, CompletableFuture<Void> settled, AtomicBoolean waiting,
-            AtomicReference<Thread> thread) {
+            AtomicReference<Thread> thread, AtomicBoolean listening) {
     }
 
     /**
@@ -93,7 +98,7 @@ public class ClaimPaymentWorkflow extends Flow {
         CompletableFuture<Void> settled = new CompletableFuture<>();
         UUID runId = UUID.randomUUID();
         Run run = new Run(runId, instance(request.withRunId(runId)), settled, new AtomicBoolean(),
-                new AtomicReference<>());
+                new AtomicReference<>(), new AtomicBoolean());
         if (runs.putIfAbsent(request.claimId(), run) != null) {
             return;
         }
@@ -118,6 +123,9 @@ public class ClaimPaymentWorkflow extends Flow {
         });
         try {
             settled.get(config.settleTimeout().toMillis(), TimeUnit.MILLISECONDS);
+            if (run.waiting().get()) {
+                awaitListening(request.claimId(), run);
+            }
         } catch (TimeoutException e) {
             cancel(request.claimId(), run);
             throw new IllegalStateException("Payment workflow of claim " + request.claimId() + " did not settle within "
@@ -191,6 +199,41 @@ public class ClaimPaymentWorkflow extends Flow {
     }
 
     /**
+     * Tells whether the instance of a claim listens for a corrected IBAN.
+     *
+     * @param claimId the claim to pay
+     * @return true when an instance of the claim has registered its listener
+     */
+    boolean listening(UUID claimId) {
+        Run run = runs.get(claimId);
+        return run != null && run.listening().get();
+    }
+
+    /**
+     * Returns once the listener of the instance is registered. The workflow engine gives no signal for it, so this
+     * sends probe events of a claim that does not exist: the filter of the listener sees them, and marks the instance
+     * as listening, only when the listener is registered. On timeout, the run is cancelled and forgotten.
+     */
+    private void awaitListening(UUID claimId, Run run) {
+        Instant deadline = Instant.now().plus(LISTENER_TIMEOUT);
+        while (!run.listening().get()) {
+            if (Instant.now().isAfter(deadline)) {
+                cancel(claimId, run);
+                throw new IllegalStateException("The payment workflow does not listen for a corrected IBAN");
+            }
+            publish(new IbanCorrected(UUID.randomUUID(), PROBE_IBAN));
+            if (!run.listening().get()) {
+                try {
+                    Thread.sleep(PROBE_INTERVAL);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Interrupted while waiting for the listener", e);
+                }
+            }
+        }
+    }
+
+    /**
      * Hands a correction to the instance that waits for it, and logs a debug line with the claim id when none waits.
      *
      * @param event the corrected IBAN of a claim
@@ -199,6 +242,10 @@ public class ClaimPaymentWorkflow extends Flow {
         if (waitingInstance(event.claimId()).isEmpty()) {
             LOG.debugf("No instance waits for the corrected IBAN of claim %s", event.claimId());
         }
+        publish(event);
+    }
+
+    private void publish(IbanCorrected event) {
         CloudEvent cloudEvent = CloudEventBuilder.v1().withId(UUID.randomUUID().toString())
                 .withType(IBAN_CORRECTED_TYPE).withSource(EVENT_SOURCE)
                 .withData("application/json", mapper.writeValueAsBytes(event)).build();
@@ -243,6 +290,9 @@ public class ClaimPaymentWorkflow extends Flow {
 
     private boolean isForInstance(IbanCorrected event, cloud.openworkflow.sdk.impl.WorkflowContextData workflow,
             cloud.openworkflow.sdk.impl.TaskContextData task) {
+        // The filter runs only for a registered listener: it tells that the instance listens.
+        runs.values().stream().filter(candidate -> candidate.instance().id().equals(workflow.instanceData().id()))
+                .forEach(candidate -> candidate.listening().set(true));
         Run run = runs.get(event.claimId());
         return run != null && run.instance().id().equals(workflow.instanceData().id());
     }
