@@ -1,6 +1,9 @@
 import { LitElement, html, css } from 'lit';
-import { sectionLabel } from './styles.js';
+import { sectionLabel, pillButton } from './styles.js';
 import './acme-claim-view.js';
+import './acme-platform-note.js';
+
+const TOGGLE_KEY = 'acme.showPlatform';
 
 const STEPS = ['File a claim', 'Assessment', 'Adjuster review', 'Payment', 'The ripple'];
 
@@ -10,6 +13,7 @@ const STEPS = ['File a claim', 'Assessment', 'Adjuster review', 'Payment', 'The 
 export class AcmeAppShell extends LitElement {
   static styles = [
     sectionLabel,
+    pillButton,
     css`
       :host {
         display: block;
@@ -33,6 +37,17 @@ export class AcmeAppShell extends LitElement {
         font-size: 1.25rem;
         color: var(--ink);
       }
+      .toggle {
+        margin-left: auto;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1.5rem;
+      }
+      .layout.with-note {
+        grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+      }
       main {
         max-width: var(--w-max);
         margin: 0 auto;
@@ -43,11 +58,13 @@ export class AcmeAppShell extends LitElement {
 
   static properties = {
     _hash: { state: true },
+    _showPlatform: { state: true },
   };
 
   constructor() {
     super();
     this._hash = window.location.hash;
+    this._showPlatform = window.localStorage.getItem(TOGGLE_KEY) === 'true';
     this._onHashChange = () => {
       this._hash = window.location.hash;
     };
@@ -61,6 +78,18 @@ export class AcmeAppShell extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     window.removeEventListener('hashchange', this._onHashChange);
+  }
+
+  _togglePlatform() {
+    this._showPlatform = !this._showPlatform;
+    window.localStorage.setItem(TOGGLE_KEY, String(this._showPlatform));
+  }
+
+  _note() {
+    const claim = /^#\/claim\/([^/]+)(?:\/ripple)?$/.exec(this._hash);
+    return this._showPlatform && claim
+      ? html`<acme-platform-note .claimId=${decodeURIComponent(claim[1])}></acme-platform-note>`
+      : '';
   }
 
   _screen() {
@@ -87,9 +116,14 @@ export class AcmeAppShell extends LitElement {
               </span>
             `,
           )}
+          <button class="pill-button toggle" aria-pressed=${this._showPlatform ? 'true' : 'false'}
+            @click=${this._togglePlatform}>Show the platform</button>
         </nav>
       </header>
-      <main>${this._screen()}</main>
+      <div class="layout ${this._showPlatform ? 'with-note' : ''}">
+        <main>${this._screen()}</main>
+        ${this._note()}
+      </div>
     `;
   }
 }
