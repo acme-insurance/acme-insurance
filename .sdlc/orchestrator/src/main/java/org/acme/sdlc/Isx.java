@@ -37,8 +37,11 @@ public class Isx {
             // The instance is the sandbox, so the agent runs without permission prompts.
             // Testcontainers' Ryuk reaper cannot start under incus (/dev/.incus-mounts: permission denied);
             // the instance is destroyed after the run, so nothing is left to reap.
+            // A command moved to the background is killed when the agent ends its turn, and the run then has no result:
+            // keep commands in the foreground, for up to 50 minutes (under the default sdlc.stage-timeout).
             var out = shell.run(config.stageTimeout(), null, List.of("isx", "exec", name, "--", "bash", "-lc",
-                    "export TESTCONTAINERS_RYUK_DISABLED=true && git pull -q --ff-only"
+                    "export TESTCONTAINERS_RYUK_DISABLED=true CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1"
+                            + " BASH_DEFAULT_TIMEOUT_MS=3000000 BASH_MAX_TIMEOUT_MS=3000000 && git pull -q --ff-only"
                             + " && claude -p '/sdlc-%s %d' --output-format stream-json --verbose --dangerously-skip-permissions"
                             .formatted(stage, number)));
             var raw = keep(name, out);
