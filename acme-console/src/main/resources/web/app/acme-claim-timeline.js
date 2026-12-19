@@ -39,11 +39,15 @@ export class AcmeClaimTimeline extends LitElement {
       border-radius: 50%;
       background: var(--accent);
       box-shadow: 0 0 .6rem var(--accent);
-      animation: glow 1.2s ease-in-out infinite alternate;
     }
-    @keyframes glow {
-      from { opacity: .3; }
-      to { opacity: 1; }
+    @media (prefers-reduced-motion: no-preference) {
+      .dot {
+        animation: glow 1.2s ease-in-out infinite alternate;
+      }
+      @keyframes glow {
+        from { opacity: .3; }
+        to { opacity: 1; }
+      }
     }
   `;
 
