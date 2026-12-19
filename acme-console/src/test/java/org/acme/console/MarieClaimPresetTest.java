@@ -62,6 +62,17 @@ class MarieClaimPresetTest {
     }
 
     @Test
+    void consoleForwardsThePresetWhenAnotherTestAlreadyPostedAClaim() throws IOException {
+        String preset = new String(preset().readAllBytes());
+        given().contentType("application/json").body(preset).when().post("/api/claims/claims").then().statusCode(201);
+        ClaimsRegistrationStub.reset();
+
+        given().contentType("application/json").body(preset).when().post("/api/claims/claims").then().statusCode(201);
+
+        assertThat(ClaimsRegistrationStub.RECEIVED).hasSize(1);
+    }
+
+    @Test
     void presetHoldsNoFieldOutsideTheClaimRegistrationRequest() throws IOException {
         JsonNode node = mapper.readTree(preset());
         Set<String> allowed = Arrays.stream(ClaimRegistrationRequest.class.getRecordComponents())
