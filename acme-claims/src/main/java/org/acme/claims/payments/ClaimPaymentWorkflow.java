@@ -31,13 +31,14 @@ import java.util.concurrent.atomic.AtomicReference;
 import static io.quarkiverse.flow.dsl.FlowDSL.consumed;
 import static io.quarkiverse.flow.dsl.FlowDSL.function;
 import static io.quarkiverse.flow.dsl.FlowDSL.listen;
+import static io.quarkiverse.flow.dsl.FlowDSL.withContext;
 import static io.quarkiverse.flow.dsl.FlowDSL.toOne;
 import static io.quarkiverse.flow.dsl.FlowWorkflowBuilder.workflow;
 
 /**
  * The payment of an approved claim (ADR 0010): ask the bank to pay, then record its answer on the claim. When the bank
- * rejects the payment, the instance waits for an {@link IbanCorrected} event of its claim and then ends; paying again
- * is a later step. The steps are written by developers, no model chooses them. The state of the workflow is persisted
+ * rejects the payment, the instance waits for an {@link IbanCorrected} event of its claim. When the claim was reopened
+ * ({@code APPROVED} again), the instance pays again and records the answer. The steps are written by developers, no model chooses them. The state of the workflow is persisted
  * with the JPA provider of Quarkus Flow in the database of Claims, so a waiting instance survives a restart.
  */
 @ApplicationScoped
@@ -259,11 +260,16 @@ public class ClaimPaymentWorkflow extends Flow {
     }
 
     /**
-     * Hands a correction to the instance that waits for it, and logs a debug line with the claim id when none waits.
+     * Hands a correction to the instance that waits for it, after the instance registered its listener, and logs a debug line with the claim id when none waits.
      *
      * @param event the corrected IBAN of a claim
      */
     void deliver(IbanCorrected event) {
+        Run run = runs.get(event.claimId());
+        if (run != null && run.waiting().get() && !run.listening().get()) {
+            // The claim is already PAYMENT_REJECTED while the listener registers: wait for it, or the event is lost.
+            awaitListening(event.claimId(), run);
+        }
         if (waitingInstance(event.claimId()).isEmpty()) {
             LOG.debugf("No instance waits for the corrected IBAN of claim %s", event.claimId());
         }
@@ -271,9 +277,12 @@ public class ClaimPaymentWorkflow extends Flow {
     }
 
     private void publish(IbanCorrected event) {
+        // The IBAN stays out of the workflow event: the engine logs and persists event data, and the bank does not
+        // check the IBAN.
+        IbanCorrected withoutIban = new IbanCorrected(event.claimId(), null);
         CloudEvent cloudEvent = CloudEventBuilder.v1().withId(UUID.randomUUID().toString())
                 .withType(IBAN_CORRECTED_TYPE).withSource(EVENT_SOURCE)
-                .withData("application/json", mapper.writeValueAsBytes(event)).build();
+                .withData("application/json", mapper.writeValueAsBytes(withoutIban)).build();
         definition().application().eventPublishers().forEach(publisher -> publisher.publish(cloudEvent));
     }
 
@@ -287,7 +296,9 @@ public class ClaimPaymentWorkflow extends Flow {
                                 .when(PaymentAnswer::rejected, PaymentAnswer.class),
                         listen("wait-for-correction",
                                 toOne(consumed(IBAN_CORRECTED_TYPE).dataAs(IbanCorrected.class, this::isForInstance)))
-                                .when(PaymentAnswer::rejected, PaymentAnswer.class))
+                                .when(PaymentAnswer::rejected, PaymentAnswer.class),
+                        withContext("pay-again", this::payAgain, Object.class, ClaimPaymentRequest.class),
+                        function("record-again", this::recordAgain, ClaimPaymentRequest.class))
                 .build();
     }
 
@@ -307,6 +318,27 @@ public class ClaimPaymentWorkflow extends Flow {
         checkNotCancelled(request);
         boolean rejected = recorder.record(request.claimId()).filter(ClaimStatus.PAYMENT_REJECTED::equals).isPresent();
         return new PaymentAnswer(request, rejected);
+    }
+
+    /**
+     * Pays again after a correction, when the claim was reopened. After a first payment that the bank accepted, or a
+     * correction signal that no request reopened, the claim is not {@code APPROVED} and nothing is paid. The request
+     * is read from the input of the instance, because the step follows the wait.
+     */
+    private ClaimPaymentRequest payAgain(Object ignored, cloud.openworkflow.sdk.impl.WorkflowContextData workflow) {
+        ClaimPaymentRequest request = workflow.instanceData().input().as(ClaimPaymentRequest.class).orElseThrow();
+        checkNotCancelled(request);
+        if (recorder.isApproved(request.claimId())) {
+            payments.pay(request.outboxId() + ":again", request.claimId(), request.policyNumber(), request.amount(),
+                    request.currency());
+        }
+        return request;
+    }
+
+    private ClaimPaymentRequest recordAgain(ClaimPaymentRequest request) {
+        checkNotCancelled(request);
+        recorder.record(request.claimId());
+        return request;
     }
 
     PaymentAnswer markWaiting(PaymentAnswer answer) {

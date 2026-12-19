@@ -16,7 +16,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * One payment recorded by the fake Payments. The claim id is unique: a claim is paid once.
+ * One payment recorded by the fake Payments. The claim id is unique: a claim is paid once. A payment that the bank
+ * rejected is updated when it is paid again.
  */
 @Entity
 @Table(name = "payment")
@@ -31,18 +32,18 @@ public class PaymentEntity extends PanacheEntity {
     @Column(nullable = false, updatable = false, length = 3)
     public String currency;
 
-    @Column(nullable = false, updatable = false)
+    @Column(nullable = false)
     public Instant recordedAt;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, updatable = false, length = 16)
+    @Column(nullable = false, length = 16)
     public PaymentStatus status;
 
     @Enumerated(EnumType.STRING)
-    @Column(updatable = false, length = 32)
+    @Column(length = 32)
     public RejectionReason rejectionReason;
 
-    @Column(nullable = false, updatable = false)
+    @Column(nullable = false)
     public int attempts;
 
     /**
