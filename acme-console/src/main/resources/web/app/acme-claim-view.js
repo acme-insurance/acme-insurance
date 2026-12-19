@@ -3,6 +3,9 @@ import './acme-claim-timeline.js';
 import './acme-proposal-card.js';
 
 const POLLED = ['REGISTERED', 'ASSESSING'];
+const DEFAULT_INTERVAL_MS = 2000;
+const MAX_DELAY_MS = 30000;
+const MAX_CONSECUTIVE_FAILURES = 4;
 const list = (items) => (items && items.length ? items.join(', ') : 'none');
 
 /**
@@ -30,7 +33,8 @@ export class AcmeClaimView extends LitElement {
   `;
 
   #timer;
-  #interval = 2000;
+  #interval = DEFAULT_INTERVAL_MS;
+  #failures = 0;
 
   connectedCallback() {
     super.connectedCallback();
@@ -54,6 +58,7 @@ export class AcmeClaimView extends LitElement {
     this.claim = undefined;
     this.notFound = false;
     this.error = undefined;
+    this.#failures = 0;
     try {
       const config = await (await fetch('/page-config')).json();
       this.#interval = config.pollIntervalMs;
@@ -85,6 +90,7 @@ export class AcmeClaimView extends LitElement {
       }
       this.claim = claim;
       this.error = undefined;
+      this.#failures = 0;
       if (POLLED.includes(claim.status)) {
         this.#timer = setTimeout(() => this.#load(claimId), this.#interval);
       }
@@ -93,7 +99,12 @@ export class AcmeClaimView extends LitElement {
         return;
       }
       this.error = e.message;
-      this.#timer = setTimeout(() => this.#load(claimId), this.#interval);
+      this.#failures += 1;
+      if (this.#failures > MAX_CONSECUTIVE_FAILURES) {
+        return;
+      }
+      const delay = Math.min(this.#interval * 2 ** this.#failures, MAX_DELAY_MS);
+      this.#timer = setTimeout(() => this.#load(claimId), delay);
     }
   }
 
