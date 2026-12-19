@@ -117,6 +117,7 @@ export class AcmeClaimView extends LitElement {
     }
     const { status, proposal, failure } = this.claim;
     return html`
+      ${this.error ? html`<p class="message">${this.error}</p>` : ''}
       <acme-claim-timeline .status=${status}></acme-claim-timeline>
       ${failure
         ? html`<p class="message">Assessment failed at step ${failure.step}: ${failure.reason}</p>`
