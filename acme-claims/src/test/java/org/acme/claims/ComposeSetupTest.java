@@ -54,7 +54,7 @@ class ComposeSetupTest {
         }
         assertThat(rawEnvironment(service("acme-claims"))).contains("OPENAI_API_KEY").doesNotContain("OPENAI_API_KEY=");
         assertThat(rawEnvironment(service("acme-crm"))).contains("OPENAI_API_KEY").doesNotContain("OPENAI_API_KEY=");
-        assertThat(environment(service("acme-pricing"))).doesNotContainKey("OPENAI_API_KEY");
+        assertThat(rawEnvironment(service("acme-pricing"))).contains("OPENAI_API_KEY").doesNotContain("OPENAI_API_KEY=");
     }
 
     @Test

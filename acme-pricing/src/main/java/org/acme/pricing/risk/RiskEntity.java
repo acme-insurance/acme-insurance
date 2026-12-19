@@ -44,7 +44,7 @@ public class RiskEntity extends PanacheEntity {
      * @return true when a risk is stored
      */
     public static boolean existsByClaimId(UUID claimId) {
-        throw new UnsupportedOperationException();
+        return count("claimId", claimId) > 0;
     }
 
     /**
@@ -54,15 +54,26 @@ public class RiskEntity extends PanacheEntity {
      * @return the latest risk, or empty when the policy has none
      */
     public static Optional<RiskEntity> findLatest(String policyNumber) {
-        throw new UnsupportedOperationException();
+        return find("policyNumber = ?1 order by assessedAt desc, id desc", policyNumber).firstResultOptional();
     }
 
     /**
-     * Stores this risk unless a risk is already stored for its claim. Must run inside a transaction.
+     * Stores this risk unless a risk is already stored for its claim. The insert is conflict-safe, so two deliveries
+     * of the same message never raise a constraint violation. Must run inside a transaction.
      *
      * @return true when the risk was stored, false when the claim already had one
      */
     public boolean insertIfAbsent() {
-        throw new UnsupportedOperationException();
+        int inserted = getEntityManager().createNativeQuery("""
+                insert into risk (id, claim_id, policynumber, level, rationale, assessedat)
+                values (nextval('risk_seq'), :claimId, :policyNumber, :level, :rationale, :assessedAt)
+                on conflict (claim_id) do nothing""")
+                .setParameter("claimId", claimId)
+                .setParameter("policyNumber", policyNumber)
+                .setParameter("level", level.name())
+                .setParameter("rationale", rationale)
+                .setParameter("assessedAt", assessedAt)
+                .executeUpdate();
+        return inserted > 0;
     }
 }

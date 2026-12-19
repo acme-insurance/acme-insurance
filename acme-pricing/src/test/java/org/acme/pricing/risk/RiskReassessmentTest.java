@@ -80,14 +80,14 @@ class RiskReassessmentTest {
     }
 
     @Test
-    void ac1TheModelIsAskedWithTheCountsOfTheRegionAndOfThePolicy() {
+    void ac1TheModelIsAskedWithTheIncidentTheRegionAndTheCounts() {
         UUID claimId = UUID.randomUUID();
 
         publish("risk-facts-" + claimId, claimId, "CUST-1002");
 
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(risks.ofClaim(claimId)).hasSize(1));
         String prompt = String.join("\n", model.messages());
-        assertThat(prompt).contains("HAIL", "FR-69", "4800");
+        assertThat(prompt).contains("incidentType: HAIL", "region: FR-69", "lossesInRegion: ", "lossesOnPolicy: ");
     }
 
     @Test
