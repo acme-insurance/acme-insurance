@@ -3,6 +3,7 @@ import { panel, pillButton, sectionLabel, tag } from './styles.js';
 import marie from './presets/marie.json';
 
 const INCIDENT_TYPES = ['HAIL'];
+const MAX_POLICY_NUMBER = 50;
 const MAX_DESCRIPTION = 2000;
 const MAX_DOCUMENTS = 10;
 
@@ -99,6 +100,9 @@ export class AcmeClaimForm extends LitElement {
 
   /** The limits of the Claims API, checked before anything is sent. */
   _problem() {
+    if (this._policyNumber.trim().length < 1 || this._policyNumber.length > MAX_POLICY_NUMBER) {
+      return `The policy number takes 1 to ${MAX_POLICY_NUMBER} characters.`;
+    }
     if (this._description.trim().length < 1 || this._description.length > MAX_DESCRIPTION) {
       return `The description takes 1 to ${MAX_DESCRIPTION} characters.`;
     }
