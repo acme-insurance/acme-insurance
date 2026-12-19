@@ -20,6 +20,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.IncidentType;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -39,6 +41,16 @@ class MarieClaimPresetTest {
 
     @Inject
     Validator validator;
+
+    @BeforeAll
+    static void anEarlierTestLeftAClaimBehind() {
+        ClaimsRegistrationStub.RECEIVED.add("{}");
+    }
+
+    @AfterEach
+    void everyTestLeavesAClaimBehind() {
+        ClaimsRegistrationStub.RECEIVED.add("{}");
+    }
 
     @BeforeEach
     void forgetClaimsPostedByOtherTests() {
@@ -71,9 +83,6 @@ class MarieClaimPresetTest {
     @Test
     void consoleForwardsThePresetWhenAnotherTestAlreadyPostedAClaim() throws IOException {
         String preset = presetText();
-        given().contentType("application/json").body(preset).when().post("/api/claims/claims").then().statusCode(201);
-        ClaimsRegistrationStub.reset();
-
         given().contentType("application/json").body(preset).when().post("/api/claims/claims").then().statusCode(201);
 
         assertThat(ClaimsRegistrationStub.RECEIVED).hasSize(1);
