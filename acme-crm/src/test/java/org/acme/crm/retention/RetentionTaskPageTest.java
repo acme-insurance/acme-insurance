@@ -8,6 +8,7 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,7 +36,7 @@ class RetentionTaskPageTest {
 
     @Test
     void ac4_listOpenIsTransactionalAndTheOpenHelperIsGone() throws NoSuchMethodException {
-        Method listOpen = RetentionTaskResource.class.getMethod("listOpen");
+        Method listOpen = RetentionTaskResource.class.getMethod("listOpen", UUID.class);
 
         assertThat(listOpen.isAnnotationPresent(Transactional.class)).isTrue();
         assertThat(Arrays.stream(RetentionTaskResource.class.getDeclaredMethods()).map(Method::getName))

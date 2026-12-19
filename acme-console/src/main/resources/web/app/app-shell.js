@@ -100,6 +100,13 @@ export class AcmeAppShell extends LitElement {
     if (ripple) {
       return html`<acme-ripple claim-id=${ripple[1]}></acme-ripple>`;
     }
+    const decide = /^#\/adjuster\/([^/]+)$/.exec(this._hash);
+    if (decide) {
+      return html`<acme-decision-form claim-id=${decide[1]}></acme-decision-form>`;
+    }
+    if (this._hash === '#/adjuster') {
+      return html`<acme-adjuster-inbox></acme-adjuster-inbox>`;
+    }
     const claim = /^#\/claim\/([^/]+)$/.exec(this._hash);
     return claim
       ? html`<acme-claim-view .claimId=${decodeURIComponent(claim[1])}></acme-claim-view>`
