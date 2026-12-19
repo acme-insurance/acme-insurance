@@ -30,13 +30,21 @@ public class IbanCorrectionService {
      * What became of a correction.
      */
     public enum Outcome {
-        /** The claim was reopened and the payment workflow was told. */
+        /**
+         * The claim was reopened and the payment workflow was told.
+         */
         ACCEPTED,
-        /** The IBAN failed the check. */
+        /**
+         * The IBAN failed the check.
+         */
         INVALID_IBAN,
-        /** No claim has this id. */
+        /**
+         * No claim has this id.
+         */
         UNKNOWN_CLAIM,
-        /** The claim is not {@code PAYMENT_REJECTED}, or another request took the correction first. */
+        /**
+         * The claim is not {@code PAYMENT_REJECTED}, or another request took the correction first.
+         */
         NOT_REJECTED
     }
 
