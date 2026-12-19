@@ -39,6 +39,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.Semaphore;
 
 /**
  * Assesses a registered claim without a person: reads the documents, extracts the estimate, assesses the photos,
@@ -91,11 +92,12 @@ public class ClaimAssessor {
     private final AuditLog auditLog;
     private final ObjectMapper mapper;
     private final Clock clock;
+    private final Semaphore slots;
 
     public ClaimAssessor(DocumentService documents, PolicyService policies, EstimateExtractor extractor,
             DamageAssessor damageAssessor, CoverageChecker coverageChecker, FraudScorer fraudScorer,
             CustomerViewer customerViewer, ClaimRouter router, RoutingConfig routingConfig, DecisionRecorder decisions,
-            AuditLog auditLog, ObjectMapper mapper, Clock clock) {
+            AuditLog auditLog, ObjectMapper mapper, Clock clock, AssessmentLimitConfig limit) {
         this.documents = documents;
         this.policies = policies;
         this.extractor = extractor;
@@ -109,15 +111,34 @@ public class ClaimAssessor {
         this.auditLog = auditLog;
         this.mapper = mapper;
         this.clock = clock;
+        this.slots = new Semaphore(limit.maxParallelAssessments(), true);
     }
 
     /**
      * Assesses a claim: {@code REGISTERED} to {@code ASSESSING}, then, once the proposal is built and routed,
      * to {@code AWAITING_ADJUSTER}, {@code APPROVED} (when the router gives no reason) or {@code ASSESSMENT_FAILED}. Does nothing when the claim is unknown or already taken.
      *
+     * Waits for a free slot first, at most {@code acme.claims.max-parallel-assessments} assessments run at the same
+     * time, and the claim stays {@code REGISTERED} while it waits. The slot is given back when the assessment ends.
+     *
      * @param claimId the id of the claim
      */
     public void assess(UUID claimId) {
+        try {
+            slots.acquire();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            LOG.infof("Claim %s stopped waiting for a slot", claimId);
+            return;
+        }
+        try {
+            assessInSlot(claimId);
+        } finally {
+            slots.release();
+        }
+    }
+
+    private void assessInSlot(UUID claimId) {
         Snapshot claim;
         try {
             claim = QuarkusTransaction.requiringNew().call(() -> start(claimId));

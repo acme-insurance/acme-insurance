@@ -53,13 +53,15 @@ class ParallelAssessmentLimitTest {
     private final CountDownLatch gate = new CountDownLatch(1);
 
     @BeforeEach
-    @AfterEach
-    void clean() {
-        gate.countDown();
-        await().until(() -> QuarkusTransaction.requiringNew().call(() ->
-                ClaimEntity.count("status", ClaimStatus.ASSESSING) == 0));
+    void reset() {
         estimates.reset();
-        QuarkusTransaction.requiringNew().run(() -> ClaimEntity.delete("status", ClaimStatus.REGISTERED));
+    }
+
+    @AfterEach
+    void drain() {
+        gate.countDown();
+        await().until(() -> count(ClaimStatus.ASSESSING) == 0 && count(ClaimStatus.REGISTERED) == 0);
+        estimates.reset();
     }
 
     private static UUID registered(Instant registeredAt) {
@@ -101,7 +103,7 @@ class ParallelAssessmentLimitTest {
 
         registerFive();
 
-        await().until(() -> estimates.calls() == 2);
+        await().untilAsserted(() -> assertThat(estimates.calls()).isEqualTo(2));
         assertThat(count(ClaimStatus.ASSESSING)).isEqualTo(2);
         assertThat(count(ClaimStatus.REGISTERED)).isEqualTo(3);
     }
@@ -110,7 +112,7 @@ class ParallelAssessmentLimitTest {
     void ac2AllEndAndNeverMoreThanTheLimitRanTogether() {
         estimates.waitFor(gate);
         List<UUID> ids = registerFive();
-        await().until(() -> estimates.calls() == 2);
+        await().untilAsserted(() -> assertThat(estimates.calls()).isEqualTo(2));
 
         gate.countDown();
 
@@ -140,7 +142,7 @@ class ParallelAssessmentLimitTest {
         UUID second = registered(Instant.now());
         registeredSignal.publish(new ClaimRegistered(first));
         registeredSignal.publish(new ClaimRegistered(second));
-        await().until(() -> estimates.calls() == 2);
+        await().untilAsserted(() -> assertThat(estimates.calls()).isEqualTo(2));
         UUID waiting = registered(Instant.now().minus(Duration.ofDays(1)));
         registeredSignal.publish(new ClaimRegistered(waiting));
         Thread recoveryRun = Thread.ofPlatform().start(recovery::recover);
