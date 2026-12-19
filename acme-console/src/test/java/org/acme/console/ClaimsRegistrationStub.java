@@ -25,7 +25,7 @@ public class ClaimsRegistrationStub implements QuarkusTestResourceLifecycleManag
      * Forgets the bodies received so far.
      */
     static void reset() {
-        throw new UnsupportedOperationException();
+        RECEIVED.clear();
     }
 
     private HttpServer server;

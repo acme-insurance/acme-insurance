@@ -11,6 +11,7 @@ import jakarta.inject.Inject;
 import jakarta.validation.Validator;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -19,6 +20,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.IncidentType;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -38,9 +40,14 @@ class MarieClaimPresetTest {
     @Inject
     Validator validator;
 
+    @BeforeEach
+    void forgetClaimsPostedByOtherTests() {
+        ClaimsRegistrationStub.reset();
+    }
+
     @Test
     void presetIsAValidHailClaimRequestWithTheFourDocuments() throws IOException {
-        ClaimRegistrationRequest request = mapper.readValue(preset(), ClaimRegistrationRequest.class);
+        ClaimRegistrationRequest request = mapper.readValue(presetText(), ClaimRegistrationRequest.class);
 
         assertThat(validator.validate(request)).isEmpty();
         assertThat(request.incidentType()).isEqualTo(IncidentType.HAIL);
@@ -50,7 +57,7 @@ class MarieClaimPresetTest {
 
     @Test
     void consoleForwardsThePresetToClaimsUnchangedAndReturnsTheClaimId() throws IOException {
-        String preset = new String(preset().readAllBytes());
+        String preset = presetText();
 
         String answer = given().contentType("application/json").body(preset)
                 .when().post("/api/claims/claims")
@@ -63,7 +70,7 @@ class MarieClaimPresetTest {
 
     @Test
     void consoleForwardsThePresetWhenAnotherTestAlreadyPostedAClaim() throws IOException {
-        String preset = new String(preset().readAllBytes());
+        String preset = presetText();
         given().contentType("application/json").body(preset).when().post("/api/claims/claims").then().statusCode(201);
         ClaimsRegistrationStub.reset();
 
@@ -74,7 +81,7 @@ class MarieClaimPresetTest {
 
     @Test
     void presetHoldsNoFieldOutsideTheClaimRegistrationRequest() throws IOException {
-        JsonNode node = mapper.readTree(preset());
+        JsonNode node = mapper.readTree(presetText());
         Set<String> allowed = Arrays.stream(ClaimRegistrationRequest.class.getRecordComponents())
                 .map(component -> component.getName()).collect(Collectors.toSet());
 
@@ -94,9 +101,10 @@ class MarieClaimPresetTest {
         assertThat(bundle).contains("customElements.define(\"acme-claim-form\"");
     }
 
-    private InputStream preset() {
-        InputStream stream = Thread.currentThread().getContextClassLoader().getResourceAsStream(PRESET);
-        assertThat(stream).as(PRESET + " on the classpath").isNotNull();
-        return stream;
+    private String presetText() throws IOException {
+        try (InputStream stream = Thread.currentThread().getContextClassLoader().getResourceAsStream(PRESET)) {
+            assertThat(stream).as(PRESET + " on the classpath").isNotNull();
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        }
     }
 }
