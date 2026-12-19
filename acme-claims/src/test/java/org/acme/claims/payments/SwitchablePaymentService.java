@@ -92,7 +92,17 @@ public class SwitchablePaymentService implements PaymentService {
      * not hold up the application's shutdown.
      */
     static void reset() {
-        throw new UnsupportedOperationException("not implemented");
+        mode = Mode.NORMAL;
+        ignoreInterrupt = false;
+        recordPayment = false;
+        release.countDown();
+        release = new CountDownLatch(1);
+        entered = new CountDownLatch(1);
+        interrupted = new CountDownLatch(1);
+        returned = new CountDownLatch(1);
+        thread = null;
+        lookups.set(0);
+        ATTEMPTS.clear();
     }
 
     /**
