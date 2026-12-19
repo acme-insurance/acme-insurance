@@ -31,6 +31,8 @@ public class StubEstimateExtractor implements EstimateExtractor {
             new BigDecimal("5100.00"), "EUR", true);
 
     private final AtomicInteger calls = new AtomicInteger();
+    private final AtomicInteger running = new AtomicInteger();
+    private final AtomicInteger peak = new AtomicInteger();
     private volatile RuntimeException failure;
     private volatile CountDownLatch gate;
     private volatile ExtractedEstimate answer = MARIE;
@@ -72,6 +74,15 @@ public class StubEstimateExtractor implements EstimateExtractor {
     }
 
     /**
+     * The most calls that ran at the same time since the last reset.
+     *
+     * @return the peak number of simultaneous calls
+     */
+    public int peak() {
+        return peak.get();
+    }
+
+    /**
      * Restores the default behaviour.
      */
     public void reset() {
@@ -79,11 +90,21 @@ public class StubEstimateExtractor implements EstimateExtractor {
         gate = null;
         answer = MARIE;
         calls.set(0);
+        peak.set(0);
     }
 
     @Override
     public ExtractedEstimate extract(UUID claimId, String estimateText) {
         calls.incrementAndGet();
+        peak.accumulateAndGet(running.incrementAndGet(), Math::max);
+        try {
+            return answer();
+        } finally {
+            running.decrementAndGet();
+        }
+    }
+
+    private ExtractedEstimate answer() {
         CountDownLatch waiting = gate;
         if (waiting != null) {
             try {
