@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * The steps of a timed-out payment workflow instance are cancelled, whatever thread runs them.
  */
 @QuarkusTest
-@TestProfile(StuckPaymentProfile.class)
+@TestProfile(SwitchablePaymentProfile.class)
 class ClaimPaymentWorkflowOtherThreadTest {
 
     @Inject
@@ -32,13 +32,14 @@ class ClaimPaymentWorkflowOtherThreadTest {
 
     @BeforeEach
     void reset() {
-        StuckPaymentService.reset();
+        SwitchablePaymentService.reset();
+        SwitchablePaymentService.mode = SwitchablePaymentService.Mode.HOLD;
     }
 
     @AfterAll
     static void releaseHeldPayments() {
         // A payment left waiting keeps its thread alive and delays the application's shutdown by 60 s.
-        StuckPaymentService.reset();
+        SwitchablePaymentService.reset();
     }
 
     private static ClaimPaymentRequest request(UUID claimId) {
@@ -53,9 +54,9 @@ class ClaimPaymentWorkflowOtherThreadTest {
     }
 
     private void timeOut(ClaimPaymentRequest request) throws InterruptedException {
-        StuckPaymentService.ignoreInterrupt = true;
+        SwitchablePaymentService.ignoreInterrupt = true;
         assertThatThrownBy(() -> workflow.run(request)).isInstanceOf(IllegalStateException.class);
-        assertThat(StuckPaymentService.interrupted.await(10, TimeUnit.SECONDS)).isTrue();
+        assertThat(SwitchablePaymentService.interrupted.await(10, TimeUnit.SECONDS)).isTrue();
     }
 
     private ClaimPaymentRequest cancelledRunOf(ClaimPaymentRequest request) {
@@ -71,7 +72,7 @@ class ClaimPaymentWorkflowOtherThreadTest {
         assertThatThrownBy(() -> onAnotherThread(() -> workflow.recordAnswer(cancelledRunOf(request))))
                 .isInstanceOf(ExecutionException.class).hasCauseInstanceOf(CancellationException.class);
 
-        assertThat(StuckPaymentService.lookups).hasValue(0);
+        assertThat(SwitchablePaymentService.lookups).hasValue(0);
         assertThat(ClaimPaymentWorkflowTest.statusOf(claimId)).isEqualTo(ClaimStatus.APPROVED);
     }
 
@@ -90,8 +91,8 @@ class ClaimPaymentWorkflowOtherThreadTest {
 
     @Test
     void ac3StepsOnAnotherThreadRunAsBeforeWhenTheInstanceSettles() throws Exception {
-        StuckPaymentService.recordPayment = true;
-        StuckPaymentService.release.countDown();
+        SwitchablePaymentService.recordPayment = true;
+        SwitchablePaymentService.release.countDown();
         UUID claimId = ClaimPaymentWorkflowTest.approvedClaim();
         ClaimPaymentRequest request = request(claimId);
         workflow.run(request);
@@ -105,7 +106,7 @@ class ClaimPaymentWorkflowOtherThreadTest {
 
     @Test
     void aRetryAfterATimeoutIsNotCancelledByTheOldInstance() throws Exception {
-        StuckPaymentService.recordPayment = true;
+        SwitchablePaymentService.recordPayment = true;
         UUID claimId = ClaimPaymentWorkflowTest.approvedClaim();
         ClaimPaymentRequest request = request(claimId);
         timeOut(request);
