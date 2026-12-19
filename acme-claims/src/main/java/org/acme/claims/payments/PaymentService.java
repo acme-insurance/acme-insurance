@@ -10,7 +10,8 @@ import java.util.UUID;
 public interface PaymentService {
 
     /**
-     * Pays a claim, unless the message was already processed or the claim is already paid.
+     * Pays a claim, unless the message was already processed or the claim is already paid. When the bank rejected the
+     * previous payment of the claim, it pays again and the bank accepts.
      *
      * @param outboxId the value of the {@code outbox-id} header of the message that asks for the payment
      * @param claimId  the claim to pay

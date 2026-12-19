@@ -187,6 +187,10 @@ class IbanCorrectionTest {
         Handler handler = new Handler() {
             @Override
             public void publish(LogRecord record) {
+                if (record.getLoggerName() != null && record.getLoggerName().startsWith("org.apache.http")) {
+                    // The wire log of the test's own HTTP client, not of the application.
+                    return;
+                }
                 logged.add(new SimpleFormatter().formatMessage(record));
                 if (record.getThrown() != null) {
                     logged.add(String.valueOf(record.getThrown()));

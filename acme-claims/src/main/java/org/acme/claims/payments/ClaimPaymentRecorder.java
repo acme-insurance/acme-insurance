@@ -68,4 +68,17 @@ public class ClaimPaymentRecorder {
                 mapper.writeValueAsString(new StatusChange(from, claim.status, last.rejectionReason())));
         return Optional.of(claim.status);
     }
+
+    /**
+     * Tells whether a claim is {@code APPROVED}, which is the status of a claim whose corrected IBAN was accepted and
+     * whose payment is due again.
+     *
+     * @param claimId the claim
+     * @return true when the claim exists and is {@code APPROVED}
+     */
+    @Transactional
+    public boolean isApproved(UUID claimId) {
+        ClaimEntity claim = ClaimEntity.findById(claimId);
+        return claim != null && claim.status == ClaimStatus.APPROVED;
+    }
 }

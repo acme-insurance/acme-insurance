@@ -15,6 +15,7 @@ import java.util.UUID;
 /**
  * In-process fake of the Payments application: it records the bank's answer to each payment: paid, or rejected for the policies listed in the configuration. It ignores a message whose
  * {@code outbox-id} it has seen, and a second request for a claim that is already paid (ADR 0005).
+ * A claim whose payment was rejected is paid again on its next request.
  */
 @ApplicationScoped
 public class FakePaymentService implements PaymentService {
@@ -37,8 +38,18 @@ public class FakePaymentService implements PaymentService {
         ProcessedMessageEntity processed = new ProcessedMessageEntity();
         processed.outboxId = outboxId;
         processed.persist();
-        if (!PaymentEntity.listByClaimId(claimId).isEmpty()) {
-            return false;
+        List<PaymentEntity> existing = PaymentEntity.listByClaimId(claimId);
+        if (!existing.isEmpty()) {
+            PaymentEntity rejected = existing.getFirst();
+            if (rejected.status != PaymentStatus.REJECTED) {
+                return false;
+            }
+            // The bank rejects only the first attempt: it does not check the IBAN, and accepts any later attempt.
+            rejected.status = PaymentStatus.PAID;
+            rejected.rejectionReason = null;
+            rejected.recordedAt = clock.instant().truncatedTo(ChronoUnit.MICROS);
+            rejected.attempts++;
+            return true;
         }
         PaymentEntity payment = new PaymentEntity();
         payment.claimId = claimId;
