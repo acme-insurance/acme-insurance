@@ -48,4 +48,15 @@ class ClaimProgressTest {
 
         assertThat(bundle).contains("acme-claim-timeline", "acme-proposal-card");
     }
+
+    @Test
+    void ac1_theBundleDefinesAcmeClaimView() {
+        String html = given().when().get("/").then().statusCode(200).extract().asString();
+        Matcher script = SCRIPT_SRC.matcher(html);
+        assertThat(script.find()).as("a script tag in the page").isTrue();
+
+        String bundle = given().when().get(script.group(1)).then().statusCode(200).extract().asString();
+
+        assertThat(bundle).contains("customElements.define(\"acme-claim-view\"");
+    }
 }

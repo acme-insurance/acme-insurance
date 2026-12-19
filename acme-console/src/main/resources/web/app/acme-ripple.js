@@ -35,6 +35,7 @@ export class AcmeRipple extends LitElement {
     _payments: { state: true },
     _pricing: { state: true },
     _crm: { state: true },
+    _failed: { state: true },
   };
 
   static styles = [
@@ -79,6 +80,7 @@ export class AcmeRipple extends LitElement {
   constructor() {
     super();
     this._timers = [];
+    this._failed = {};
   }
 
   /** The claim id as one path segment: decoded once, then encoded. */
@@ -100,18 +102,24 @@ export class AcmeRipple extends LitElement {
     this._timers = [];
   }
 
-  /** Runs the load now, then again every 2 seconds until it returns data or 60 seconds have passed. */
+  /**
+   * Runs the load now, then again every 2 seconds until it returns data or 60 seconds have passed. If the last
+   * attempt failed when the time is up, the column shows an error instead of waiting.
+   */
   async _poll(started, load, key) {
     let data = null;
+    let failed = false;
     try {
       data = await load();
     } catch (error) {
-      data = null;
+      failed = true;
     }
     if (data) {
       this[`_${key}`] = data;
     } else if (this.isConnected && Date.now() - started < POLL_LIMIT_MS) {
       this._timers.push(setTimeout(() => this._poll(started, load, key), POLL_MS));
+    } else if (failed) {
+      this._failed = { ...this._failed, [key]: true };
     }
   }
 
@@ -136,17 +144,20 @@ export class AcmeRipple extends LitElement {
     if (!interactions.length) {
       return null;
     }
-    const tasks = await getJson('/api/crm/retention-tasks');
-    return { interactions, tasks: tasks.filter((task) => task.claimId === decodeId(this.claimId)) };
+    const tasks = await getJson(`/api/crm/retention-tasks?claimId=${this._pathId}`);
+    return { interactions, tasks };
   }
 
-  _waiting() {
+  _waiting(key) {
+    if (this._failed[key]) {
+      return html`<p class="waiting">Could not load this data</p>`;
+    }
     return html`<p class="waiting">Waiting for the event</p>`;
   }
 
   _renderPayments() {
     if (!this._payments) {
-      return this._waiting();
+      return this._waiting('payments');
     }
     return this._payments.map(
       (payment) => html`
@@ -165,7 +176,7 @@ export class AcmeRipple extends LitElement {
 
   _renderPricing() {
     if (!this._pricing) {
-      return this._waiting();
+      return this._waiting('pricing');
     }
     const { losses, exposure } = this._pricing;
     return html`
@@ -185,7 +196,7 @@ export class AcmeRipple extends LitElement {
 
   _renderCrm() {
     if (!this._crm) {
-      return this._waiting();
+      return this._waiting('crm');
     }
     const { interactions, tasks } = this._crm;
     return html`

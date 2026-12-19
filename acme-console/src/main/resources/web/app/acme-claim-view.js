@@ -49,6 +49,7 @@ export class AcmeClaimView extends LitElement {
   }
 
   async #start() {
+    const claimId = this.claimId;
     clearTimeout(this.#timer);
     this.claim = undefined;
     this.notFound = false;
@@ -59,12 +60,18 @@ export class AcmeClaimView extends LitElement {
     } catch {
       // keep the default interval
     }
-    await this.#load();
+    if (this.claimId !== claimId) {
+      return;
+    }
+    await this.#load(claimId);
   }
 
-  async #load() {
+  async #load(claimId) {
     try {
-      const response = await fetch(`/api/claims/claims/${encodeURIComponent(this.claimId)}`);
+      const response = await fetch(`/api/claims/claims/${encodeURIComponent(claimId)}`);
+      if (this.claimId !== claimId) {
+        return;
+      }
       if (response.status === 404) {
         this.notFound = true;
         return;
@@ -72,14 +79,21 @@ export class AcmeClaimView extends LitElement {
       if (!response.ok) {
         throw new Error(`Claims answered ${response.status}`);
       }
-      this.claim = await response.json();
+      const claim = await response.json();
+      if (this.claimId !== claimId) {
+        return;
+      }
+      this.claim = claim;
       this.error = undefined;
-      if (POLLED.includes(this.claim.status)) {
-        this.#timer = setTimeout(() => this.#load(), this.#interval);
+      if (POLLED.includes(claim.status)) {
+        this.#timer = setTimeout(() => this.#load(claimId), this.#interval);
       }
     } catch (e) {
+      if (this.claimId !== claimId) {
+        return;
+      }
       this.error = e.message;
-      this.#timer = setTimeout(() => this.#load(), this.#interval);
+      this.#timer = setTimeout(() => this.#load(claimId), this.#interval);
     }
   }
 

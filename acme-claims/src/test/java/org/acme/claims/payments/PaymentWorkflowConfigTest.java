@@ -1,7 +1,9 @@
 package org.acme.claims.payments;
 
+import io.quarkus.runtime.configuration.DurationConverter;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import io.smallrye.config.SmallRyeConfigBuilder;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -23,6 +25,17 @@ class PaymentWorkflowConfigTest {
     @Test
     void ac2WithoutAConfiguredValueTheSettleTimeoutIsFiveMinutes() {
         assertThat(config.settleTimeout()).isEqualTo(Duration.ofMinutes(5));
+    }
+
+    @Test
+    void ac2WithoutAConfiguredValueTheListenerTimeoutIsTenSecondsAndTheProbeIntervalFiveMilliseconds() {
+        PaymentWorkflowConfig defaults = new SmallRyeConfigBuilder()
+                .withConverter(Duration.class, 100, new DurationConverter())
+                .withMapping(PaymentWorkflowConfig.class)
+                .build().getConfigMapping(PaymentWorkflowConfig.class);
+
+        assertThat(defaults.listenerTimeout()).isEqualTo(Duration.ofSeconds(10));
+        assertThat(defaults.probeInterval()).isEqualTo(Duration.ofMillis(5));
     }
 
     @Test
