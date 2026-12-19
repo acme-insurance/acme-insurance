@@ -14,6 +14,18 @@ async function getJson(url) {
 }
 
 /**
+ * Decodes a percent-encoded id once, so an id taken raw from the hash is not encoded twice. An id that is not valid
+ * percent-encoding is kept as it is.
+ */
+function decodeId(id) {
+  try {
+    return decodeURIComponent(id);
+  } catch (error) {
+    return id;
+  }
+}
+
+/**
  * Screen 05: how one decision reaches Payments, Pricing and CRM. Each column polls its application every 2 seconds
  * until it has data, for at most 60 seconds. The region of the Pricing column comes from the Marie preset.
  */
@@ -71,6 +83,11 @@ export class AcmeRipple extends LitElement {
     this._failed = {};
   }
 
+  /** The claim id as one path segment: decoded once, then encoded. */
+  get _pathId() {
+    return encodeURIComponent(decodeId(this.claimId));
+  }
+
   connectedCallback() {
     super.connectedCallback();
     const started = Date.now();
@@ -107,12 +124,12 @@ export class AcmeRipple extends LitElement {
   }
 
   async _loadPayments() {
-    const payments = await getJson(`/api/claims/claims/${this.claimId}/payments`);
+    const payments = await getJson(`/api/claims/claims/${this._pathId}/payments`);
     return payments.length ? payments : null;
   }
 
   async _loadPricing() {
-    const losses = await getJson(`/api/pricing/claims/${this.claimId}/losses`);
+    const losses = await getJson(`/api/pricing/claims/${this._pathId}/losses`);
     if (!losses.length) {
       return null;
     }
@@ -123,11 +140,11 @@ export class AcmeRipple extends LitElement {
   }
 
   async _loadCrm() {
-    const interactions = await getJson(`/api/crm/claims/${this.claimId}/interactions`);
+    const interactions = await getJson(`/api/crm/claims/${this._pathId}/interactions`);
     if (!interactions.length) {
       return null;
     }
-    const tasks = await getJson(`/api/crm/retention-tasks?claimId=${encodeURIComponent(this.claimId)}`);
+    const tasks = await getJson(`/api/crm/retention-tasks?claimId=${this._pathId}`);
     return { interactions, tasks };
   }
 
