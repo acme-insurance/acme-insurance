@@ -1,10 +1,12 @@
 package org.acme.crm;
 
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.transaction.Transactional;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import org.acme.api.claims.IncidentType;
 import org.acme.crm.offer.HailOfferCreator;
 import org.acme.crm.retention.RetentionTaskCreator;
+
+import org.jboss.logging.Logger;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -16,6 +18,8 @@ import java.util.UUID;
 @ApplicationScoped
 public class DecidedClaimRecorder {
 
+    private static final Logger LOG = Logger.getLogger(DecidedClaimRecorder.class);
+
     private final RetentionTaskCreator retention;
     private final HailOfferCreator hailOffers;
 
@@ -25,7 +29,10 @@ public class DecidedClaimRecorder {
     }
 
     /**
-     * Stores one decided claim, unless a message with the same outbox id was already stored.
+     * Stores one decided claim, unless a message with the same outbox id was already stored. The interaction is
+     * stored in its own transaction. The offer of an approved hail claim is written afterwards, with no transaction
+     * open during the model call, and a failed offer never undoes the interaction. A duplicate message still leads
+     * to an offer when the claim has none.
      *
      * @param outboxId the value of the {@code outbox-id} header
      * @param customerId the customer id
@@ -36,9 +43,18 @@ public class DecidedClaimRecorder {
      * @param incidentType the incident type of an approved claim, {@code null} when unknown or rejected
      * @return true if an interaction was stored, false if the message was a duplicate
      */
-    @Transactional
     public boolean record(String outboxId, String customerId, UUID claimId, String policyNumber,
             InteractionOutcome outcome, Instant decidedAt, IncidentType incidentType) {
+        boolean stored = QuarkusTransaction.requiringNew().call(() -> storeInteraction(outboxId, customerId, claimId,
+                policyNumber, outcome, decidedAt));
+        if (outcome == InteractionOutcome.APPROVED) {
+            proposeOffer(customerId, claimId, policyNumber, incidentType);
+        }
+        return stored;
+    }
+
+    private boolean storeInteraction(String outboxId, String customerId, UUID claimId, String policyNumber,
+            InteractionOutcome outcome, Instant decidedAt) {
         if (InteractionEntity.existsByOutboxId(outboxId)) {
             return false;
         }
@@ -52,10 +68,19 @@ public class DecidedClaimRecorder {
         interaction.persist();
         if (outcome == InteractionOutcome.REJECTED) {
             retention.openIfAtRisk(customerId, claimId);
-        } else {
-            hailOffers.proposeIfEligible(customerId, claimId, policyNumber, incidentType);
         }
         return true;
+    }
+
+    /**
+     * The offer is optional: a failure is logged with the claim id, the writer has recorded the call in the audit log.
+     */
+    private void proposeOffer(String customerId, UUID claimId, String policyNumber, IncidentType incidentType) {
+        try {
+            hailOffers.proposeIfEligible(customerId, claimId, policyNumber, incidentType);
+        } catch (RuntimeException e) {
+            LOG.errorf(e, "Cannot write the hail offer of claim %s", claimId);
+        }
     }
 
     /**
@@ -64,7 +89,7 @@ public class DecidedClaimRecorder {
      * @param outboxId the value of the {@code outbox-id} header
      * @return true if an interaction with this outbox id exists
      */
-    @Transactional
+    @jakarta.transaction.Transactional
     public boolean isStored(String outboxId) {
         return InteractionEntity.existsByOutboxId(outboxId);
     }
