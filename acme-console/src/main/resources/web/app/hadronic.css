@@ -27,3 +27,36 @@ body {
   color: var(--ink-body);
   font-family: var(--font-body);
 }
+
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+}
+
+/* grain layer */
+body::before {
+  z-index: 1000;
+  pointer-events: none;
+  opacity: .05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* vignette layer */
+body::after {
+  z-index: 999;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, .45) 100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes screen-in {
+    from { opacity: 0; transform: translateY(.5rem); }
+    to { opacity: 1; transform: none; }
+  }
+
+  app-shell {
+    animation: screen-in .4s ease-out both;
+  }
+}
