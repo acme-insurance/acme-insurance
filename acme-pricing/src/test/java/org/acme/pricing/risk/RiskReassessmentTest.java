@@ -1,0 +1,196 @@
+package org.acme.pricing.risk;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import org.acme.api.pricing.RiskLevel;
+import org.acme.audit.AuditEntry;
+import org.acme.audit.AuditLog;
+import org.acme.pricing.LossEntity;
+import org.acme.pricing.llm.StubChatModel;
+import org.acme.promptversion.PromptVersions;
+import org.apache.kafka.clients.producer.ProducerRecord;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.quarkus.test.common.WithTestResource;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.kafka.InjectKafkaCompanion;
+import io.quarkus.test.kafka.KafkaCompanionResource;
+import io.smallrye.reactive.messaging.kafka.companion.KafkaCompanion;
+import jakarta.inject.Inject;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * Marie's approved claim through the real consumer, the real database and a stub chat model.
+ */
+@QuarkusTest
+@WithTestResource(KafkaCompanionResource.class)
+class RiskReassessmentTest {
+
+    private static final String ANSWER = """
+            {"level":"MEDIUM","rationale":"Several hail losses in the region and one on the policy."}""";
+
+    @InjectKafkaCompanion
+    KafkaCompanion companion;
+
+    @Inject
+    StubChatModel model;
+
+    @Inject
+    Risks risks;
+
+    @Inject
+    AuditLog auditLog;
+
+    @Inject
+    PromptVersions promptVersions;
+
+    @Inject
+    ObjectMapper mapper;
+
+    @BeforeEach
+    void resetModel() {
+        model.reset();
+        model.answerWith(() -> ANSWER);
+    }
+
+    @Test
+    void ac1MariesApprovedClaimStoresAMediumRiskWithTheRationale() {
+        UUID claimId = UUID.randomUUID();
+
+        publish("risk-ac1-" + claimId, claimId, "CUST-1001");
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> {
+            List<RiskEntity> stored = risks.ofClaim(claimId);
+            assertThat(stored).hasSize(1);
+            assertThat(stored.getFirst().policyNumber).isEqualTo("CAR-2024-0042");
+            assertThat(stored.getFirst().level).isEqualTo(RiskLevel.MEDIUM);
+            assertThat(stored.getFirst().rationale)
+                    .isEqualTo("Several hail losses in the region and one on the policy.");
+        });
+    }
+
+    @Test
+    void ac1TheModelIsAskedWithTheCountsOfTheRegionAndOfThePolicy() {
+        UUID claimId = UUID.randomUUID();
+
+        publish("risk-facts-" + claimId, claimId, "CUST-1002");
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(risks.ofClaim(claimId)).hasSize(1));
+        String prompt = String.join("\n", model.messages());
+        assertThat(prompt).contains("HAIL", "FR-69", "4800");
+    }
+
+    @Test
+    void ac2ThePromptHoldsNoNameNoCustomerIdNoPolicyNumberNoClaimId() {
+        UUID claimId = UUID.randomUUID();
+        String customerId = "CUST-" + UUID.randomUUID();
+
+        publish("risk-ac2-" + claimId, claimId, customerId);
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(risks.ofClaim(claimId)).hasSize(1));
+        String prompt = String.join("\n", model.messages());
+        assertThat(prompt).isNotBlank().doesNotContain(customerId).doesNotContain("CAR-2024-0042")
+                .doesNotContain(claimId.toString()).doesNotContainIgnoringCase("marie");
+    }
+
+    @Test
+    void ac3TheCallIsInTheAuditLogWithModelPromptVersionInputAndOutput() throws Exception {
+        UUID claimId = UUID.randomUUID();
+
+        publish("risk-ac3-" + claimId, claimId, "CUST-1003");
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(risks.ofClaim(claimId)).hasSize(1));
+        List<AuditEntry> entries = auditLog.entriesOf(claimId.toString());
+        assertThat(entries).hasSize(1);
+        assertThat(entries.getFirst().action()).isEqualTo("agent-call");
+        assertThat(entries.getFirst().actor()).isEqualTo("RiskAgent");
+        JsonNode details = mapper.readTree(entries.getFirst().details());
+        assertThat(details.get("model").asString()).isEqualTo("gpt-4o-mini");
+        assertThat(details.get("promptVersion").asString()).isEqualTo(promptVersions.of(RiskAgent.class));
+        assertThat(details.get("input").get("region").asString()).isEqualTo("FR-69");
+        assertThat(details.get("output").get("level").asString()).isEqualTo("MEDIUM");
+    }
+
+    @Test
+    void ac4AModelThatAlwaysFailsKeepsTheLossStoresNoRiskAndDeadLettersTheMessage() {
+        model.answerWith(() -> {
+            throw new IllegalStateException("model down");
+        });
+        UUID claimId = UUID.randomUUID();
+        String json = claimJson(claimId, "CUST-1004");
+
+        publish("risk-ac4-" + claimId, json);
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertDeadLettered(json));
+        assertThat(QuarkusTransaction.requiringNew().call(() -> LossEntity.findByClaimId(claimId))).hasSize(1);
+        assertThat(risks.ofClaim(claimId)).isEmpty();
+    }
+
+    @Test
+    void ac5TheSameMessageDeliveredTwiceStoresOneRisk() {
+        UUID claimId = UUID.randomUUID();
+        UUID marker = UUID.randomUUID();
+        String outboxId = "risk-ac5-" + claimId;
+
+        publish(outboxId, claimId, "CUST-1005");
+        publish(outboxId, claimId, "CUST-1005");
+        // The topic is read in order: once the marker has a risk, both copies were consumed.
+        publish("risk-ac5-marker-" + marker, marker, "CUST-1006");
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(risks.ofClaim(marker)).hasSize(1));
+        assertThat(risks.ofClaim(claimId)).hasSize(1);
+    }
+
+    @Test
+    void noTransactionIsOpenWhileTheModelAnswers() {
+        AtomicBoolean transactionDuringCall = new AtomicBoolean(true);
+        model.answerWith(() -> {
+            transactionDuringCall.set(QuarkusTransaction.isActive());
+            return ANSWER;
+        });
+        UUID claimId = UUID.randomUUID();
+
+        publish("risk-tx-" + claimId, claimId, "CUST-1007");
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(risks.ofClaim(claimId)).hasSize(1));
+        assertThat(transactionDuringCall).isFalse();
+    }
+
+    private void assertDeadLettered(String json) {
+        var task = companion.consumeStrings().withProp("group.id", "test-dlq-" + UUID.randomUUID())
+                .withProp("auto.offset.reset", "earliest").fromTopics("claim-approved-dlq");
+        try {
+            await().atMost(Duration.ofSeconds(30)).untilAsserted(
+                    () -> assertThat(task.getRecords()).extracting(r -> r.value()).contains(json));
+        } finally {
+            task.stop();
+        }
+    }
+
+    private void publish(String outboxId, UUID claimId, String customerId) {
+        publish(outboxId, claimJson(claimId, customerId));
+    }
+
+    private void publish(String outboxId, String json) {
+        var record = new ProducerRecord<String, String>("claim-approved", "key", json);
+        record.headers().add("outbox-id", outboxId.getBytes(StandardCharsets.UTF_8));
+        companion.produceStrings().fromRecords(record).awaitCompletion();
+    }
+
+    private static String claimJson(UUID claimId, String customerId) {
+        return """
+                {"claimId":"%s","policyNumber":"CAR-2024-0042","customerId":"%s","amount":4800.00,\
+                "currency":"EUR","approvedAt":"2026-12-10T10:15:30Z","incidentType":"HAIL","region":"FR-69"}"""
+                .formatted(claimId, customerId);
+    }
+}
