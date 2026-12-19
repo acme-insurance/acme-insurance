@@ -47,8 +47,6 @@ public class ClaimPaymentWorkflow extends Flow {
 
     static final String IBAN_CORRECTED_TYPE = "org.acme.claims.iban-corrected";
     private static final String PROBE_IBAN = "probe";
-    private static final Duration LISTENER_TIMEOUT = Duration.ofSeconds(10);
-    private static final Duration PROBE_INTERVAL = Duration.ofMillis(5);
     private static final URI EVENT_SOURCE = URI.create("urn:acme:claims:payments");
 
     /**
@@ -92,10 +90,13 @@ public class ClaimPaymentWorkflow extends Flow {
     }
 
     /**
-     * Starts the workflow for one claim and returns when the instance ends or starts to wait for a corrected IBAN, so
-     * a rejected payment does not hold the caller. Does nothing when an instance already runs for the claim. A
-     * failure of a step is thrown as it was raised by the step. When the instance does neither within
-     * {@code acme.claims.payments.settle-timeout}, the claim is forgotten and an {@link IllegalStateException} is thrown.
+     * Starts the workflow for one claim and returns when the instance ends or, for a rejected payment, when it
+     * listens for a corrected IBAN, so a rejected payment does not hold the caller. Does nothing when an instance
+     * already runs for the claim. A failure of a step is thrown as it was raised by the step. When the instance does
+     * neither within {@code acme.claims.payments.settle-timeout}, the claim is forgotten and an
+     * {@link IllegalStateException} is thrown. When the instance is rejected but its listener does not register within
+     * {@code acme.claims.payments.listener-timeout}, the run is cancelled and an {@link IllegalStateException} is
+     * thrown too.
      *
      * @param request the claim to pay
      */
@@ -239,7 +240,7 @@ public class ClaimPaymentWorkflow extends Flow {
      * as listening, only when the listener is registered. On timeout, the run is cancelled and forgotten.
      */
     private void awaitListening(UUID claimId, Run run) {
-        Instant deadline = Instant.now().plus(LISTENER_TIMEOUT);
+        Instant deadline = Instant.now().plus(config.listenerTimeout());
         while (!run.listening().get()) {
             if (Instant.now().isAfter(deadline)) {
                 cancel(claimId, run);
@@ -248,7 +249,7 @@ public class ClaimPaymentWorkflow extends Flow {
             publish(new IbanCorrected(UUID.randomUUID(), PROBE_IBAN));
             if (!run.listening().get()) {
                 try {
-                    Thread.sleep(PROBE_INTERVAL);
+                    Thread.sleep(config.probeInterval());
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     throw new IllegalStateException("Interrupted while waiting for the listener", e);
