@@ -72,6 +72,11 @@ public class ClaimPaymentWorkflow extends Flow {
     private final ExecutorService executor;
     private final ConcurrentMap<UUID, Run> runs = new ConcurrentHashMap<>();
     /**
+     * The runs by workflow instance id, kept in step with {@code runs}, so the listener filter finds a run without a
+     * scan.
+     */
+    private final ConcurrentMap<String, Run> runsByInstanceId = new ConcurrentHashMap<>();
+    /**
      * The timed-out instances, by claim, until their workflow ends. The steps look here, so a step that runs on any
      * thread sees the cancellation.
      */
@@ -102,12 +107,13 @@ public class ClaimPaymentWorkflow extends Flow {
         if (runs.putIfAbsent(request.claimId(), run) != null) {
             return;
         }
+        runsByInstanceId.put(run.instance().id(), run);
         // start() runs the first steps on the calling thread: start on another one, so the wait below has a limit.
         executor.execute(() -> {
             run.thread().set(Thread.currentThread());
             try {
                 run.instance().start().whenComplete((model, failure) -> {
-                    runs.remove(request.claimId(), run);
+                    removeRun(request.claimId(), run);
                     cancelledRuns.remove(request.claimId(), run);
                     if (failure == null) {
                         settled.complete(null);
@@ -116,7 +122,7 @@ public class ClaimPaymentWorkflow extends Flow {
                     }
                 });
             } catch (RuntimeException e) {
-                runs.remove(request.claimId(), run);
+                removeRun(request.claimId(), run);
                 cancelledRuns.remove(request.claimId(), run);
                 settled.completeExceptionally(e);
             }
@@ -148,7 +154,7 @@ public class ClaimPaymentWorkflow extends Flow {
      */
     private void cancel(UUID claimId, Run run) {
         cancelledRuns.put(claimId, run);
-        runs.remove(claimId, run);
+        removeRun(claimId, run);
         Thread thread = run.thread().get();
         if (thread != null) {
             thread.interrupt();
@@ -216,7 +222,15 @@ public class ClaimPaymentWorkflow extends Flow {
      * @param claimId the claim whose run is forgotten
      */
     void forgetRun(UUID claimId) {
-        runs.remove(claimId);
+        Run run = runs.remove(claimId);
+        if (run != null) {
+            runsByInstanceId.remove(run.instance().id(), run);
+        }
+    }
+
+    private void removeRun(UUID claimId, Run run) {
+        runs.remove(claimId, run);
+        runsByInstanceId.remove(run.instance().id(), run);
     }
 
     /**
@@ -319,11 +333,34 @@ public class ClaimPaymentWorkflow extends Flow {
                 .orElse(false);
     }
 
+    /**
+     * Marks the run of the instance of a workflow context as listening. Does nothing when no run has that instance.
+     *
+     * @param workflow the context of the instance that listens
+     */
+    void markListening(cloud.openworkflow.sdk.impl.WorkflowContextData workflow) {
+        Run run = runsByInstanceId.get(workflow.instanceData().id());
+        if (run != null) {
+            run.listening().set(true);
+        }
+    }
+
+    /**
+     * Clears the listening mark of the run of a claim. For tests.
+     *
+     * @param claimId the claim whose run is cleared
+     */
+    void resetListening(UUID claimId) {
+        Run run = runs.get(claimId);
+        if (run != null) {
+            run.listening().set(false);
+        }
+    }
+
     private boolean isForInstance(IbanCorrected event, cloud.openworkflow.sdk.impl.WorkflowContextData workflow,
             cloud.openworkflow.sdk.impl.TaskContextData task) {
         // The filter runs only for a registered listener: it tells that the instance listens.
-        runs.values().stream().filter(candidate -> candidate.instance().id().equals(workflow.instanceData().id()))
-                .forEach(candidate -> candidate.listening().set(true));
+        markListening(workflow);
         return isForClaim(event, workflow);
     }
 }
