@@ -135,24 +135,68 @@ class ParallelAssessmentLimitTest {
         assertThat(estimates.calls()).isEqualTo(4);
     }
 
-    @Test
-    void ac4AWaitingClaimPickedByTheRecoveryJobIsAssessedOnce() {
-        estimates.waitFor(gate);
-        UUID first = registered(Instant.now());
-        UUID second = registered(Instant.now());
-        registeredSignal.publish(new ClaimRegistered(first));
-        registeredSignal.publish(new ClaimRegistered(second));
+    private static void delete(UUID id) {
+        QuarkusTransaction.requiringNew().run(() -> ClaimEntity.deleteById(id));
+    }
+
+    private void takeBothSlots() {
+        registeredSignal.publish(new ClaimRegistered(registered(Instant.now())));
+        registeredSignal.publish(new ClaimRegistered(registered(Instant.now())));
         await().untilAsserted(() -> assertThat(estimates.calls()).isEqualTo(2));
-        UUID waiting = registered(Instant.now().minus(Duration.ofDays(1)));
-        registeredSignal.publish(new ClaimRegistered(waiting));
-        Thread recoveryRun = Thread.ofPlatform().start(recovery::recover);
+    }
 
-        gate.countDown();
+    private void runRecovery() {
+        Thread run = Thread.ofPlatform().start(recovery::recover);
+        await().until(() -> !run.isAlive());
+    }
 
-        await().until(() -> statusOf(waiting) != ClaimStatus.REGISTERED
-                && statusOf(waiting) != ClaimStatus.ASSESSING);
-        await().until(() -> !recoveryRun.isAlive());
-        assertThat(estimates.calls()).isEqualTo(3);
+    @Test
+    void ac1RecoveryEndsWithoutWaitingAndTheOverdueClaimStaysRegistered() {
+        estimates.waitFor(gate);
+        takeBothSlots();
+        UUID overdue = registered(Instant.now().minus(Duration.ofDays(1)));
+
+        runRecovery();
+
+        assertThat(statusOf(overdue)).isEqualTo(ClaimStatus.REGISTERED);
+        assertThat(estimates.calls()).isEqualTo(2);
+        delete(overdue);
+    }
+
+    @Test
+    void ac2RecoveryFailsTheStuckClaimWhileAllSlotsAreTaken() {
+        estimates.waitFor(gate);
+        takeBothSlots();
+        UUID overdue = registered(Instant.now().minus(Duration.ofDays(1)));
+        UUID stuck = QuarkusTransaction.requiringNew().call(() -> {
+            ClaimEntity claim = new ClaimEntity();
+            claim.policyNumber = "CAR-2024-0042";
+            claim.registeredAt = Instant.now().minus(Duration.ofDays(1));
+            claim.incidentDate = LocalDate.of(2026, 11, 20);
+            claim.incidentType = IncidentType.HAIL;
+            claim.description = "Hail damaged the roof";
+            claim.status = ClaimStatus.ASSESSING;
+            claim.assessingSince = Instant.now().minus(Duration.ofDays(1));
+            claim.persist();
+            return claim.id;
+        });
+
+        runRecovery();
+
+        assertThat(statusOf(stuck)).isEqualTo(ClaimStatus.ASSESSMENT_FAILED);
+        assertThat(statusOf(overdue)).isEqualTo(ClaimStatus.REGISTERED);
+        delete(overdue);
+    }
+
+    @Test
+    void ac3RecoveryAssessesAnOverdueClaimOnceWhenASlotIsFree() {
+        UUID overdue = registered(Instant.now().minus(Duration.ofDays(1)));
+
+        runRecovery();
+
+        await().until(() -> statusOf(overdue) != ClaimStatus.REGISTERED
+                && statusOf(overdue) != ClaimStatus.ASSESSING);
+        assertThat(estimates.calls()).isEqualTo(1);
     }
 
     @Test

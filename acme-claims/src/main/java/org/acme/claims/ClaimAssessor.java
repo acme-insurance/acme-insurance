@@ -138,6 +138,16 @@ public class ClaimAssessor {
         }
     }
 
+    /**
+     * Assesses a claim only when a slot is free right now. Never waits.
+     *
+     * @param claimId the id of the claim
+     * @return {@code false} when every slot is taken and the claim was left untouched
+     */
+    public boolean tryAssess(UUID claimId) {
+        throw new UnsupportedOperationException();
+    }
+
     private void assessInSlot(UUID claimId) {
         Snapshot claim;
         try {
