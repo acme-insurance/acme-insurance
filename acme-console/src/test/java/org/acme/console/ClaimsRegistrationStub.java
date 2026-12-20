@@ -21,6 +21,13 @@ public class ClaimsRegistrationStub implements QuarkusTestResourceLifecycleManag
      */
     static final List<String> RECEIVED = new CopyOnWriteArrayList<>();
 
+    /**
+     * Forgets the bodies received so far.
+     */
+    static void reset() {
+        RECEIVED.clear();
+    }
+
     private HttpServer server;
 
     @Override
