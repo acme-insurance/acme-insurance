@@ -15,7 +15,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * A local HTTP server that answers like the OpenAI chat completions API. It picks one of the four canned answers from
+ * A local HTTP server that answers like the OpenAI chat completions API. It picks one of the five canned answers from
  * the prompt and records every request body.
  *
  * <p>The answers in {@code src/test/resources/canned} must match the ones in {@code MarieHailClaimEndToEndTest} in
@@ -85,6 +85,9 @@ final class FakeOpenAiServer implements AutoCloseable {
         }
         if (request.contains("what a customer is worth")) {
             return resource("customer");
+        }
+        if (request.contains("retention offer")) {
+            return resource("offer");
         }
         throw new IllegalStateException("Unexpected prompt");
     }
