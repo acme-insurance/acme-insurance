@@ -4,7 +4,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 import org.acme.api.claims.ClaimStatus;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -31,15 +30,8 @@ class ClaimPaymentWorkflowOtherThreadTest {
     ClaimPaymentWorkflow workflow;
 
     @BeforeEach
-    void reset() {
-        SwitchablePaymentService.reset();
+    void holdPayments() {
         SwitchablePaymentService.mode = SwitchablePaymentService.Mode.HOLD;
-    }
-
-    @AfterAll
-    static void releaseHeldPayments() {
-        // A payment left waiting keeps its thread alive and delays the application's shutdown by 60 s.
-        SwitchablePaymentService.reset();
     }
 
     private static ClaimPaymentRequest request(UUID claimId) {
