@@ -84,9 +84,11 @@ class ClaimPaymentWaitTest {
                 .isEqualTo(ClaimStatus.PAYMENT_REJECTED));
         assertThat(workflow.waitingInstance(claimId)).as("no in-memory run, as after a restart").isEmpty();
 
-        ibanCorrected.publish(new IbanCorrected(claimId, "DE89370400440532013000"));
-
-        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(instance.completedAt()).isNotNull());
+        // A restored instance has no run, so nothing tells when its listener registers: publish until it leaves the wait.
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
+            ibanCorrected.publish(new IbanCorrected(claimId, "DE89370400440532013000"));
+            assertThat(instance.completedAt()).isNotNull();
+        });
         assertThat(ClaimPaymentWorkflowTest.statusOf(claimId)).isEqualTo(ClaimStatus.PAYMENT_REJECTED);
     }
 
