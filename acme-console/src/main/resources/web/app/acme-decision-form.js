@@ -104,7 +104,7 @@ export class AcmeDecisionForm extends LitElement {
     }
     this._sending = true;
     try {
-      const response = await fetch(`/api/claims/claims/${this.claimId}/decision`, {
+      const response = await fetch(`/api/claims/claims/${encodeURIComponent(this.claimId)}/decision`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(request).replace(/"amount":"([0-9.]+)"/, '"amount":$1'),
@@ -113,7 +113,7 @@ export class AcmeDecisionForm extends LitElement {
         this._problems = [`Claims refused the decision (${response.status})`];
         return;
       }
-      window.location.hash = `#/claim/${this.claimId}/ripple`;
+      window.location.hash = `#/claim/${encodeURIComponent(this.claimId)}/ripple`;
     } catch (error) {
       this._problems = ['Claims did not answer'];
     } finally {

@@ -102,7 +102,7 @@ export class AcmeAppShell extends LitElement {
     }
     const decide = /^#\/adjuster\/([^/]+)$/.exec(this._hash);
     if (decide) {
-      return html`<acme-decision-form claim-id=${decide[1]}></acme-decision-form>`;
+      return html`<acme-decision-form .claimId=${decodeURIComponent(decide[1])}></acme-decision-form>`;
     }
     if (this._hash === '#/adjuster') {
       return html`<acme-adjuster-inbox></acme-adjuster-inbox>`;
