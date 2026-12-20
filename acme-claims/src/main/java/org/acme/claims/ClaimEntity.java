@@ -16,6 +16,7 @@ import jakarta.persistence.LockModeType;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import org.hibernate.annotations.ColumnDefault;
 import org.acme.api.claims.ClaimOutcome;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.IncidentType;
@@ -94,6 +95,17 @@ public class ClaimEntity extends PanacheEntityBase {
      * an assessment that never finished.
      */
     public Instant assessingSince;
+
+    /**
+     * How many assessments of the claim have started.
+     */
+    @ColumnDefault("0")
+    public int assessmentAttempts;
+
+    /**
+     * When the recovery job may assess the claim again after a transient failure, {@code null} when no retry waits.
+     */
+    public Instant nextAttemptAt;
 
     @Column(length = 100)
     public String failureStep;
