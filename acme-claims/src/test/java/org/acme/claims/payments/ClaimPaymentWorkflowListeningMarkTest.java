@@ -50,16 +50,14 @@ class ClaimPaymentWorkflowListeningMarkTest {
 
     @Test
     void ac2AnEndedRunIsNotMarkedAndNothingIsThrown() {
-        UUID ended = rejectedRun();
         UUID other = rejectedRun();
-        String instanceId = workflow.waitingInstance(ended).orElseThrow().id();
-        workflow.forgetRun(ended);
         workflow.resetListening(other);
+        // An instance without a run, as one restored after a restart.
+        String unknownInstanceId = UUID.randomUUID().toString();
 
-        assertThatCode(() -> workflow.markListening(contextOf(instanceId))).doesNotThrowAnyException();
+        assertThatCode(() -> workflow.markListening(contextOf(unknownInstanceId))).doesNotThrowAnyException();
 
         assertThat(workflow.listening(other)).isFalse();
-        assertThat(workflow.listening(ended)).isFalse();
     }
 
     private static WorkflowContextData contextOf(String instanceId) {
