@@ -6,13 +6,13 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Replaces Payments by a test double that holds the payment, and sets a short settle timeout.
+ * Replaces Payments by the switchable test double, and sets a short settle timeout.
  */
-public class StuckPaymentProfile implements QuarkusTestProfile {
+public class SwitchablePaymentProfile implements QuarkusTestProfile {
 
     @Override
     public Set<Class<?>> getEnabledAlternatives() {
-        return Set.of(StuckPaymentService.class);
+        return Set.of(SwitchablePaymentService.class);
     }
 
     @Override

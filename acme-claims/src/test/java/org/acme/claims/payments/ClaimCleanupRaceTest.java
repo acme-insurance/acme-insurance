@@ -9,13 +9,13 @@ import org.acme.api.claims.IncidentType;
 import org.acme.claims.ClaimCleanup;
 import org.acme.claims.ClaimEntity;
 import org.acme.claims.KafkaTopic;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,7 +27,7 @@ import static org.awaitility.Awaitility.await;
  * deleted claim alone.
  */
 @QuarkusTest
-@TestProfile(HeldPaymentProfile.class)
+@TestProfile(SwitchablePaymentProfile.class)
 class ClaimCleanupRaceTest {
 
     private static final String DEAD_LETTER_TOPIC = "claim-approved-payments-dlq";
@@ -35,10 +35,14 @@ class ClaimCleanupRaceTest {
     @Inject
     PaymentService payments;
 
+    @BeforeEach
+    void switchPayments() {
+        SwitchablePaymentService.mode = SwitchablePaymentService.Mode.HOLD;
+        SwitchablePaymentService.recordPayment = true;
+    }
+
     @Test
     void ac1CleanupDuringTheHeldPaymentDoesNotThrowAndTheRecorderLeavesTheClaimAlone() throws InterruptedException {
-        HeldPaymentService.release = new CountDownLatch(1);
-        HeldPaymentService.entered = new CountDownLatch(1);
         UUID claimId = QuarkusTransaction.requiringNew().call(() -> {
             ClaimEntity claim = new ClaimEntity();
             claim.policyNumber = "CAR-2024-0042";
@@ -51,10 +55,10 @@ class ClaimCleanupRaceTest {
             return claim.id;
         });
         ClaimApprovedMessages.publish(claimId, ClaimApprovedMessages.marie(claimId), UUID.randomUUID().toString());
-        assertThat(HeldPaymentService.entered.await(30, TimeUnit.SECONDS)).isTrue();
+        assertThat(SwitchablePaymentService.entered.await(30, TimeUnit.SECONDS)).isTrue();
 
         assertThatCode(ClaimCleanup::deleteAll).doesNotThrowAnyException();
-        HeldPaymentService.release.countDown();
+        SwitchablePaymentService.release.countDown();
 
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(payments.paymentsOf(claimId)).hasSize(1));
         await().during(Duration.ofSeconds(2)).atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
