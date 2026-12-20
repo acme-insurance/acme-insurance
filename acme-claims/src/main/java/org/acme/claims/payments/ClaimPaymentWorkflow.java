@@ -217,19 +217,6 @@ public class ClaimPaymentWorkflow extends Flow {
         return run != null && run.listening().get();
     }
 
-    /**
-     * Forgets the in-memory run of a claim, which leaves the instance in the state of one restored after a restart.
-     * For tests.
-     *
-     * @param claimId the claim whose run is forgotten
-     */
-    void forgetRun(UUID claimId) {
-        Run run = runs.remove(claimId);
-        if (run != null) {
-            runsByInstanceId.remove(run.instance().id(), run);
-        }
-    }
-
     private void removeRun(UUID claimId, Run run) {
         runs.remove(claimId, run);
         runsByInstanceId.remove(run.instance().id(), run);
