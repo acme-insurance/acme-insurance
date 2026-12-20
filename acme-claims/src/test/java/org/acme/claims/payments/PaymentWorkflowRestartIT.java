@@ -8,7 +8,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.kafka.ConfluentKafkaContainer;
+import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.io.IOException;
@@ -45,14 +45,14 @@ class PaymentWorkflowRestartIT {
     private static final Path RUNNER = Path.of("target", "quarkus-app", "quarkus-run.jar").toAbsolutePath();
 
     private static PostgreSQLContainer postgres;
-    private static ConfluentKafkaContainer kafka;
+    private static KafkaContainer kafka;
 
     private final List<Process> processes = new ArrayList<>();
 
     @BeforeAll
     static void startContainers() {
         postgres = new PostgreSQLContainer("postgres:17");
-        kafka = new ConfluentKafkaContainer("confluentinc/cp-kafka:7.8.0");
+        kafka = new KafkaContainer("apache/kafka-native:4.2.0");
         postgres.start();
         kafka.start();
     }
