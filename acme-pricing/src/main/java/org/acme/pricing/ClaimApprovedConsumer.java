@@ -1,6 +1,8 @@
 package org.acme.pricing;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Optional;
 
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.header.Header;
@@ -13,13 +15,19 @@ import tools.jackson.databind.ObjectMapper;
 
 import io.smallrye.common.annotation.RunOnVirtualThread;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.transaction.Transactional;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import org.acme.api.claims.ClaimApproved;
+import org.acme.pricing.risk.RiskAssessment;
+import org.acme.pricing.risk.RiskEntity;
+import org.acme.pricing.risk.RiskFacts;
+import org.acme.pricing.risk.RiskScorer;
 
 /**
- * Stores one loss for each {@code claim-approved} message.
+ * Stores one loss for each {@code claim-approved} message, then reassesses the risk of its policy.
  * <p>
- * Delivery is at least once, so the {@code outbox-id} header is stored with a unique constraint and a message already
+ * The loss is stored in its own transaction. The model call runs with no transaction open, and the risk is stored in
+ * a second one. A model that fails leaves the loss stored and fails the message, so the connector sends it to the
+ * dead-letter topic. Delivery is at least once, so the {@code outbox-id} header is stored with a unique constraint and a message already
  * stored is skipped. A message that cannot be read, or that has no {@code outbox-id}, fails: the connector sends it
  * to the dead-letter topic.
  */
@@ -31,23 +39,49 @@ public class ClaimApprovedConsumer {
     private static final Logger LOG = Logger.getLogger(ClaimApprovedConsumer.class);
 
     private final ObjectMapper mapper;
+    private final ExposureConfig exposureConfig;
+    private final RiskScorer riskScorer;
 
-    ClaimApprovedConsumer(ObjectMapper mapper) {
+    ClaimApprovedConsumer(ObjectMapper mapper, ExposureConfig exposureConfig, RiskScorer riskScorer) {
         this.mapper = mapper;
+        this.exposureConfig = exposureConfig;
+        this.riskScorer = riskScorer;
     }
 
     /**
-     * Consumes one message and stores its loss, once. The message is acknowledged after the loss is stored.
+     * Consumes one message: stores its loss once, then stores the risk of the policy once for the claim. The message
+     * is acknowledged after both are stored.
      *
      * @param record the Kafka record
      */
     @Incoming("claim-approved")
     @Acknowledgment(Acknowledgment.Strategy.POST_PROCESSING)
     @RunOnVirtualThread
-    @Transactional
     public void consume(ConsumerRecord<String, String> record) {
         String outboxId = outboxId(record);
         ClaimApproved event = parse(record.value());
+        Optional<RiskFacts> facts = QuarkusTransaction.requiringNew().call(() -> storeLoss(outboxId, event));
+        if (facts.isEmpty()) {
+            return;
+        }
+        RiskAssessment assessment = riskScorer.score(event.claimId().toString(), facts.get());
+        RiskEntity risk = new RiskEntity();
+        risk.claimId = event.claimId();
+        risk.policyNumber = event.policyNumber();
+        risk.level = assessment.level();
+        risk.rationale = assessment.rationale();
+        risk.assessedAt = Instant.now();
+        boolean stored = QuarkusTransaction.requiringNew().call(risk::insertIfAbsent);
+        if (!stored) {
+            LOG.debugf("Risk of message %s already stored, skipped", outboxId);
+        }
+    }
+
+    /**
+     * Stores the loss, then reads the facts the risk agent needs. Returns no facts when the claim already has a risk,
+     * so a repeated message costs no model call.
+     */
+    private Optional<RiskFacts> storeLoss(String outboxId, ClaimApproved event) {
         LossEntity loss = new LossEntity();
         loss.outboxId = outboxId;
         loss.claimId = event.claimId();
@@ -61,6 +95,13 @@ public class ClaimApprovedConsumer {
         if (!loss.insertIfAbsent()) {
             LOG.debugf("Message %s already stored, skipped", outboxId);
         }
+        if (RiskEntity.existsByClaimId(event.claimId())) {
+            return Optional.empty();
+        }
+        LossEntity.Exposure exposure = LossEntity.exposure(event.region(), event.incidentType(),
+                Instant.now().minus(exposureConfig.exposurePeriod()));
+        return Optional.of(new RiskFacts(event.incidentType(), event.region(), exposure.losses(), exposure.total(),
+                LossEntity.countByPolicyNumber(event.policyNumber())));
     }
 
     private static String outboxId(ConsumerRecord<String, String> record) {

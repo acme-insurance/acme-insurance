@@ -71,6 +71,16 @@ public class LossEntity extends PanacheEntity {
     }
 
     /**
+     * Counts the losses stored for a policy.
+     *
+     * @param policyNumber the policy number
+     * @return the number of losses, {@code 0} when there is none
+     */
+    public static long countByPolicyNumber(String policyNumber) {
+        return count("policyNumber", policyNumber);
+    }
+
+    /**
      * Counts the EUR losses of one incident type in one region approved since a given time, and sums them.
      *
      * @param region the ISO 3166-2 code of the region
