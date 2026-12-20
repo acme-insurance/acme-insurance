@@ -4,12 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -46,6 +49,7 @@ class MarieClaimAcrossApplicationsTest {
     private final ObjectMapper mapper = new ObjectMapper();
     private FakeOpenAiServer model;
     private UUID claimId;
+    private long offerId;
 
     @BeforeAll
     void startStack() {
@@ -99,6 +103,27 @@ class MarieClaimAcrossApplicationsTest {
 
     @Test
     @Order(3)
+    void offerAc1ApprovedClaimGivesOneProposedOfferWithTheCannedText() throws Exception {
+        await().atMost(Duration.ofMinutes(2)).pollInterval(Duration.ofSeconds(1)).ignoreExceptions()
+                .untilAsserted(() -> assertThat(offersOfTheClaim("PROPOSED")).hasSize(1));
+        OfferView offer = offersOfTheClaim("PROPOSED").getFirst();
+        assertThat(offer.text()).isEqualTo(cannedOffer().text());
+        offerId = offer.id();
+    }
+
+    @Test
+    @Order(4)
+    void offerAc2SalesRepApprovalMovesTheOfferOutOfProposed() throws Exception {
+        Map<String, Object> decision = Map.of("outcome", "APPROVED", "salesRep", "s.martin",
+                "reason", "Marie is a long-standing customer.");
+        assertThat(send(post(CRM + "/offers/" + offerId + "/decision", decision)).statusCode()).isEqualTo(200);
+
+        assertThat(offersOfTheClaim("PROPOSED")).isEmpty();
+        assertThat(offersOfTheClaim("APPROVED")).extracting(OfferView::id).containsExactly(offerId);
+    }
+
+    @Test
+    @Order(5)
     void ac3RestartingClaimsDoesNotDuplicateAnything() throws Exception {
         ComposeStack.restartClaims();
         await().atMost(Duration.ofMinutes(2)).pollInterval(Duration.ofSeconds(1)).ignoreExceptions()
@@ -110,9 +135,10 @@ class MarieClaimAcrossApplicationsTest {
     }
 
     @Test
-    @Order(4)
+    @Order(6)
     void ac4TheModelNeverReceivedTheMedicalNotes() {
-        assertThat(model.requests()).hasSizeGreaterThanOrEqualTo(4);
+        assertThat(model.requests()).hasSizeGreaterThanOrEqualTo(5);
+        assertThat(model.requests()).anyMatch(request -> request.contains("retention offer"));
         assertThat(model.requests()).noneMatch(request -> request.contains("hypertension"));
         assertThat(model.requests()).noneMatch(request -> request.contains("medicalNotes"));
     }
@@ -139,6 +165,23 @@ class MarieClaimAcrossApplicationsTest {
 
     private List<LossResponse> losses() throws Exception {
         return list(PRICING + "/claims/" + claimId + "/losses", new TypeReference<>() { });
+    }
+
+    private List<OfferView> offersOfTheClaim(String status) throws Exception {
+        List<OfferView> offers = list(CRM + "/offers?status=" + status, new TypeReference<>() { });
+        return offers.stream().filter(offer -> claimId.equals(offer.claimId())).toList();
+    }
+
+    private OfferView cannedOffer() throws Exception {
+        try (InputStream in = getClass().getResourceAsStream("/canned/offer.json")) {
+            return mapper.readValue(new String(in.readAllBytes(), StandardCharsets.UTF_8), OfferView.class);
+        }
+    }
+
+    /**
+     * The fields of an offer of the CRM REST API that this test reads. CRM types are not shared with other modules.
+     */
+    private record OfferView(long id, UUID claimId, String text, String status, Instant createdAt) {
     }
 
     private List<InteractionResponse> interactions() throws Exception {

@@ -24,7 +24,7 @@ final class ComposeStack {
     }
 
     /**
-     * Builds and starts the stack, with the model base URL given to Claims.
+     * Builds and starts the stack, with the model base URL given to Claims and CRM.
      */
     static void up(String openAiBaseUrl) {
         // The applications refuse to start without a key. The fake model server ignores its value.
