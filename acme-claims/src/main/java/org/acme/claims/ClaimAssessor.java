@@ -145,7 +145,15 @@ public class ClaimAssessor {
      * @return {@code false} when every slot is taken and the claim was left untouched
      */
     public boolean tryAssess(UUID claimId) {
-        throw new UnsupportedOperationException();
+        if (!slots.tryAcquire()) {
+            return false;
+        }
+        try {
+            assessInSlot(claimId);
+        } finally {
+            slots.release();
+        }
+        return true;
     }
 
     private void assessInSlot(UUID claimId) {
