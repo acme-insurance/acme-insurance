@@ -271,24 +271,30 @@ public class ClaimEntity extends PanacheEntityBase {
     }
 
     /**
-     * Lists the ids of the claims that have been {@code REGISTERED} since before a given instant, oldest first.
+     * Lists the ids of the {@code REGISTERED} claims the recovery job may assess, oldest first. A claim with a
+     * next-attempt time is due when that time has come; a claim without one is due when it was registered before
+     * the cutoff.
      *
-     * @param cutoff the instant before which the claim must have been registered
+     * @param cutoff the instant before which a claim without a next-attempt time must have been registered
+     * @param now the instant a next-attempt time must not be after
      * @param limit the largest number of ids to return
      * @return the ids, empty when there are none
      */
-    public static List<UUID> registeredBefore(Instant cutoff, int limit) {
+    public static List<UUID> dueForAssessment(Instant cutoff, Instant now, int limit) {
         return getEntityManager().createQuery(
-                "select c.id from ClaimEntity c where c.status = :status and c.registeredAt < :cutoff "
-                        + "order by c.registeredAt, c.id", UUID.class)
+                "select c.id from ClaimEntity c where c.status = :status "
+                        + "and ((c.nextAttemptAt is null and c.registeredAt < :cutoff) or c.nextAttemptAt <= :now) "
+                        + "order by coalesce(c.nextAttemptAt, c.registeredAt), c.id", UUID.class)
                 .setParameter("status", ClaimStatus.REGISTERED)
                 .setParameter("cutoff", cutoff)
+                .setParameter("now", now)
                 .setMaxResults(limit)
                 .getResultList();
     }
 
     /**
      * Moves a claim from {@code REGISTERED} to {@code ASSESSING} in one conditional update, so only one caller wins.
+     * Counts the assessment and clears the next-attempt time.
      *
      * @param id the claim id
      * @param since the start of the assessment
@@ -296,7 +302,8 @@ public class ClaimEntity extends PanacheEntityBase {
      */
     public static boolean startAssessment(UUID id, Instant since) {
         return getEntityManager().createQuery(
-                "update versioned ClaimEntity set status = :assessing, assessingSince = :since "
+                "update versioned ClaimEntity set status = :assessing, assessingSince = :since, "
+                        + "assessmentAttempts = assessmentAttempts + 1, nextAttemptAt = null "
                         + "where id = :id and status = :registered")
                 .setParameter("assessing", ClaimStatus.ASSESSING)
                 .setParameter("since", since)

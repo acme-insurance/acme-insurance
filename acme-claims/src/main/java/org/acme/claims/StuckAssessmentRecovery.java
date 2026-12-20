@@ -36,9 +36,9 @@ public class StuckAssessmentRecovery {
     }
 
     /**
-     * Starts the assessment of the oldest claims in {@code REGISTERED} since longer than the configured timeout,
-     * counted from their registration, at most {@code acme.claims.recovery-batch-size} of them; the next run takes
-     * the rest. The assessor moves the claim with a conditional update, so when several runs meet on a claim only
+     * Starts the assessment of the oldest claims in {@code REGISTERED} that are due, at most {@code acme.claims.recovery-batch-size} of them; the next run takes
+     * the rest. A claim waiting for a retry after a transient failure is due when its next-attempt time has come;
+     * any other claim is due when it was registered longer ago than the configured timeout. The assessor moves the claim with a conditional update, so when several runs meet on a claim only
      * one assesses it. A claim whose start throws stays {@code REGISTERED} for the next run; the claim id and the
      * exception class are logged, never the message.
      *
@@ -54,9 +54,10 @@ public class StuckAssessmentRecovery {
     }
 
     private void assessOverdueRegistered() {
-        Instant cutoff = clock.instant().minus(config.assessmentTimeout());
+        Instant now = clock.instant();
+        Instant cutoff = now.minus(config.assessmentTimeout());
         List<UUID> overdue = QuarkusTransaction.requiringNew().call(() ->
-                ClaimEntity.registeredBefore(cutoff, config.recoveryBatchSize()));
+                ClaimEntity.dueForAssessment(cutoff, now, config.recoveryBatchSize()));
         for (UUID id : overdue) {
             try {
                 assessor.assess(id);

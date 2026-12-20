@@ -1,11 +1,19 @@
 package org.acme.claims;
 
+import dev.langchain4j.exception.InternalServerException;
+import dev.langchain4j.exception.RateLimitException;
+
+import java.io.IOException;
+import java.io.InterruptedIOException;
+import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 
 /**
  * Rules of the retry of an assessment: which failures are transient and how long to wait before the next attempt.
  */
 public final class AssessmentRetry {
+
+    private static final int MAX_DEPTH = 20;
 
     private AssessmentRetry() {
     }
@@ -18,7 +26,22 @@ public final class AssessmentRetry {
      * @return {@code true} when the whole assessment is worth trying again later
      */
     public static boolean isTransient(Throwable failure) {
-        throw new UnsupportedOperationException("Not implemented yet");
+        boolean transientCause = false;
+        int depth = 0;
+        for (Throwable cause = failure; cause != null && depth < MAX_DEPTH; cause = cause.getCause(), depth++) {
+            if (isTimeout(cause)) {
+                return false;
+            }
+            transientCause |= cause instanceof RateLimitException || cause instanceof InternalServerException
+                    || cause instanceof IOException;
+        }
+        return transientCause;
+    }
+
+    private static boolean isTimeout(Throwable cause) {
+        return cause instanceof dev.langchain4j.exception.TimeoutException
+                || cause instanceof org.eclipse.microprofile.faulttolerance.exceptions.TimeoutException
+                || cause instanceof HttpTimeoutException || cause instanceof InterruptedIOException;
     }
 
     /**
@@ -29,6 +52,6 @@ public final class AssessmentRetry {
      * @return the time to wait before the next attempt
      */
     public static Duration delayAfter(Duration baseDelay, int attempts) {
-        throw new UnsupportedOperationException("Not implemented yet");
+        return baseDelay.multipliedBy(1L << Math.min(Math.max(attempts - 1, 0), 20));
     }
 }
