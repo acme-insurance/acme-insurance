@@ -1,7 +1,7 @@
 package org.acme.crm.offer;
 
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.transaction.Transactional;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import org.acme.api.claims.IncidentType;
 import org.acme.crm.policy.ActivePolicies;
 import org.acme.crm.policy.PolicyFacts;
@@ -30,7 +30,8 @@ public class HailOfferCreator {
 
     /**
      * Stores an offer for the claim if it is an eligible hail claim, no offer exists yet for it, and both the
-     * years-as-customer and the months-before-renewal values are known. It joins the transaction of the caller.
+     * years-as-customer and the months-before-renewal values are known. It runs with no transaction open during the
+     * model call: the offer is stored afterwards, in its own transaction. The caller must not hold a transaction.
      *
      * @param customerId the customer id
      * @param claimId the approved claim
@@ -38,10 +39,9 @@ public class HailOfferCreator {
      * @param incidentType the incident type of the claim, may be {@code null}
      * @return true if an offer was stored
      */
-    @Transactional
     public boolean proposeIfEligible(String customerId, UUID claimId, String policyNumber,
             IncidentType incidentType) {
-        if (incidentType != IncidentType.HAIL || HailOfferEntity.existsByClaimId(claimId)) {
+        if (incidentType != IncidentType.HAIL || existsOffer(claimId)) {
             return false;
         }
         Optional<PolicyFacts> facts = policies.findFacts(policyNumber);
@@ -55,6 +55,15 @@ public class HailOfferCreator {
         }
         OfferFacts offerFacts = new OfferFacts(facts.get().productType(), years.getAsInt(), months.getAsInt());
         HailOffer offer = writer.write(offerFacts, claimId.toString());
+        QuarkusTransaction.requiringNew().run(() -> store(customerId, claimId, policyNumber, offer));
+        return true;
+    }
+
+    private static boolean existsOffer(UUID claimId) {
+        return QuarkusTransaction.requiringNew().call(() -> HailOfferEntity.existsByClaimId(claimId));
+    }
+
+    private static void store(String customerId, UUID claimId, String policyNumber, HailOffer offer) {
         HailOfferEntity entity = new HailOfferEntity();
         entity.claimId = claimId;
         entity.customerId = customerId;
@@ -64,6 +73,5 @@ public class HailOfferCreator {
         entity.status = HailOfferStatus.PROPOSED;
         entity.createdAt = Instant.now();
         entity.persist();
-        return true;
     }
 }
