@@ -5,6 +5,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.ws.rs.BadRequestException;
+import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.NotFoundException;
@@ -12,12 +13,15 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriBuilder;
 import org.acme.api.claims.AuditEntryResponse;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.DecisionRequest;
+import org.acme.api.claims.IbanCorrectionRequest;
+import org.acme.claims.payments.IbanCorrectionService;
 import org.acme.api.claims.PaymentResponse;
 import org.jboss.resteasy.reactive.RestResponse;
 
@@ -31,8 +35,11 @@ public class ClaimResource {
 
     private final ClaimService claims;
 
-    public ClaimResource(ClaimService claims) {
+    private final IbanCorrectionService ibanCorrections;
+
+    public ClaimResource(ClaimService claims, IbanCorrectionService ibanCorrections) {
         this.claims = claims;
+        this.ibanCorrections = ibanCorrections;
     }
 
     @POST
@@ -105,5 +112,28 @@ public class ClaimResource {
     @Path("{id}/payments")
     public List<PaymentResponse> payments(@PathParam("id") UUID id) {
         return claims.paymentsOf(id);
+    }
+
+    /**
+     * Takes the corrected IBAN of a claim whose payment the bank rejected. The payment is made again after the
+     * response: read the claim or its payments for the result.
+     *
+     * @param id the claim id
+     * @param request the corrected IBAN
+     * @return the claim, reopened for its payment
+     */
+    @POST
+    @Path("{id}/payment/iban")
+    public RestResponse<ClaimResponse> correctIban(@PathParam("id") UUID id,
+            @Valid @NotNull IbanCorrectionRequest request) {
+        return switch (ibanCorrections.correct(id, request.iban())) {
+            case ACCEPTED -> RestResponse.ResponseBuilder
+                    .<ClaimResponse>create(RestResponse.Status.ACCEPTED, claims.find(id).orElseThrow(NotFoundException::new))
+                    .build();
+            case INVALID_IBAN -> throw new BadRequestException("The IBAN is not valid");
+            case UNKNOWN_CLAIM -> throw new NotFoundException();
+            case NOT_REJECTED -> throw new ClientErrorException("The payment of the claim is not rejected",
+                    Response.Status.CONFLICT);
+        };
     }
 }

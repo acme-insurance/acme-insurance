@@ -10,4 +10,14 @@ import java.util.UUID;
  * @param iban the corrected IBAN
  */
 public record IbanCorrected(UUID claimId, String iban) {
+
+    /**
+     * Hides the IBAN, so the signal never writes it to a log.
+     *
+     * @return the claim id without the IBAN
+     */
+    @Override
+    public String toString() {
+        return "IbanCorrected[claimId=" + claimId + ", iban=***]";
+    }
 }
