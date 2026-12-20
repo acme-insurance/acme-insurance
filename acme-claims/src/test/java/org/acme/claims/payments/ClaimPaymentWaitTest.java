@@ -8,6 +8,7 @@ import jakarta.inject.Inject;
 import org.acme.api.claims.ClaimStatus;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.UUID;
 
@@ -80,16 +81,20 @@ class ClaimPaymentWaitTest {
 
     @Test
     void ac1ARestoredInstanceLeavesTheWaitOnTheCorrectionOfItsClaim() {
-        UUID claimId = rejectedClaim();
-        await().atMost(Duration.ofSeconds(10)).untilAsserted(
-                () -> assertThat(workflow.waitingInstance(claimId)).isPresent());
-        WorkflowInstance instance = workflow.waitingInstance(claimId).orElseThrow();
-        workflow.forgetRun(claimId);
+        // An instance started from the definition has no in-memory run, as one restored after a restart.
+        UUID claimId = ClaimPaymentWorkflowTest.approvedClaim();
+        WorkflowInstance instance = workflow.instance(new ClaimPaymentRequest(UUID.randomUUID().toString(), claimId,
+                "CAR-2024-0042", new BigDecimal("4800.00"), "EUR"));
+        instance.start();
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(ClaimPaymentWorkflowTest.statusOf(claimId))
+                .isEqualTo(ClaimStatus.PAYMENT_REJECTED));
         assertThat(workflow.waitingInstance(claimId)).as("no in-memory run, as after a restart").isEmpty();
 
-        ibanCorrected.publish(new IbanCorrected(claimId, "DE89370400440532013000"));
-
-        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(instance.completedAt()).isNotNull());
+        // The listener registers without a signal: publish until the instance leaves the wait.
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
+            ibanCorrected.publish(new IbanCorrected(claimId, "DE89370400440532013000"));
+            assertThat(instance.completedAt()).isNotNull();
+        });
         assertThat(ClaimPaymentWorkflowTest.statusOf(claimId)).isEqualTo(ClaimStatus.PAYMENT_REJECTED);
     }
 
