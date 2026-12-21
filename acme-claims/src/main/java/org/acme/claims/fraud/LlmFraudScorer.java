@@ -7,7 +7,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.acme.audit.AuditLog;
 import org.acme.claims.AssessmentSteps;
-import org.acme.claims.llm.LlmConfig;
+import org.acme.llm.LlmConfig;
 import org.acme.claims.llm.TokenUsageDetails;
 import org.acme.claims.llm.TokenUsageScope;
 import org.acme.promptversion.PromptVersions;
