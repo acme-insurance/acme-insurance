@@ -1,15 +1,17 @@
 import { LitElement, html, css } from 'lit';
+import { isFinal } from './acme-claim-timeline.js';
 import './acme-claim-timeline.js';
 import './acme-proposal-card.js';
 
-const POLLED = ['REGISTERED', 'ASSESSING'];
+const DECIDED = ['APPROVED', 'REJECTED', 'PAID', 'PAYMENT_REJECTED'];
 const DEFAULT_INTERVAL_MS = 2000;
+const DEFAULT_ADJUSTER_INTERVAL_MS = 10000;
 const MAX_DELAY_MS = 30000;
 const MAX_CONSECUTIVE_FAILURES = 4;
 const list = (items) => (items && items.length ? items.join(', ') : 'none');
 
 /**
- * Screen 02: follows one claim. It polls the claim while it is registered or being assessed.
+ * Screen 02: follows one claim. It polls the claim until it is paid, rejected or failed, more slowly while it waits for an adjuster.
  * The claim id is the {@code claimId} property.
  */
 export class AcmeClaimView extends LitElement {
@@ -34,6 +36,7 @@ export class AcmeClaimView extends LitElement {
 
   #timer;
   #interval = DEFAULT_INTERVAL_MS;
+  #adjusterInterval = DEFAULT_ADJUSTER_INTERVAL_MS;
   #failures = 0;
 
   connectedCallback() {
@@ -62,6 +65,7 @@ export class AcmeClaimView extends LitElement {
     try {
       const config = await (await fetch('/page-config')).json();
       this.#interval = config.pollIntervalMs;
+      this.#adjusterInterval = config.adjusterPollIntervalMs ?? this.#adjusterInterval;
     } catch {
       // keep the default interval
     }
@@ -91,8 +95,9 @@ export class AcmeClaimView extends LitElement {
       this.claim = claim;
       this.error = undefined;
       this.#failures = 0;
-      if (POLLED.includes(claim.status)) {
-        this.#timer = setTimeout(() => this.#load(claimId), this.#interval);
+      if (!isFinal(claim.status)) {
+        const delay = claim.status === 'AWAITING_ADJUSTER' ? this.#adjusterInterval : this.#interval;
+        this.#timer = setTimeout(() => this.#load(claimId), delay);
       }
     } catch (e) {
       if (this.claimId !== claimId) {
@@ -118,13 +123,22 @@ export class AcmeClaimView extends LitElement {
     const { status, proposal, failure } = this.claim;
     return html`
       ${this.error ? html`<p class="message">${this.error}</p>` : ''}
-      <acme-claim-timeline .status=${status}></acme-claim-timeline>
+      <acme-claim-timeline .status=${status} .reviewed=${this.claim.decision != null}></acme-claim-timeline>
+      ${this.#next(status)}
       ${failure
         ? html`<p class="message">Assessment failed at step ${failure.step}: ${failure.reason}</p>`
         : proposal
           ? this.#cards(proposal)
           : html`<p class="message">The agents are working on this claim.</p>`}
     `;
+  }
+
+  #next(status) {
+    const id = encodeURIComponent(this.claimId);
+    if (status === 'AWAITING_ADJUSTER') {
+      return html`<p><a href="#/adjuster/${id}">Decide this claim</a></p>`;
+    }
+    return DECIDED.includes(status) ? html`<p><a href="#/claim/${id}/ripple">See the ripple</a></p>` : '';
   }
 
   #cards({ estimate, damage, coverage, fraud, customer }) {
