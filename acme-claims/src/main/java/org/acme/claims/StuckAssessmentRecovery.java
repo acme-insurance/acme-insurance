@@ -55,9 +55,10 @@ public class StuckAssessmentRecovery {
     }
 
     private void assessOverdueRegistered() {
-        Instant cutoff = clock.instant().minus(config.assessmentTimeout());
+        Instant now = clock.instant();
+        Instant cutoff = now.minus(config.assessmentTimeout());
         List<UUID> overdue = QuarkusTransaction.requiringNew().call(() ->
-                ClaimEntity.registeredBefore(cutoff, config.recoveryBatchSize()));
+                ClaimEntity.dueForAssessment(cutoff, now, config.recoveryBatchSize()));
         for (UUID id : overdue) {
             try {
                 if (!assessor.tryAssess(id)) {

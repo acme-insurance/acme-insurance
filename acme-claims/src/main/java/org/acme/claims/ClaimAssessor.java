@@ -72,10 +72,16 @@ public class ClaimAssessor {
 
     private static final class StepFailure extends Exception {
         private final String step;
+        private final boolean transientFailure;
 
         StepFailure(String step, String reason) {
+            this(step, reason, false);
+        }
+
+        StepFailure(String step, String reason, boolean transientFailure) {
             super(reason);
             this.step = step;
+            this.transientFailure = transientFailure;
         }
     }
 
@@ -93,11 +99,13 @@ public class ClaimAssessor {
     private final ObjectMapper mapper;
     private final Clock clock;
     private final Semaphore slots;
+    private final AssessmentRetryConfig retry;
 
     public ClaimAssessor(DocumentService documents, PolicyService policies, EstimateExtractor extractor,
             DamageAssessor damageAssessor, CoverageChecker coverageChecker, FraudScorer fraudScorer,
             CustomerViewer customerViewer, ClaimRouter router, RoutingConfig routingConfig, DecisionRecorder decisions,
-            AuditLog auditLog, ObjectMapper mapper, Clock clock, AssessmentLimitConfig limit) {
+            AuditLog auditLog, ObjectMapper mapper, Clock clock, AssessmentLimitConfig limit,
+            AssessmentRetryConfig retry) {
         this.documents = documents;
         this.policies = policies;
         this.extractor = extractor;
@@ -112,6 +120,7 @@ public class ClaimAssessor {
         this.mapper = mapper;
         this.clock = clock;
         this.slots = new Semaphore(limit.maxParallelAssessments(), true);
+        this.retry = retry;
     }
 
     /**
@@ -203,10 +212,29 @@ public class ClaimAssessor {
         return false;
     }
 
-    private static void fail(UUID claimId, StepFailure failure) {
-        QuarkusTransaction.requiringNew().run(() -> finish(claimId, ClaimStatus.ASSESSMENT_FAILED, null,
-                List.of(), failure.step, failure.getMessage(), null, null));
-        LOG.warnf("Claim %s assessment failed at step %s", claimId, failure.step);
+    /**
+     * Ends the assessment of a claim. After a transient failure with attempts left, the claim goes back to
+     * {@code REGISTERED} with the time of the next attempt; otherwise it ends in {@code ASSESSMENT_FAILED}.
+     */
+    private void fail(UUID claimId, StepFailure failure) {
+        boolean retried = QuarkusTransaction.requiringNew().call(() -> {
+            ClaimEntity claim = ClaimEntity.findById(claimId);
+            if (failure.transientFailure && claim.assessmentAttempts < retry.maxAssessmentAttempts()) {
+                claim.status = ClaimStatus.REGISTERED;
+                claim.nextAttemptAt = clock.instant()
+                        .plus(AssessmentRetry.delayAfter(retry.assessmentRetryDelay(), claim.assessmentAttempts));
+                return true;
+            }
+            finish(claimId, ClaimStatus.ASSESSMENT_FAILED, null, List.of(), failure.step, failure.getMessage(), null,
+                    null);
+            return false;
+        });
+        if (retried) {
+            LOG.infof("Claim %s assessment failed at step %s for a transient reason, will be assessed again",
+                    claimId, failure.step);
+        } else {
+            LOG.warnf("Claim %s assessment failed at step %s", claimId, failure.step);
+        }
     }
 
     /**
@@ -309,7 +337,7 @@ public class ClaimAssessor {
             return action.run();
         } catch (RuntimeException e) {
             LOG.warnf("Step %s failed: %s", step, e.getClass().getName());
-            throw new StepFailure(step, AssessmentSteps.reason(step));
+            throw new StepFailure(step, AssessmentSteps.reason(step), AssessmentRetry.isTransient(e));
         }
     }
 }
