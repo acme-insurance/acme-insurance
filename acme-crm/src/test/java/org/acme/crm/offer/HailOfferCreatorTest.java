@@ -76,8 +76,8 @@ class HailOfferCreatorTest {
 
         assertThatThrownBy(() -> QuarkusTransaction.requiringNew()
                 .run(() -> creator.proposeIfEligible(CUSTOMER, claimId, POLICY, IncidentType.HAIL)))
-                .hasRootCauseInstanceOf(IllegalStateException.class)
-                .hasRootCauseMessage("proposeIfEligible must be called with no transaction open");
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("proposeIfEligible must be called with no transaction open");
         assertThat(writer.facts).isEmpty();
         assertThat(offersOf(claimId)).isEmpty();
     }
