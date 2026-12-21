@@ -15,6 +15,7 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriBuilder;
 import org.acme.api.claims.AuditEntryResponse;
@@ -30,8 +31,10 @@ import org.acme.api.claims.PaymentResponse;
 import org.jboss.resteasy.reactive.RestResponse;
 
 import java.net.URI;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Path("/claims")
 @RunOnVirtualThread
@@ -69,7 +72,11 @@ public class ClaimResource {
             try {
                 wanted = ClaimStatus.valueOf(status);
             } catch (IllegalArgumentException e) {
-                throw new BadRequestException("Unknown status", e);
+                throw new BadRequestException(Response.status(Response.Status.BAD_REQUEST)
+                        .type(MediaType.TEXT_PLAIN)
+                        .entity("Unknown status. Valid statuses: "
+                                + Arrays.stream(ClaimStatus.values()).map(Enum::name).collect(Collectors.joining(", ")))
+                        .build(), e);
             }
         }
         return claims.list(wanted, Integer.parseInt(page));
