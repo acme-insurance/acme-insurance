@@ -19,6 +19,6 @@ public class PageConfigResource {
 
     @GET
     public PageConfig get() {
-        return new PageConfig(config.pollInterval().toMillis());
+        return new PageConfig(config.pollInterval().toMillis(), 0);
     }
 }
