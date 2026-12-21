@@ -11,6 +11,7 @@ export class AcmeOffers extends LitElement {
     _offers: { state: true },
     _error: { state: true },
     _problems: { state: true },
+    _notice: { state: true },
     _sending: { state: true },
   };
 
@@ -59,6 +60,7 @@ export class AcmeOffers extends LitElement {
         gap: 1rem;
       }
       .rationale,
+      .notice,
       .empty,
       .error,
       .problems {
@@ -114,6 +116,7 @@ export class AcmeOffers extends LitElement {
       return;
     }
     this._sending = true;
+    this._notice = undefined;
     try {
       const response = await fetch(`/api/crm/offers/${encodeURIComponent(offer.id)}/decision`, {
         method: 'POST',
@@ -121,8 +124,8 @@ export class AcmeOffers extends LitElement {
         body: JSON.stringify({ outcome, salesRep, reason }),
       });
       if (response.status === 409) {
-        this._setProblems(offer.id, ['Someone else already decided this offer']);
         await this._load();
+        this._notice = 'Someone else already decided this offer. The list is up to date.';
       } else if (!response.ok) {
         this._setProblems(offer.id, [`CRM refused the decision (${response.status})`]);
       } else {
@@ -176,6 +179,7 @@ export class AcmeOffers extends LitElement {
     return html`
       <div class="section-label"><span class="number">06</span><span>Offers</span></div>
       <h2>Hail offers waiting for a sales rep</h2>
+      ${this._notice ? html`<p class="notice" role="status">${this._notice}</p>` : ''}
       ${this._renderList()}
     `;
   }
