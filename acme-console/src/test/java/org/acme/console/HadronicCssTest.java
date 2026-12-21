@@ -62,7 +62,10 @@ class HadronicCssTest {
      * Finds the rule of a layer by its own selector and checks that it has pointer-events: none.
      */
     private static void assertLayerLetsClicksThrough(String css, String layer) {
-        throw new UnsupportedOperationException();
+        String selector = LAYERS.get(layer);
+        Matcher rule = Pattern.compile("(?:^|[};])\\s*" + Pattern.quote(selector) + "\\s*\\{([^}]*)\\}").matcher(css.replaceAll("(?s)/\\*.*?\\*/", ""));
+        assertThat(rule.find()).as("a rule for the %s layer (selector %s)", layer, selector).isTrue();
+        assertThat(rule.group(1)).as("%s layer", layer).containsPattern("pointer-events:\\s*none");
     }
 
     @Test
