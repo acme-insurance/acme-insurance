@@ -2,8 +2,10 @@ package org.acme.claims;
 
 import io.smallrye.common.annotation.RunOnVirtualThread;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.DefaultValue;
@@ -19,13 +21,17 @@ import org.acme.api.claims.AuditEntryResponse;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
+import org.acme.api.claims.DecidedClaimsSummaryResponse;
 import org.acme.api.claims.DecisionRequest;
 import org.acme.api.claims.IbanCorrectionRequest;
+import org.acme.api.claims.IncidentType;
 import org.acme.claims.payments.IbanCorrectionService;
 import org.acme.api.claims.PaymentResponse;
 import org.jboss.resteasy.reactive.RestResponse;
 
 import java.net.URI;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.UUID;
 
@@ -69,6 +75,44 @@ public class ClaimResource {
             }
         }
         return claims.list(wanted, Integer.parseInt(page));
+    }
+
+    /**
+     * Summarizes the decided claims of one garage, for a regulator who asks why they were paid.
+     *
+     * @param garage the garage name, required, at most 200 characters; compared after trimming and ignoring case
+     * @param incidentType the incident type to keep, or absent for every type; an unknown name gives a 400
+     * @param from the first decision date to keep (ISO date), or absent; a bad date gives a 400
+     * @param to the last decision date to keep, included (ISO date), or absent; a bad date gives a 400
+     * @param page the page number of the claim ids, starting at 0
+     * @return the summary
+     */
+    @GET
+    @Path("decided")
+    public DecidedClaimsSummaryResponse decided(@QueryParam("garage") @NotBlank @Size(max = 200) String garage,
+            @QueryParam("incidentType") String incidentType, @QueryParam("from") String from,
+            @QueryParam("to") String to,
+            @QueryParam("page") @DefaultValue("0") @Pattern(regexp = "\\d{1,9}") String page) {
+        IncidentType type = null;
+        if (incidentType != null && !incidentType.isEmpty()) {
+            try {
+                type = IncidentType.valueOf(incidentType);
+            } catch (IllegalArgumentException e) {
+                throw new BadRequestException("Unknown incident type", e);
+            }
+        }
+        return claims.summarizeDecided(garage, type, date(from), date(to), Integer.parseInt(page));
+    }
+
+    private static LocalDate date(String value) {
+        if (value == null || value.isEmpty()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(value);
+        } catch (DateTimeParseException e) {
+            throw new BadRequestException("Not an ISO date", e);
+        }
     }
 
     @GET

@@ -14,7 +14,9 @@ import org.acme.api.claims.ClaimOutcome;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
+import org.acme.api.claims.DecidedClaimsSummaryResponse;
 import org.acme.api.claims.DecisionRequest;
+import org.acme.api.claims.IncidentType;
 import org.acme.api.claims.DecisionResponse;
 import org.acme.api.claims.FraudLevel;
 import org.acme.api.claims.PaymentResponse;
@@ -27,6 +29,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -80,6 +83,12 @@ public class PersistentClaimService implements ClaimService {
     public List<ClaimResponse> list(ClaimStatus status, int page) {
         return QuarkusTransaction.requiringNew().call(() -> ClaimEntity.newestFirst(status, page, list.listPageSize())
                 .stream().map(this::toResponse).toList());
+    }
+
+    @Override
+    public DecidedClaimsSummaryResponse summarizeDecided(String garage, IncidentType incidentType, LocalDate from,
+            LocalDate to, int page) {
+        throw new UnsupportedOperationException();
     }
 
     @Override
