@@ -3,7 +3,7 @@ package org.acme.pricing.risk;
 import java.time.Duration;
 
 import org.acme.audit.AuditLog;
-import org.acme.pricing.llm.LlmConfig;
+import org.acme.llm.LlmConfig;
 import org.acme.promptversion.PromptVersions;
 
 import jakarta.enterprise.context.ApplicationScoped;

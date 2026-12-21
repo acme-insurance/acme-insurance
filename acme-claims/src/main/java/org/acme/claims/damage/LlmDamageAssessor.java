@@ -16,7 +16,7 @@ import org.acme.promptversion.PromptVersions;
 import tools.jackson.databind.ObjectMapper;
 import org.acme.claims.AssessmentSteps;
 import org.acme.claims.documents.Document;
-import org.acme.claims.llm.LlmConfig;
+import org.acme.llm.LlmConfig;
 import org.acme.claims.llm.TokenUsageDetails;
 import org.acme.claims.llm.TokenUsageScope;
 

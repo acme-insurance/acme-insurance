@@ -1,11 +1,10 @@
-package org.acme.claims.llm;
+package org.acme.llm;
 
 import java.time.Duration;
 
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
-import jakarta.inject.Inject;
 
 /**
  * Checks at startup that the call timeout leaves room for one guardrail reprompt (ADR 0006).
@@ -20,7 +19,6 @@ public class LlmTimeoutCheck {
      *
      * @param config the LLM configuration
      */
-    @Inject
     public LlmTimeoutCheck(LlmConfig config) {
         this.config = config;
     }

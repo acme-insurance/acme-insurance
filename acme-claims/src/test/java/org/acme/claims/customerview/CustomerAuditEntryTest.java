@@ -15,7 +15,7 @@ import org.acme.api.claims.ValueTier;
 import org.acme.audit.AuditEntry;
 import org.acme.audit.RecordingAuditLog;
 import org.acme.claims.AssessmentSteps;
-import org.acme.claims.llm.TestLlmConfig;
+import org.acme.llm.TestLlmConfig;
 import org.acme.claims.policy.Customer;
 import org.acme.claims.policy.Policy;
 import org.acme.claims.policy.PolicyService;
