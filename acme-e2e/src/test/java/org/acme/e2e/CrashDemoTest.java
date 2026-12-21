@@ -10,6 +10,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
@@ -43,6 +44,8 @@ class CrashDemoTest {
     void startStack() {
         model = new FakeOpenAiServer();
         ComposeStack.up("http://host.docker.internal:" + model.port() + "/v1/");
+        // A non-zero exit code throws, which fails the class.
+        ComposeStack.run(Duration.ofMinutes(10), Map.of(), List.of("bash", "demo/crash.sh", "--no-pause"));
     }
 
     @AfterAll
