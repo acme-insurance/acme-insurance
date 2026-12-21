@@ -12,6 +12,9 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import tools.jackson.databind.ObjectMapper;
 
@@ -27,6 +30,11 @@ final class FakeOpenAiServer implements AutoCloseable {
     private final ObjectMapper mapper = new ObjectMapper();
     private final HttpServer server;
     private final List<String> requests = new CopyOnWriteArrayList<>();
+    private final AtomicInteger refusals = new AtomicInteger();
+    private final AtomicInteger inFlight = new AtomicInteger();
+    private final AtomicInteger maxInFlight = new AtomicInteger();
+    private final ExecutorService executor = Executors.newCachedThreadPool();
+    private volatile Duration delay = Duration.ZERO;
 
     FakeOpenAiServer() {
         try {
@@ -34,6 +42,8 @@ final class FakeOpenAiServer implements AutoCloseable {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+        // One thread per request, so that requests in progress overlap.
+        server.setExecutor(executor);
         server.createContext("/v1/chat/completions", this::answer);
         server.start();
     }
@@ -46,21 +56,21 @@ final class FakeOpenAiServer implements AutoCloseable {
      * Makes every answer wait this long. Zero by default.
      */
     void delay(Duration delay) {
-        throw new UnsupportedOperationException();
+        this.delay = delay;
     }
 
     /**
      * Refuses the next {@code count} requests with HTTP 429.
      */
     void refuseNext(int count) {
-        throw new UnsupportedOperationException();
+        refusals.set(count);
     }
 
     /**
      * Returns the highest number of requests that were in progress at the same time.
      */
     int maxInFlight() {
-        throw new UnsupportedOperationException();
+        return maxInFlight.get();
     }
 
     /**
@@ -73,12 +83,24 @@ final class FakeOpenAiServer implements AutoCloseable {
     @Override
     public void close() {
         server.stop(0);
+        executor.shutdownNow();
     }
 
     private void answer(HttpExchange exchange) throws IOException {
+        int current = inFlight.incrementAndGet();
+        maxInFlight.accumulateAndGet(current, Math::max);
         try (exchange) {
             String request = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             requests.add(request);
+            pause();
+            if (refusals.getAndUpdate(left -> Math.max(0, left - 1)) > 0) {
+                byte[] body = "{\"error\":{\"message\":\"Rate limit reached\",\"type\":\"rate_limit_exceeded\"}}"
+                        .getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().add("Content-Type", "application/json");
+                exchange.sendResponseHeaders(429, body.length);
+                exchange.getResponseBody().write(body);
+                return;
+            }
             String content = canned(request);
             Map<String, Object> completion = Map.of(
                     "id", "chatcmpl-fake",
@@ -92,6 +114,16 @@ final class FakeOpenAiServer implements AutoCloseable {
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, body.length);
             exchange.getResponseBody().write(body);
+        } finally {
+            inFlight.decrementAndGet();
+        }
+    }
+
+    private void pause() {
+        try {
+            Thread.sleep(delay);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 

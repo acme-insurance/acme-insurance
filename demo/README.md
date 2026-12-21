@@ -73,3 +73,23 @@ Claims is read at `http://localhost:8080`. Set `CLAIMS_URL` to use another addre
 When the claim has no audit trail, the script says so and exits with 1.
 
 `MarieClaimAcrossApplicationsTest` in `acme-e2e` runs the script on the Compose stack after Marie's claim is approved (`mvn verify -Pe2e`).
+
+## Hailstorm: no claim is lost (`hailstorm.sh`)
+
+A hailstorm brings many claims at once. Claims takes them all and assesses them at the pace the model allows (`acme.claims.max-parallel-assessments`, 10 by default). The others wait as `REGISTERED`.
+
+Each claim calls the real model several times. 100 claims cost real money and take a while. Point the stack at a fake model server with `QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL` (the same variable as above) unless you want that.
+
+```bash
+demo/hailstorm.sh --claims 100 --timeout 600
+```
+
+The script:
+
+1. files the claims as fast as it can, all on policy `CAR-2024-0042`, incident type `HAIL`, with the documents `DOC-EST-1001`, `DOC-IMG-1001`, `DOC-IMG-1002` and `DOC-IMG-1003`, so the fake model server answers each one with its canned answers;
+2. prints the number of claims per status every 5 seconds, until none of its claims is `REGISTERED` or `ASSESSING`;
+3. prints the total time.
+
+`--claims` is the number of claims (default 100). `--timeout` is the number of seconds the storm may last (default 600). The script ends with a non-zero code when one of its claims is `ASSESSMENT_FAILED`, or when the storm does not end in time.
+
+`HailstormDemoTest` in `acme-e2e` runs the script with 50 claims. The fake model server waits a little before each answer, counts the requests in progress, and can refuse some requests with HTTP 429 (`mvn verify -Pe2e`).
