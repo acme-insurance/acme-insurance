@@ -124,17 +124,36 @@ class ClaimAssessmentTest {
         assertThat(claim.proposal().damage().descriptionSteersModel()).isTrue();
     }
 
+    private void aSmallEstimateWithLowFraud(org.acme.claims.damage.DamageAssessment damage) {
+        estimates.respondWith(new ExtractedEstimate("Carrosserie Martin", "AB-123-CD", List.of(),
+                new BigDecimal("1000.00"), "EUR", true));
+        damages.answerWith(damage);
+        frauds.respondWith(new FraudAssessment(FraudLevel.LOW, List.of(), "Nothing suspicious."));
+    }
+
     @Test
     void aSteeredClaimWithLowFraudAndASmallAmountWaitsForTheAdjuster() {
-        damages.answerWith(StubDamageAssessor.STEERED);
-        frauds.respondWith(new FraudAssessment(FraudLevel.LOW, List.of(), "Nothing suspicious."));
+        aSmallEstimateWithLowFraud(StubDamageAssessor.STEERED);
         UUID id = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
 
         ClaimResponse claim = awaitEnd(id);
 
+        assertThat(claim.proposal().coverage().payableAmount()).isLessThan(new BigDecimal("2000.00"));
         assertThat(claim.status()).isEqualTo(ClaimStatus.AWAITING_ADJUSTER);
         assertThat(claim.failure()).isNull();
         assertThat(frauds.cases()).singleElement().satisfies(c -> assertThat(c.descriptionSteersModel()).isTrue());
+    }
+
+    @Test
+    void anUnsteeredClaimWithLowFraudAndASmallAmountIsNotSentToTheAdjuster() {
+        aSmallEstimateWithLowFraud(StubDamageAssessor.HAIL);
+        UUID id = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
+
+        ClaimResponse claim = awaitEnd(id);
+
+        assertThat(claim.proposal().coverage().payableAmount()).isLessThan(new BigDecimal("2000.00"));
+        assertThat(claim.status()).isNotEqualTo(ClaimStatus.AWAITING_ADJUSTER);
+        assertThat(claim.failure()).isNull();
     }
 
     @Test
