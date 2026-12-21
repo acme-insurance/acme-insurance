@@ -1,5 +1,6 @@
 # Demo scripts
 
+
 The scripts need the Compose stack (`mvn package`, then `docker compose up -d --build --wait` from the repository root), `curl` and `jq`. Set `OPENAI_API_KEY` first, or point `QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL` to a fake model server.
 
 Each script takes `--no-pause`, which skips the pauses for the presenter. A script stops with a message and a non-zero exit code when a step does not happen within `STEP_TIMEOUT` seconds (default 120). `CLAIMS_URL`, `PRICING_URL` and `CRM_URL` override the default local URLs.
@@ -23,3 +24,26 @@ The script:
 The kill comes after the commit of the approval. The approval event may or may not have left the outbox at that moment, and the result is the same. `kill` stops the application at once, unlike `restart`.
 
 The end-to-end test `CrashDemoTest` in `acme-e2e` runs the script with `--no-pause` (`mvn verify -Pe2e`).
+
+## Why was this claim routed
+
+`demo/why.sh <claim id>` answers "why was this claim routed to a person, and who decided?" from the audit trail of Claims (`GET /claims/{id}/audit`). It needs `bash`, `curl` and `jq`.
+
+It prints, in order:
+
+* the routing status, with its reasons;
+* each agent call, with its model, prompt version and rationale;
+* the coverage rationale;
+* the decision, with its author and rationale.
+
+It prints only what the audit trail holds, and never the input of an agent call.
+
+```
+demo/why.sh 5b0c7c1e-6a5e-4f0e-9d3a-0c5f8f1d2a77
+```
+
+Claims is read at `http://localhost:8080`. Set `CLAIMS_URL` to use another address.
+
+When the claim has no audit trail, the script says so and exits with 1.
+
+`MarieClaimAcrossApplicationsTest` in `acme-e2e` runs the script on the Compose stack after Marie's claim is approved (`mvn verify -Pe2e`).

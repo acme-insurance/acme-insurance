@@ -11,11 +11,13 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
@@ -31,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestMethodOrder;
 import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -141,6 +144,71 @@ class MarieClaimAcrossApplicationsTest {
         assertThat(model.requests()).anyMatch(request -> request.contains("retention offer"));
         assertThat(model.requests()).noneMatch(request -> request.contains("hypertension"));
         assertThat(model.requests()).noneMatch(request -> request.contains("medicalNotes"));
+    }
+
+    @Test
+    @Order(7)
+    void whyAc1TheOutputHoldsTheRoutingReasonsAndTheDecisionOfTheAdjuster() throws Exception {
+        List<JsonNode> trail = auditTrail();
+        JsonNode routing = details(trail, "routing").getFirst();
+        assertThat(routing.path("reasons")).isNotEmpty();
+
+        ScriptResult result = why(claimId.toString());
+
+        assertThat(result.exitCode()).isZero();
+        routing.path("reasons").forEach(reason -> assertThat(result.output()).contains(reason.asString()));
+        assertThat(result.output()).contains("j.dupont", "The repair estimate is fair.");
+    }
+
+    @Test
+    @Order(8)
+    void whyAc2TheOutputNamesTheModelAndThePromptVersionOfEachAgentCall() throws Exception {
+        List<JsonNode> calls = details(auditTrail(), "agent-call");
+        assertThat(calls).isNotEmpty();
+
+        ScriptResult result = why(claimId.toString());
+
+        assertThat(result.exitCode()).isZero();
+        for (JsonNode call : calls) {
+            assertThat(result.output()).contains(call.path("model").asString(), call.path("promptVersion").asString());
+        }
+    }
+
+    @Test
+    @Order(9)
+    void whyAc3AnUnknownClaimEndsWithAFailureAndSaysNoAuditTrailWasFound() throws Exception {
+        ScriptResult result = why(UUID.randomUUID().toString());
+
+        assertThat(result.exitCode()).isNotZero();
+        assertThat(result.output()).containsIgnoringCase("no audit trail");
+    }
+
+    private List<JsonNode> auditTrail() throws Exception {
+        HttpResponse<String> response = send(HttpRequest.newBuilder(URI.create(CLAIMS + "/claims/" + claimId + "/audit")));
+        assertThat(response.statusCode()).isEqualTo(200);
+        return mapper.readValue(response.body(), new TypeReference<>() { });
+    }
+
+    /**
+     * The details of the entries with the given action. The details of an entry are JSON text.
+     */
+    private List<JsonNode> details(List<JsonNode> trail, String action) {
+        return trail.stream().filter(entry -> action.equals(entry.path("action").asString()))
+                .map(entry -> mapper.readTree(entry.path("details").asString())).toList();
+    }
+
+    private ScriptResult why(String id) throws Exception {
+        Path script = Path.of("..", "demo", "why.sh").toAbsolutePath().normalize();
+        Process process = new ProcessBuilder("bash", script.toString(), id).redirectErrorStream(true).start();
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertThat(process.waitFor(30, TimeUnit.SECONDS)).isTrue();
+        return new ScriptResult(process.exitValue(), output);
+    }
+
+    /**
+     * The exit code of {@code demo/why.sh} and its output, standard error included.
+     */
+    private record ScriptResult(int exitCode, String output) {
     }
 
     private void assertOnceForTheApprovedAmount() throws Exception {
