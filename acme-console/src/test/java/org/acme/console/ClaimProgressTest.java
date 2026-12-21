@@ -59,4 +59,25 @@ class ClaimProgressTest {
 
         assertThat(bundle).contains("customElements.define(\"acme-claim-view\"");
     }
+
+    @Test
+    void ac1_theProposalComesBackUnchanged() {
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        String body = given().when().get("/api/claims/claims/" + StubUpstreams.MARIE_CLAIM_ID)
+                .then().statusCode(200).extract().asString();
+
+        assertThat(mapper.readTree(body).get("proposal"))
+                .isEqualTo(mapper.readTree(StubUpstreams.MARIE_CLAIM_JSON).get("proposal"));
+    }
+
+    @Test
+    void ac2_theBundleDefinesTheSharedProposalCards() {
+        String html = given().when().get("/").then().statusCode(200).extract().asString();
+        Matcher script = SCRIPT_SRC.matcher(html);
+        assertThat(script.find()).as("a script tag in the page").isTrue();
+
+        String bundle = given().when().get(script.group(1)).then().statusCode(200).extract().asString();
+
+        assertThat(bundle).contains("customElements.define(\"acme-proposal-cards\"");
+    }
 }

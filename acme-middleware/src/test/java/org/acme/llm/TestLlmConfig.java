@@ -1,4 +1,4 @@
-package org.acme.claims.llm;
+package org.acme.llm;
 
 import java.time.Duration;
 

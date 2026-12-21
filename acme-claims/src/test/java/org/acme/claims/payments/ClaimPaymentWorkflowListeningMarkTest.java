@@ -17,6 +17,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.awaitility.Awaitility.await;
 
 /**
  * The listener filter marks the run of the instance in its context, and no other run.
@@ -35,11 +36,20 @@ class ClaimPaymentWorkflowListeningMarkTest {
         return claimId;
     }
 
+    /**
+     * Waits until the run of the claim has marked itself listening, then clears the mark, so the run cannot set it
+     * again after the reset.
+     */
+    private void resetOnceListening(UUID claimId) {
+        await().until(() -> workflow.listening(claimId));
+        workflow.resetListening(claimId);
+    }
+
     @Test
     void ac1OnlyTheRunOfTheContextIsMarkedListening() {
         List<UUID> claims = List.of(rejectedRun(), rejectedRun(), rejectedRun());
         String instanceId = workflow.waitingInstance(claims.get(1)).orElseThrow().id();
-        claims.forEach(workflow::resetListening);
+        claims.forEach(this::resetOnceListening);
 
         workflow.markListening(contextOf(instanceId));
 
@@ -51,7 +61,7 @@ class ClaimPaymentWorkflowListeningMarkTest {
     @Test
     void ac2AnEndedRunIsNotMarkedAndNothingIsThrown() {
         UUID other = rejectedRun();
-        workflow.resetListening(other);
+        resetOnceListening(other);
         // An instance without a run, as one restored after a restart.
         String unknownInstanceId = UUID.randomUUID().toString();
 

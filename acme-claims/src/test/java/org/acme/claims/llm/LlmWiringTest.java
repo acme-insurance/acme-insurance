@@ -9,6 +9,7 @@ import java.util.stream.Stream;
 import dev.langchain4j.model.chat.ChatModel;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import org.acme.llm.LlmConfig;
 import org.eclipse.microprofile.config.Config;
 import org.junit.jupiter.api.Test;
 

@@ -43,8 +43,7 @@ class ClaimPaymentWaitTest {
     void ac1ARejectedPaymentLeavesTheInstanceWaitingForACorrection() {
         UUID claimId = rejectedClaim();
 
-        await().atMost(Duration.ofSeconds(30)).untilAsserted(
-                () -> assertThat(ClaimApprovedOffsets.unacknowledgedMessages()).isZero());
+        ClaimApprovedOffsets.awaitAllAcknowledged();
         assertThat(workflow.waitingInstance(claimId)).isPresent();
         assertThat(ClaimPaymentWorkflowTest.statusOf(claimId)).isEqualTo(ClaimStatus.PAYMENT_REJECTED);
     }
@@ -52,11 +51,8 @@ class ClaimPaymentWaitTest {
     @Test
     void ac2TheMessageIsAcknowledgedWhileTheInstanceWaits() {
         UUID claimId = rejectedClaim();
-        await().atMost(Duration.ofSeconds(10)).untilAsserted(
-                () -> assertThat(workflow.waitingInstance(claimId)).isPresent());
 
-        await().atMost(Duration.ofSeconds(30)).untilAsserted(
-                () -> assertThat(ClaimApprovedOffsets.unacknowledgedMessages()).isZero());
+        ClaimApprovedOffsets.awaitAllAcknowledged();
         assertThat(workflow.waitingInstance(claimId)).isPresent();
     }
 
@@ -97,13 +93,11 @@ class ClaimPaymentWaitTest {
         UUID claimId = ClaimPaymentWorkflowTest.approvedClaim();
         String outboxId = UUID.randomUUID().toString();
         ClaimApprovedMessages.publish(claimId, ClaimApprovedMessages.marie(claimId), outboxId);
-        await().atMost(Duration.ofSeconds(30)).untilAsserted(
-                () -> assertThat(workflow.waitingInstance(claimId)).isPresent());
+        ClaimApprovedOffsets.awaitAllAcknowledged();
         WorkflowInstance first = workflow.waitingInstance(claimId).orElseThrow();
 
         ClaimApprovedMessages.publish(claimId, ClaimApprovedMessages.marie(claimId), outboxId);
-        await().atMost(Duration.ofSeconds(30)).untilAsserted(
-                () -> assertThat(ClaimApprovedOffsets.unacknowledgedMessages()).isZero());
+        ClaimApprovedOffsets.awaitAllAcknowledged();
 
         assertThat(workflow.waitingInstance(claimId)).containsSame(first);
         assertThat(payments.paymentsOf(claimId)).hasSize(1);

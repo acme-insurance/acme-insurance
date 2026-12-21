@@ -5,6 +5,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -27,8 +28,19 @@ final class ComposeStack {
      * Builds and starts the stack, with the model base URL given to Claims and CRM.
      */
     static void up(String openAiBaseUrl) {
+        up(openAiBaseUrl, Map.of());
+    }
+
+    /**
+     * Builds and starts the stack, with the model base URL given to Claims and CRM and extra environment variables
+     * for {@code docker compose}.
+     */
+    static void up(String openAiBaseUrl, Map<String, String> extraEnvironment) {
         // The applications refuse to start without a key. The fake model server ignores its value.
-        compose(upTimeout(), Map.of("QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL", openAiBaseUrl, "OPENAI_API_KEY", "fake-key-for-e2e"), "up", "-d", "--build", "--wait");
+        Map<String, String> environment = new HashMap<>(extraEnvironment);
+        environment.put("QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL", openAiBaseUrl);
+        environment.put("OPENAI_API_KEY", "fake-key-for-e2e");
+        compose(upTimeout(), environment, "up", "-d", "--build", "--wait");
     }
 
     /**

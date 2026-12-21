@@ -41,6 +41,7 @@ final class MotionQueryCheck {
      * Returns true when the text has an animation or keyframes outside the motion query.
      */
     static boolean hasAnimationOutsideMotionQuery(String text) {
-        return outsideMotionQuery(text).contains("animation");
+        String outside = outsideMotionQuery(text);
+        return outside.contains("animation") || outside.contains("@keyframes");
     }
 }

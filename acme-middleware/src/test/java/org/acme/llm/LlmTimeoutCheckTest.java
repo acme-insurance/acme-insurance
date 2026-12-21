@@ -1,4 +1,4 @@
-package org.acme.crm.llm;
+package org.acme.llm;
 
 import java.time.Duration;
 
@@ -9,20 +9,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class LlmTimeoutCheckTest {
 
-    private record Config(Duration timeout, int callTimeout, String modelName) implements LlmConfig {
-    }
-
     @Test
-    void aCallTimeoutLowerThanTwiceTheModelTimeoutNamesBothKeys() {
-        LlmConfig config = new Config(Duration.ofSeconds(30), 59, "m");
+    void ac2ACallTimeoutLowerThanTwiceTheModelTimeoutNamesBothKeys() {
+        LlmConfig config = new TestLlmConfig(Duration.ofSeconds(30), 59, "m");
 
         assertThatThrownBy(() -> LlmTimeoutCheck.check(config)).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("acme.llm.call-timeout").hasMessageContaining("acme.llm.timeout");
     }
 
     @Test
-    void aCallTimeoutOfTwiceTheModelTimeoutIsAccepted() {
-        LlmConfig config = new Config(Duration.ofSeconds(30), 60, "m");
+    void ac2ACallTimeoutOfTwiceTheModelTimeoutIsAccepted() {
+        LlmConfig config = new TestLlmConfig(Duration.ofSeconds(30), 60, "m");
 
         assertThatCode(() -> LlmTimeoutCheck.check(config)).doesNotThrowAnyException();
     }

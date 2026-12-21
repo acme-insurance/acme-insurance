@@ -5,9 +5,12 @@ import org.acme.api.claims.AuditEntryResponse;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
+import org.acme.api.claims.DecidedClaimsSummaryResponse;
 import org.acme.api.claims.DecisionRequest;
+import org.acme.api.claims.IncidentType;
 import org.acme.api.claims.PaymentResponse;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -68,4 +71,17 @@ public interface ClaimService {
      * @throws jakarta.ws.rs.NotFoundException when the claim does not exist
      */
     List<PaymentResponse> paymentsOf(UUID id);
+
+    /**
+     * Summarizes the decided claims of one garage. The counts and totals cover every matching claim.
+     *
+     * @param garage the garage name, compared after trimming and ignoring case
+     * @param incidentType the incident type to keep, or {@code null} for every type
+     * @param from the first decision date to keep, or {@code null}
+     * @param to the last decision date to keep, included, or {@code null}
+     * @param page the page number of the claim ids, starting at 0
+     * @return the summary
+     */
+    DecidedClaimsSummaryResponse summarizeDecided(String garage, IncidentType incidentType, LocalDate from,
+            LocalDate to, int page);
 }

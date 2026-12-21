@@ -1,13 +1,40 @@
 import { LitElement, html, css } from 'lit';
 
-const STATUSES = ['REGISTERED', 'ASSESSING', 'AWAITING_ADJUSTER', 'APPROVED', 'REJECTED', 'PAID', 'PAYMENT_REJECTED'];
+const FINAL = ['PAID', 'REJECTED', 'PAYMENT_REJECTED', 'ASSESSMENT_FAILED'];
+
+/**
+ * The statuses to show for a claim: the ones on its own path, plus, until it is final, the next ones of the same stage.
+ * A claim passed through {@code AWAITING_ADJUSTER} when it has a decision.
+ */
+export function pathOf(status, reviewed) {
+  const start = ['REGISTERED', 'ASSESSING'];
+  const base = reviewed ? [...start, 'AWAITING_ADJUSTER'] : start;
+  switch (status) {
+    case 'PAID':
+      return [...base, 'APPROVED', 'PAID'];
+    case 'PAYMENT_REJECTED':
+      return [...base, 'APPROVED', 'PAYMENT_REJECTED'];
+    case 'REJECTED':
+      return [...base, 'REJECTED'];
+    case 'ASSESSMENT_FAILED':
+      return [...start, 'ASSESSMENT_FAILED'];
+    case 'AWAITING_ADJUSTER':
+      return [...start, 'AWAITING_ADJUSTER', 'APPROVED', 'REJECTED'];
+    case 'APPROVED':
+      return [...base, 'APPROVED', 'PAID', 'PAYMENT_REJECTED'];
+    default:
+      return [...start, 'AWAITING_ADJUSTER', 'ASSESSMENT_FAILED'];
+  }
+}
+
+export const isFinal = (status) => FINAL.includes(status);
 
 /**
  * Step bar of the claim statuses. The current status is marked.
- * The status is the {@code status} property.
+ * The status is the {@code status} property. {@code reviewed} tells that the claim has a decision.
  */
 export class AcmeClaimTimeline extends LitElement {
-  static properties = { status: { type: String } };
+  static properties = { status: { type: String }, reviewed: { type: Boolean } };
 
   static styles = css`
     ol {
@@ -52,8 +79,7 @@ export class AcmeClaimTimeline extends LitElement {
   `;
 
   render() {
-    const failed = this.status === 'ASSESSMENT_FAILED';
-    const statuses = failed ? ['REGISTERED', 'ASSESSING', 'ASSESSMENT_FAILED'] : STATUSES;
+    const statuses = pathOf(this.status, this.reviewed);
     return html`
       <ol>
         ${statuses.map(

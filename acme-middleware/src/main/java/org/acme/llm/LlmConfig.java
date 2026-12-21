@@ -1,4 +1,4 @@
-package org.acme.pricing.llm;
+package org.acme.llm;
 
 import java.time.Duration;
 

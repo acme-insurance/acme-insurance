@@ -18,7 +18,6 @@ class HadronicCssTest {
 
     private static final Path CSS = Path.of("src/main/resources/web/app/hadronic.css");
     private static final Map<String, String> LAYERS = Map.of("grain", "body::before", "vignette", "body::after");
-    private static final String MOTION_QUERY = "@media (prefers-reduced-motion: no-preference)";
 
     @Test
     void textColoursReachTheirContrastOnBothBackgrounds() throws IOException {
@@ -71,23 +70,8 @@ class HadronicCssTest {
     @Test
     void everyAnimationIsInsideTheNoPreferenceMotionQuery() throws IOException {
         String css = Files.readString(CSS);
-        String outside = css;
-        int start;
-        while ((start = outside.indexOf(MOTION_QUERY)) >= 0) {
-            int depth = 0;
-            int end = outside.indexOf('{', start);
-            for (int i = end; i < outside.length(); i++) {
-                char c = outside.charAt(i);
-                if (c == '{') {
-                    depth++;
-                } else if (c == '}' && --depth == 0) {
-                    end = i;
-                    break;
-                }
-            }
-            outside = outside.substring(0, start) + outside.substring(end + 1);
-        }
-        assertThat(css).as("the motion query").contains(MOTION_QUERY);
+        String outside = MotionQueryCheck.outsideMotionQuery(css);
+        assertThat(css).as("the motion query").contains(MotionQueryCheck.MOTION_QUERY);
         assertThat(outside).doesNotContain("animation").doesNotContain("@keyframes");
     }
 
