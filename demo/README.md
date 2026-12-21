@@ -25,6 +25,32 @@ The kill comes after the commit of the approval. The approval event may or may n
 
 The end-to-end test `CrashDemoTest` in `acme-e2e` runs the script with `--no-pause` (`mvn verify -Pe2e`).
 
+## Bank rejection: the claim is paid once (`bank-rejection.sh`)
+
+The bank rejects Marie's payment, the garage gives the right IBAN, and the claim is paid once.
+
+Start the stack with Marie's policy in the list of policies the fake bank rejects, then run the script:
+
+```bash
+mvn package
+ACME_PAYMENTS_FAKE_INVALID_IBAN_POLICIES=CAR-2024-0042 docker compose up -d --build --wait
+demo/bank-rejection.sh
+```
+
+The script:
+
+1. files Marie's claim and waits for `AWAITING_ADJUSTER`;
+2. pauses, then approves 4,800.00 EUR;
+3. waits for `PAYMENT_REJECTED`, and pauses so the presenter can show the console;
+4. sends a valid French test IBAN to `POST /claims/{id}/payment/iban`;
+5. waits for `PAID` and prints the payments of the claim: one `REJECTED` and one `PAID`, both 4,800.00 EUR.
+
+`--no-pause` skips the two pauses. Each wait lasts 120 seconds at most. `ACME_DEMO_TIMEOUT_SECONDS` changes this limit for this script.
+
+Without the variable, the fake bank accepts the payment. The script then stops with a non-zero code as soon as the claim is `PAID`, and the message names `ACME_PAYMENTS_FAKE_INVALID_IBAN_POLICIES` and policy `CAR-2024-0042`. A timeout without rejection and without `PAID` gives a generic message that names the variable as a possible cause.
+
+`BankRejectionDemoTest` in `acme-e2e` runs the script with `--no-pause` on a stack started with the variable, and on a stack started without it (`mvn verify -Pe2e`).
+
 ## Why was this claim routed
 
 `demo/why.sh <claim id>` answers "why was this claim routed to a person, and who decided?" from the audit trail of Claims (`GET /claims/{id}/audit`). It needs `bash`, `curl` and `jq`.
