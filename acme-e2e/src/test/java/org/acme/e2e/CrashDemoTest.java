@@ -19,20 +19,17 @@ import org.acme.api.crm.InteractionResponse;
 import org.acme.api.pricing.LossResponse;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.MethodOrderer;
-import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
-import org.junit.jupiter.api.TestMethodOrder;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
 /**
  * Runs {@code demo/crash.sh --no-pause} on the Compose stack, with the fake model server. The script kills Claims
- * right after the approval. The tests run in order: the second one reads the state the script left.
+ * right after the approval. The script runs once in {@code @BeforeAll}. Each test reads the state it left, so the tests
+ * run in any order.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class CrashDemoTest {
 
     private static final String CLAIMS = "http://localhost:8080";
@@ -47,6 +44,8 @@ class CrashDemoTest {
     void startStack() {
         model = new FakeOpenAiServer();
         ComposeStack.up("http://host.docker.internal:" + model.port() + "/v1/");
+        // A non-zero exit code throws, which fails the class.
+        ComposeStack.run(Duration.ofMinutes(10), Map.of(), List.of("bash", "demo/crash.sh", "--no-pause"));
     }
 
     @AfterAll
@@ -56,17 +55,13 @@ class CrashDemoTest {
     }
 
     @Test
-    @Order(1)
-    void ac1TheScriptEndsWithExitCodeZeroAndTheClaimIsPaid() throws Exception {
-        ComposeStack.run(Duration.ofMinutes(10), Map.of(), List.of("bash", "demo/crash.sh", "--no-pause"));
-
+    void ac1TheClaimIsPaid() throws Exception {
         List<ClaimResponse> paid = list(CLAIMS + "/claims?status=PAID", new TypeReference<>() { });
         assertThat(paid).hasSize(1);
         assertThat(paid.getFirst().status()).isEqualTo(ClaimStatus.PAID);
     }
 
     @Test
-    @Order(2)
     void ac2TheClaimHasOnePaymentOneLossAndOneInteraction() throws Exception {
         String claimId = list(CLAIMS + "/claims?status=PAID", new TypeReference<List<ClaimResponse>>() { })
                 .getFirst().id().toString();
