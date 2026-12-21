@@ -11,6 +11,8 @@ import java.time.format.DateTimeParseException;
  */
 final class DateParameter {
 
+    private static final LocalDate LAST_DATE = LocalDate.of(9999, 12, 31);
+
     private DateParameter() {
     }
 
@@ -26,7 +28,11 @@ final class DateParameter {
             return null;
         }
         try {
-            return LocalDate.parse(value);
+            LocalDate date = LocalDate.parse(value);
+            if (date.isAfter(LAST_DATE)) {
+                throw new BadRequestException("Date after 9999-12-31");
+            }
+            return date;
         } catch (DateTimeParseException e) {
             throw new BadRequestException("Not an ISO date", e);
         }

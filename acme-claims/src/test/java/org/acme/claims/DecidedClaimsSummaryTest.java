@@ -216,4 +216,11 @@ class DecidedClaimsSummaryTest {
         given().when().get("/claims/decided?garage=g&page=-1").then().statusCode(400);
         given().when().get("/claims/decided?garage=g&incidentType=FLOOD").then().statusCode(400);
     }
+
+    @Test
+    void ac5ADateBeyondYear9999IsRejected() {
+        given().when().get("/claims/decided?garage=g&to=+999999999-12-31").then().statusCode(400);
+        given().when().get("/claims/decided?garage=g&from=+999999999-12-31").then().statusCode(400);
+        given().when().get("/claims/decided?garage=g&to=9999-12-31").then().statusCode(200);
+    }
 }
