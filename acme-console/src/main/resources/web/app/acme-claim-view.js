@@ -21,6 +21,7 @@ export class AcmeClaimView extends LitElement {
     notFound: { state: true },
     error: { state: true },
     rejection: { state: true },
+    processing: { state: true },
   };
 
   static styles = css`
@@ -57,6 +58,7 @@ export class AcmeClaimView extends LitElement {
     this.notFound = false;
     this.error = undefined;
     this.rejection = undefined;
+    this.processing = false;
     this.#failures = 0;
     try {
       const config = await (await fetch('/page-config')).json();
@@ -96,6 +98,7 @@ export class AcmeClaimView extends LitElement {
       } else {
         this.rejection = undefined;
       }
+      this.processing = false;
       if (!isFinal(claim.status)) {
         const delay = claim.status === 'AWAITING_ADJUSTER' ? this.#adjusterInterval : this.#interval;
         this.#timer = setTimeout(() => this.#load(claimId), delay);
@@ -133,6 +136,7 @@ export class AcmeClaimView extends LitElement {
       this.claim = claim;
     }
     this.rejection = undefined;
+    this.processing = this.claim?.status === 'PAYMENT_REJECTED';
     clearTimeout(this.#timer);
     this.#timer = setTimeout(() => this.#load(this.claimId), this.#interval);
   }
@@ -149,6 +153,7 @@ export class AcmeClaimView extends LitElement {
       ${this.error ? html`<p class="message">${this.error}</p>` : ''}
       <acme-claim-timeline .status=${status} .reviewed=${this.claim.decision != null}></acme-claim-timeline>
       ${this.#next(status)}
+      ${this.processing ? html`<p class="message">Payment in progress</p>` : ''}
       ${status === 'PAYMENT_REJECTED' && this.rejection
         ? html`<acme-iban-form claim-id=${this.claimId} .reason=${this.rejection}
             @iban-corrected=${(event) => this.#corrected(event)}></acme-iban-form>`
