@@ -93,3 +93,21 @@ The script:
 `--claims` is the number of claims (default 100). `--timeout` is the number of seconds the storm may last (default 600). The script ends with a non-zero code when one of its claims is `ASSESSMENT_FAILED`, or when the storm does not end in time.
 
 `HailstormDemoTest` in `acme-e2e` runs the script with 50 claims. The fake model server waits a little before each answer, counts the requests in progress, and can refuse some requests with HTTP 429 (`mvn verify -Pe2e`).
+
+## The regulator's question (`regulator.sh`)
+
+"Why were these hail claims from one garage paid?" The script answers with the totals, then with the reason behind one claim. It reads `GET /claims/decided` with the garage and `incidentType=HAIL`.
+
+```bash
+demo/regulator.sh "Carrosserie Martin"
+```
+
+The script prints:
+
+1. the number of decided claims, the approved and paid totals;
+2. the number of claims per fraud level, per routing reason and per decider (automatic or adjuster);
+3. the output of `demo/why.sh` for the first claim decided by an adjuster, or for the first claim when none was.
+
+When the garage has no decided hail claim, the script says so and exits with 1. A wrong number of arguments gives exit code 2.
+
+`RegulatorDemoTest` in `acme-e2e` files three hail claims whose canned estimate names "Carrosserie Martin", approves them, and runs the script (`mvn verify -Pe2e`).
