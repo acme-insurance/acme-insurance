@@ -5,10 +5,16 @@ import './acme-platform-note.js';
 
 const TOGGLE_KEY = 'acme.showPlatform';
 
-const STEPS = ['File a claim', 'Assessment', 'Adjuster review', 'Payment', 'The ripple'];
+const STEPS = [
+  { label: 'File a claim', href: () => '#/' },
+  { label: 'Assessment', href: (id) => id && `#/claim/${id}` },
+  { label: 'Adjuster review', href: (id) => id && `#/adjuster/${id}` },
+  { label: 'Payment', href: (id) => id && `#/claim/${id}` },
+  { label: 'The ripple', href: (id) => id && `#/claim/${id}/ripple` },
+];
 
 /**
- * Empty application shell: a header with the five steps of the story. The screens come later.
+ * Application shell: a header whose five steps link to the screens, and the screen of the current address.
  */
 export class AcmeAppShell extends LitElement {
   static styles = [
@@ -36,6 +42,15 @@ export class AcmeAppShell extends LitElement {
         font-family: var(--font-display);
         font-size: 1.25rem;
         color: var(--ink);
+      }
+      a.step {
+        text-decoration: none;
+      }
+      a.step:hover {
+        color: var(--accent);
+      }
+      .step.disabled {
+        opacity: .4;
       }
       .toggle {
         margin-left: auto;
@@ -92,10 +107,15 @@ export class AcmeAppShell extends LitElement {
       : '';
   }
 
+  _claimId() {
+    const match = /^#\/(?:claim|adjuster)\/([^/]+)/.exec(this._hash);
+    return match ? match[1] : undefined;
+  }
+
   _screen() {
     const ripple = /^#\/claim\/([^/]+)\/ripple$/.exec(this._hash);
-    if (this._hash === '#/file') {
-      return html`<acme-claim-form></acme-claim-form>`;
+    if (['', '#', '#/', '#/file'].includes(this._hash)) {
+      return html`<acme-claim-form></acme-claim-form><acme-claim-list></acme-claim-list>`;
     }
     if (ripple) {
       return html`<acme-ripple claim-id=${ripple[1]}></acme-ripple>`;
@@ -113,19 +133,23 @@ export class AcmeAppShell extends LitElement {
       : html`<slot></slot>`;
   }
 
+  _step({ label, href }, index) {
+    const target = href(this._claimId());
+    const content = html`
+      <span class="number">${String(index + 1).padStart(2, '0')}</span>
+      <span>${label}</span>
+    `;
+    return target
+      ? html`<a class="section-label step" href=${target}>${content}</a>`
+      : html`<span class="section-label step disabled" aria-disabled="true">${content}</span>`;
+  }
+
   render() {
     return html`
       <header>
         <nav>
           <span class="brand">Acme Insurance</span>
-          ${STEPS.map(
-            (label, index) => html`
-              <span class="section-label">
-                <span class="number">${String(index + 1).padStart(2, '0')}</span>
-                <span>${label}</span>
-              </span>
-            `,
-          )}
+          ${STEPS.map((step, index) => this._step(step, index))}
           <button class="pill-button toggle" aria-pressed=${this._showPlatform ? 'true' : 'false'}
             @click=${this._togglePlatform}>Show the platform</button>
         </nav>
