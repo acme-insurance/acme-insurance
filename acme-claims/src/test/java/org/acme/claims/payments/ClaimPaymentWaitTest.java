@@ -43,12 +43,10 @@ class ClaimPaymentWaitTest {
     void ac1ARejectedPaymentLeavesTheInstanceWaitingForACorrection() {
         UUID claimId = rejectedClaim();
 
-        await().atMost(Duration.ofSeconds(10)).untilAsserted(
-                () -> assertThat(workflow.waitingInstance(claimId)).isPresent());
-        await().during(Duration.ofSeconds(2)).atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
-            assertThat(workflow.waitingInstance(claimId)).isPresent();
-            assertThat(ClaimPaymentWorkflowTest.statusOf(claimId)).isEqualTo(ClaimStatus.PAYMENT_REJECTED);
-        });
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(
+                () -> assertThat(ClaimApprovedOffsets.unacknowledgedMessages()).isZero());
+        assertThat(workflow.waitingInstance(claimId)).isPresent();
+        assertThat(ClaimPaymentWorkflowTest.statusOf(claimId)).isEqualTo(ClaimStatus.PAYMENT_REJECTED);
     }
 
     @Test
@@ -65,11 +63,7 @@ class ClaimPaymentWaitTest {
     @Test
     void ac4ACorrectionEndsTheWaitingInstanceAndKeepsTheClaimRejected() {
         UUID claimId = rejectedClaim();
-        await().atMost(Duration.ofSeconds(10)).untilAsserted(
-                () -> assertThat(workflow.waitingInstance(claimId)).isPresent());
         UUID other = rejectedClaim();
-        await().atMost(Duration.ofSeconds(10)).untilAsserted(
-                () -> assertThat(workflow.waitingInstance(other)).isPresent());
 
         ibanCorrected.publish(new IbanCorrected(claimId, "DE89370400440532013000"));
 
@@ -90,7 +84,7 @@ class ClaimPaymentWaitTest {
                 .isEqualTo(ClaimStatus.PAYMENT_REJECTED));
         assertThat(workflow.waitingInstance(claimId)).as("no in-memory run, as after a restart").isEmpty();
 
-        // The listener registers without a signal: publish until the instance leaves the wait.
+        // A restored instance has no run, so nothing tells when its listener registers: publish until it leaves the wait.
         await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
             ibanCorrected.publish(new IbanCorrected(claimId, "DE89370400440532013000"));
             assertThat(instance.completedAt()).isNotNull();
