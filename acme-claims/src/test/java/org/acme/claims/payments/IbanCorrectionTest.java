@@ -126,6 +126,17 @@ class IbanCorrectionTest {
     }
 
     @Test
+    void ac1AnIbanOf65CharactersGives400AndLeavesTheClaimUnchanged() {
+        UUID claimId = rejectedClaim();
+        List<Payment> before = payments.paymentsOf(claimId);
+
+        assertThat(send(claimId, "F".repeat(65))).isEqualTo(400);
+
+        assertThat(ClaimPaymentWorkflowTest.statusOf(claimId)).isEqualTo(ClaimStatus.PAYMENT_REJECTED);
+        assertThat(payments.paymentsOf(claimId)).isEqualTo(before);
+    }
+
+    @Test
     void ac3AClaimThatIsNotRejectedGives409AndNoPayment() {
         UUID claimId = ClaimPaymentWorkflowTest.approvedClaim();
 

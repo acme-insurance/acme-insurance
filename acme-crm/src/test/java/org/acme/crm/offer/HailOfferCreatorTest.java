@@ -17,6 +17,7 @@ import java.util.OptionalInt;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Tests that the offer creator never turns a missing fact into a value for the offer writer.
@@ -66,10 +67,24 @@ class HailOfferCreatorTest {
         assertThat(offersOf(claimId)).hasSize(1);
     }
 
+    @Test
+    void ac1_activeTransactionFailsWithAClearErrorAndSkipsTheWriter() {
+        RecordingWriter writer = new RecordingWriter();
+        UUID claimId = UUID.randomUUID();
+        HailOfferCreator creator = new HailOfferCreator(
+                new Policies(OptionalInt.of(3), OptionalInt.of(5)), eligibility, writer);
+
+        assertThatThrownBy(() -> QuarkusTransaction.requiringNew()
+                .run(() -> creator.proposeIfEligible(CUSTOMER, claimId, POLICY, IncidentType.HAIL)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("proposeIfEligible must be called with no transaction open");
+        assertThat(writer.facts).isEmpty();
+        assertThat(offersOf(claimId)).isEmpty();
+    }
+
     private boolean propose(Policies policies, RecordingWriter writer, UUID claimId) {
         HailOfferCreator creator = new HailOfferCreator(policies, eligibility, writer);
-        return QuarkusTransaction.requiringNew()
-                .call(() -> creator.proposeIfEligible(CUSTOMER, claimId, POLICY, IncidentType.HAIL));
+        return creator.proposeIfEligible(CUSTOMER, claimId, POLICY, IncidentType.HAIL);
     }
 
     private static List<HailOfferEntity> offersOf(UUID claimId) {
