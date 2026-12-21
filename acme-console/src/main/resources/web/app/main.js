@@ -8,4 +8,5 @@ import './acme-ripple.js';
 import './acme-adjuster-inbox.js';
 import './acme-decision-form.js';
 import './acme-platform-note.js';
+import './acme-offers.js';
 import './acme-iban-form.js';
