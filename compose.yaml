@@ -50,6 +50,8 @@ services:
       OPENAI_API_KEY:
       # The end-to-end test points this at a fake model server on the host.
       QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL: ${QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL:-https://api.openai.com/v1/}
+      # Policy numbers whose first payment the fake bank rejects with INVALID_IBAN, comma separated. Empty by default.
+      ACME_PAYMENTS_FAKE_INVALID_IBAN_POLICIES: ${ACME_PAYMENTS_FAKE_INVALID_IBAN_POLICIES:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:

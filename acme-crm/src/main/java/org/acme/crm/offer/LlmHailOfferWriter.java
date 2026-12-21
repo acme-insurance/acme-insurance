@@ -4,7 +4,7 @@ import java.time.Duration;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import org.acme.audit.AuditLog;
-import org.acme.crm.llm.LlmConfig;
+import org.acme.llm.LlmConfig;
 import org.acme.promptversion.PromptVersions;
 import tools.jackson.databind.ObjectMapper;
 

@@ -4,8 +4,8 @@ import java.time.Duration;
 import java.util.List;
 
 import org.acme.claims.documents.Document;
-import org.acme.claims.llm.LlmConfig;
-import org.acme.claims.llm.TestLlmConfig;
+import org.acme.llm.LlmConfig;
+import org.acme.llm.TestLlmConfig;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

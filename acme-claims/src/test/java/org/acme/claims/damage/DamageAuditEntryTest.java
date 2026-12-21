@@ -9,7 +9,7 @@ import org.acme.audit.AuditEntry;
 import org.acme.audit.RecordingAuditLog;
 import org.acme.claims.AssessmentSteps;
 import org.acme.claims.documents.Document;
-import org.acme.claims.llm.TestLlmConfig;
+import org.acme.llm.TestLlmConfig;
 import org.acme.promptversion.HashedPromptVersions;
 import org.acme.promptversion.PromptVersions;
 import org.junit.jupiter.api.AfterEach;
