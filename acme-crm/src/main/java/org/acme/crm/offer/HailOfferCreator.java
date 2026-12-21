@@ -38,9 +38,13 @@ public class HailOfferCreator {
      * @param policyNumber the policy number of the claim
      * @param incidentType the incident type of the claim, may be {@code null}
      * @return true if an offer was stored
+     * @throws IllegalStateException if a transaction is active
      */
     public boolean proposeIfEligible(String customerId, UUID claimId, String policyNumber,
             IncidentType incidentType) {
+        if (QuarkusTransaction.isActive()) {
+            throw new IllegalStateException("proposeIfEligible must be called with no transaction open");
+        }
         if (incidentType != IncidentType.HAIL || existsOffer(claimId)) {
             return false;
         }
