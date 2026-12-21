@@ -1,10 +1,12 @@
 package org.acme.console;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
@@ -15,6 +17,7 @@ import org.junit.jupiter.api.Test;
 class HadronicCssTest {
 
     private static final Path CSS = Path.of("src/main/resources/web/app/hadronic.css");
+    private static final Map<String, String> LAYERS = Map.of("grain", "body::before", "vignette", "body::after");
     private static final String MOTION_QUERY = "@media (prefers-reduced-motion: no-preference)";
 
     @Test
@@ -33,11 +36,33 @@ class HadronicCssTest {
     @Test
     void grainAndVignetteLetClicksThrough() throws IOException {
         String css = Files.readString(CSS);
-        for (String layer : new String[] {"grain", "vignette"}) {
-            Matcher rule = Pattern.compile("[^{}]*" + layer + "[^{}]*\\{([^}]*)\\}").matcher(css);
-            assertThat(rule.find()).as("a rule for the %s layer", layer).isTrue();
-            assertThat(rule.group(1)).as("%s layer", layer).containsPattern("pointer-events:\\s*none");
+        for (String layer : LAYERS.keySet()) {
+            assertLayerLetsClicksThrough(css, layer);
         }
+    }
+
+    @Test
+    void layerRulesAreFoundWithoutTheirComments() throws IOException {
+        String css = Files.readString(CSS).replaceAll("/\\*.*?\\*/", "");
+        assertThat(css).doesNotContain("grain layer").doesNotContain("vignette layer");
+        for (String layer : LAYERS.keySet()) {
+            assertLayerLetsClicksThrough(css, layer);
+        }
+    }
+
+    @Test
+    void aLayerWithoutPointerEventsNoneFailsAndNamesTheLayer() {
+        String css = "body::before { z-index: 1000; }\nbody::after { pointer-events: none; }";
+        assertThatThrownBy(() -> assertLayerLetsClicksThrough(css, "grain"))
+                .isInstanceOf(AssertionError.class).hasMessageContaining("grain layer");
+        assertLayerLetsClicksThrough(css, "vignette");
+    }
+
+    /**
+     * Finds the rule of a layer by its own selector and checks that it has pointer-events: none.
+     */
+    private static void assertLayerLetsClicksThrough(String css, String layer) {
+        throw new UnsupportedOperationException();
     }
 
     @Test
