@@ -88,7 +88,14 @@ public class PersistentClaimService implements ClaimService {
     @Override
     public DecidedClaimsSummaryResponse summarizeDecided(String garage, IncidentType incidentType, LocalDate from,
             LocalDate to, int page) {
-        throw new UnsupportedOperationException();
+        ClaimEntity.DecidedFilter filter = new ClaimEntity.DecidedFilter(garage, incidentType, from, to);
+        return QuarkusTransaction.requiringNew().call(() -> {
+            ClaimEntity.DecidedTotals totals = ClaimEntity.decidedTotals(filter);
+            return new DecidedClaimsSummaryResponse(totals.decided(), totals.approved(), totals.rejected(),
+                    totals.approvedAmount(), totals.paidAmount(), totals.perFraudLevel(), totals.automatic(),
+                    totals.byAdjuster(), totals.withRoutingReasons(), totals.perRoutingReason(), page,
+                    ClaimEntity.decidedIds(filter, page, list.listPageSize()));
+        });
     }
 
     @Override

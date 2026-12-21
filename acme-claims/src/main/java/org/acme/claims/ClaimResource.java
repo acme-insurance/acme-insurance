@@ -30,8 +30,6 @@ import org.acme.api.claims.PaymentResponse;
 import org.jboss.resteasy.reactive.RestResponse;
 
 import java.net.URI;
-import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.UUID;
 
@@ -101,18 +99,7 @@ public class ClaimResource {
                 throw new BadRequestException("Unknown incident type", e);
             }
         }
-        return claims.summarizeDecided(garage, type, date(from), date(to), Integer.parseInt(page));
-    }
-
-    private static LocalDate date(String value) {
-        if (value == null || value.isEmpty()) {
-            return null;
-        }
-        try {
-            return LocalDate.parse(value);
-        } catch (DateTimeParseException e) {
-            throw new BadRequestException("Not an ISO date", e);
-        }
+        return claims.summarizeDecided(garage, type, DateParameter.parse(from), DateParameter.parse(to), Integer.parseInt(page));
     }
 
     @GET

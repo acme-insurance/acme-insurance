@@ -6,6 +6,7 @@ import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.persistence.Entity;
 import org.acme.api.claims.AuditEntryResponse;
+import org.acme.api.claims.DecidedClaimsSummaryResponse;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.PaymentResponse;
@@ -179,7 +180,8 @@ class ClaimResourceTest {
                 assertThat(returned).as(method.getName()).isIn(AuditEntryResponse.class, PaymentResponse.class, ClaimResponse.class);
             }
             assertThat(returned.isAnnotationPresent(Entity.class)).as(method.getName()).isFalse();
-            if (!returned.equals(AuditEntryResponse.class) && !returned.equals(PaymentResponse.class)) {
+            if (!returned.equals(AuditEntryResponse.class) && !returned.equals(PaymentResponse.class)
+                    && !returned.equals(DecidedClaimsSummaryResponse.class)) {
                 assertThat(returned).isEqualTo(ClaimResponse.class);
             }
         }
