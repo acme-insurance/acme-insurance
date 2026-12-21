@@ -7,6 +7,11 @@ import { panel, pillButton } from './styles.js';
  * The IBAN stays in the field: it is not put in the URL, in browser storage or in a log.
  * After a successful post the form fires {@code iban-corrected} with the claim Claims answered.
  */
+const REASON_SENTENCES = {
+  INVALID_IBAN: 'The IBAN on file was not accepted by the bank.',
+};
+const GENERIC_REASON_SENTENCE = 'The bank rejected the payment.';
+
 export class AcmeIbanForm extends LitElement {
   static properties = {
     claimId: { attribute: 'claim-id' },
@@ -85,10 +90,14 @@ export class AcmeIbanForm extends LitElement {
     }
   }
 
+  _reasonSentence() {
+    return Object.hasOwn(REASON_SENTENCES, this.reason) ? REASON_SENTENCES[this.reason] : GENERIC_REASON_SENTENCE;
+  }
+
   render() {
     return html`
       <form class="panel" @submit=${this._submit} novalidate>
-        <p>The bank rejected the payment${this.reason ? html`: ${this.reason}` : ''}. Enter the corrected IBAN.</p>
+        <p>${this._reasonSentence()} Enter the corrected IBAN.</p>
         <label>IBAN <input name="iban" maxlength="64" autocomplete="off" spellcheck="false" /></label>
         ${this._problem ? html`<p role="alert">${this._problem}</p>` : ''}
         <button class="pill-button" type="submit" ?disabled=${this._sending}>Pay with this IBAN</button>
