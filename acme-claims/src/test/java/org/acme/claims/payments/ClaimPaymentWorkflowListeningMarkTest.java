@@ -6,17 +6,25 @@ import cloud.openworkflow.sdk.impl.WorkflowInstanceData;
 import cloud.openworkflow.sdk.impl.WorkflowModel;
 import cloud.openworkflow.sdk.impl.WorkflowStatus;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.virtual.threads.VirtualThreads;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.awaitility.Awaitility.await;
 
 /**
  * The listener filter marks the run of the instance in its context, and no other run.
@@ -28,18 +36,40 @@ class ClaimPaymentWorkflowListeningMarkTest {
     @Inject
     ClaimPaymentWorkflow workflow;
 
-    private UUID rejectedRun() {
+    @Inject
+    ListenerRegistrationDelay registrationDelay;
+
+    @Inject
+    @VirtualThreads
+    ExecutorService executor;
+
+    private final List<Future<?>> runs = new ArrayList<>();
+
+    @AfterEach
+    void releaseTheListeners() throws Exception {
+        registrationDelay.release();
+        for (Future<?> run : runs) {
+            run.get(30, TimeUnit.SECONDS);
+        }
+    }
+
+    /**
+     * Starts a run whose listener is held back, and returns once the instance waits for the correction.
+     */
+    private UUID unmarkedRun() {
         UUID claimId = ClaimPaymentWorkflowTest.approvedClaim();
-        workflow.run(new ClaimPaymentRequest(UUID.randomUUID().toString(), claimId, "CAR-2024-0042",
-                new BigDecimal("4800.00"), "EUR"));
+        runs.add(executor.submit(() -> workflow.run(new ClaimPaymentRequest(UUID.randomUUID().toString(), claimId,
+                "CAR-2024-0042", new BigDecimal("4800.00"), "EUR"))));
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(
+                () -> assertThat(workflow.waitingInstance(claimId)).isPresent());
         return claimId;
     }
 
     @Test
     void ac1OnlyTheRunOfTheContextIsMarkedListening() {
-        List<UUID> claims = List.of(rejectedRun(), rejectedRun(), rejectedRun());
+        registrationDelay.hold();
+        List<UUID> claims = List.of(unmarkedRun(), unmarkedRun(), unmarkedRun());
         String instanceId = workflow.waitingInstance(claims.get(1)).orElseThrow().id();
-        claims.forEach(workflow::resetListening);
 
         workflow.markListening(contextOf(instanceId));
 
@@ -50,8 +80,8 @@ class ClaimPaymentWorkflowListeningMarkTest {
 
     @Test
     void ac2AnEndedRunIsNotMarkedAndNothingIsThrown() {
-        UUID other = rejectedRun();
-        workflow.resetListening(other);
+        registrationDelay.hold();
+        UUID other = unmarkedRun();
         // An instance without a run, as one restored after a restart.
         String unknownInstanceId = UUID.randomUUID().toString();
 
