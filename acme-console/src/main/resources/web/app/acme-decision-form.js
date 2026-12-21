@@ -1,5 +1,6 @@
 import { LitElement, html, css } from 'lit';
 import { panel, pillButton, sectionLabel } from './styles.js';
+import './acme-proposal-cards.js';
 
 /**
  * Screen 04: the adjuster approves or rejects one claim. An approval needs an amount in euros, a rejection has none.
@@ -9,6 +10,8 @@ import { panel, pillButton, sectionLabel } from './styles.js';
 export class AcmeDecisionForm extends LitElement {
   static properties = {
     claimId: { attribute: 'claim-id' },
+    _claim: { state: true },
+    _loadError: { state: true },
     _outcome: { state: true },
     _problems: { state: true },
     _sending: { state: true },
@@ -54,6 +57,13 @@ export class AcmeDecisionForm extends LitElement {
         gap: 1.5rem;
         color: var(--ink);
       }
+      .message {
+        color: var(--ink-dim);
+      }
+      .description {
+        max-width: 48rem;
+        color: var(--ink-body);
+      }
       ul {
         margin: 0;
         padding-left: 1.2rem;
@@ -67,6 +77,32 @@ export class AcmeDecisionForm extends LitElement {
     this._outcome = 'APPROVED';
     this._problems = [];
     this._sending = false;
+  }
+
+  updated(changed) {
+    if (changed.has('claimId')) {
+      this._load(this.claimId);
+    }
+  }
+
+  async _load(claimId) {
+    this._claim = undefined;
+    this._loadError = undefined;
+    try {
+      const response = await fetch(`/api/claims/claims/${encodeURIComponent(claimId)}`);
+      if (this.claimId !== claimId) {
+        return;
+      }
+      if (!response.ok) {
+        this._loadError = response.status === 404 ? 'Claim not found' : `Claims answered ${response.status}`;
+        return;
+      }
+      this._claim = await response.json();
+    } catch {
+      if (this.claimId === claimId) {
+        this._loadError = 'Claims did not answer';
+      }
+    }
   }
 
   _field(name) {
@@ -125,6 +161,29 @@ export class AcmeDecisionForm extends LitElement {
     return html`
       <div class="section-label"><span class="number">04</span><span>Decision</span></div>
       <h2>Decide the claim</h2>
+      ${this._body()}
+    `;
+  }
+
+  _body() {
+    if (this._loadError) {
+      return html`<p class="message">${this._loadError}</p>`;
+    }
+    if (!this._claim) {
+      return html`<p class="message">Loading the claim...</p>`;
+    }
+    const { status, description, proposal } = this._claim;
+    return html`
+      <p class="description">${description}</p>
+      <acme-proposal-cards .proposal=${proposal}></acme-proposal-cards>
+      ${status === 'AWAITING_ADJUSTER'
+        ? this._form()
+        : html`<p class="message">This claim does not wait for an adjuster. Its status is ${status}.</p>`}
+    `;
+  }
+
+  _form() {
+    return html`
       <form class="panel" @submit=${this._submit} novalidate>
         <fieldset>
           <label>
@@ -139,7 +198,9 @@ export class AcmeDecisionForm extends LitElement {
           </label>
         </fieldset>
         ${this._outcome === 'APPROVED'
-          ? html`<label>Amount in euros <input name="amount" inputmode="decimal" /></label>`
+          ? html`<label>Amount in euros
+              <input name="amount" inputmode="decimal" .value=${this._claim.proposal?.coverage?.payableAmount?.toFixed(2) ?? ''} />
+            </label>`
           : ''}
         <label>Adjuster <input name="adjuster" maxlength="200" /></label>
         <label>Rationale <textarea name="rationale" rows="4" maxlength="2000"></textarea></label>

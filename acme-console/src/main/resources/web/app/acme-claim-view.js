@@ -1,7 +1,7 @@
 import { LitElement, html, css } from 'lit';
 import { isFinal } from './acme-claim-timeline.js';
 import './acme-claim-timeline.js';
-import './acme-proposal-card.js';
+import './acme-proposal-cards.js';
 import './acme-iban-form.js';
 
 const DECIDED = ['APPROVED', 'REJECTED', 'PAID', 'PAYMENT_REJECTED'];
@@ -9,7 +9,6 @@ const DEFAULT_INTERVAL_MS = 2000;
 const DEFAULT_ADJUSTER_INTERVAL_MS = 10000;
 const MAX_DELAY_MS = 30000;
 const MAX_CONSECUTIVE_FAILURES = 4;
-const list = (items) => (items && items.length ? items.join(', ') : 'none');
 
 /**
  * Screen 02: follows one claim. It polls the claim until it is paid, rejected or failed, more slowly while it waits for an adjuster.
@@ -25,12 +24,6 @@ export class AcmeClaimView extends LitElement {
   };
 
   static styles = css`
-    .cards {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
-      gap: 1rem;
-      margin-top: 1.5rem;
-    }
     .message {
       color: var(--ink-dim);
     }
@@ -163,7 +156,7 @@ export class AcmeClaimView extends LitElement {
       ${failure
         ? html`<p class="message">Assessment failed at step ${failure.step}: ${failure.reason}</p>`
         : proposal
-          ? this.#cards(proposal)
+          ? html`<acme-proposal-cards .proposal=${proposal}></acme-proposal-cards>`
           : html`<p class="message">The agents are working on this claim.</p>`}
     `;
   }
@@ -174,23 +167,6 @@ export class AcmeClaimView extends LitElement {
       return html`<p><a href="#/adjuster/${id}">Decide this claim</a></p>`;
     }
     return DECIDED.includes(status) ? html`<p><a href="#/claim/${id}/ripple">See the ripple</a></p>` : '';
-  }
-
-  #cards({ estimate, damage, coverage, fraud, customer }) {
-    return html`
-      <div class="cards">
-        <acme-proposal-card heading="Estimate" .rationale=${estimate.rationale}
-          .facts=${[['Total', `${estimate.total} ${estimate.currency}`]]}></acme-proposal-card>
-        <acme-proposal-card heading="Damage" .rationale=${damage.rationale}
-          .facts=${[['Severity', damage.severity]]}></acme-proposal-card>
-        <acme-proposal-card heading="Coverage" .rationale=${coverage.rationale}
-          .facts=${[['Payable amount', coverage.payableAmount], ['Deductible', coverage.deductible]]}></acme-proposal-card>
-        <acme-proposal-card heading="Fraud" .rationale=${fraud.rationale}
-          .facts=${[['Level', fraud.level], ['Signals', list(fraud.signals)]]}></acme-proposal-card>
-        <acme-proposal-card heading="Customer" .rationale=${customer.summary}
-          .facts=${[['Value tier', customer.valueTier]]}></acme-proposal-card>
-      </div>
-    `;
   }
 }
 
