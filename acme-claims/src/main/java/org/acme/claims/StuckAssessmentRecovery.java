@@ -36,10 +36,11 @@ public class StuckAssessmentRecovery {
     }
 
     /**
-     * Starts the assessment of the oldest claims in {@code REGISTERED} that are due, at most {@code acme.claims.recovery-batch-size} of them; the next run takes
-     * the rest. A claim waiting for a retry after a transient failure is due when its next-attempt time has come;
-     * any other claim is due when it was registered longer ago than the configured timeout. The assessor moves the claim with a conditional update, so when several runs meet on a claim only
-     * one assesses it. A claim whose start throws stays {@code REGISTERED} for the next run; the claim id and the
+     * Starts the assessment of the oldest claims in {@code REGISTERED} since longer than the configured timeout,
+     * counted from their registration, at most {@code acme.claims.recovery-batch-size} of them; the next run takes
+     * the rest. The assessor moves the claim with a conditional update, so when several runs meet on a claim only
+     * one assesses it. The run never waits for a slot: when all are taken it stops assessing and goes on, so the stuck
+     * claims are failed on time. A claim whose start throws stays {@code REGISTERED} for the next run; the claim id and the
      * exception class are logged, never the message.
      *
      * <p>Then fails every claim in {@code ASSESSING} since longer than the configured timeout, or with no
@@ -60,7 +61,10 @@ public class StuckAssessmentRecovery {
                 ClaimEntity.dueForAssessment(cutoff, now, config.recoveryBatchSize()));
         for (UUID id : overdue) {
             try {
-                assessor.assess(id);
+                if (!assessor.tryAssess(id)) {
+                    LOG.infof("No free slot, %d overdue claims left registered for the next run", overdue.size());
+                    return;
+                }
             } catch (RuntimeException e) {
                 LOG.warnf("Claim %s could not be assessed, left registered: %s", id, e.getClass().getName());
             }
