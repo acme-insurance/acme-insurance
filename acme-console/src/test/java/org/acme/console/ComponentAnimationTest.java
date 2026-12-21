@@ -60,7 +60,14 @@ class ComponentAnimationTest {
     }
 
     static void assertNoAnimationOutside(Path directory) throws IOException {
-        throw new UnsupportedOperationException();
+        List<Path> components;
+        try (Stream<Path> files = Files.list(directory)) {
+            components = files.filter(p -> p.getFileName().toString().endsWith(".js")).sorted().toList();
+        }
+        assertThat(components).as("component files").isNotEmpty();
+        for (Path component : components) {
+            assertNoAnimationOutside(component.getFileName().toString(), Files.readString(component));
+        }
     }
 
     static void assertNoAnimationOutside(String fileName, String text) {
