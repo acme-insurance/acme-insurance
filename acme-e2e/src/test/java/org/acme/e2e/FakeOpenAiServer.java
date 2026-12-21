@@ -8,6 +8,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -39,6 +40,27 @@ final class FakeOpenAiServer implements AutoCloseable {
 
     int port() {
         return server.getAddress().getPort();
+    }
+
+    /**
+     * Makes every answer wait this long. Zero by default.
+     */
+    void delay(Duration delay) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Refuses the next {@code count} requests with HTTP 429.
+     */
+    void refuseNext(int count) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Returns the highest number of requests that were in progress at the same time.
+     */
+    int maxInFlight() {
+        throw new UnsupportedOperationException();
     }
 
     /**
