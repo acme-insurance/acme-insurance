@@ -33,6 +33,17 @@ class ComponentAnimationTest {
     }
 
     @Test
+    void keyframesOutsideTheQueryAreFound() {
+        assertThat(MotionQueryCheck.hasAnimationOutsideMotionQuery("@keyframes glow { from { opacity: 0; } }")).isTrue();
+    }
+
+    @Test
+    void keyframesInsideTheQueryAreAllowed() {
+        assertThat(MotionQueryCheck.hasAnimationOutsideMotionQuery(
+                MotionQueryCheck.MOTION_QUERY + " { @keyframes glow { from { opacity: 0; } } }")).isFalse();
+    }
+
+    @Test
     void anAnimationOutsideTheQueryIsFound() {
         String style = ".dot { animation: glow 1s; } " + MotionQueryCheck.MOTION_QUERY
                 + " { .dot { animation: glow 1s; } @keyframes glow { from { opacity: 0; } } }";
