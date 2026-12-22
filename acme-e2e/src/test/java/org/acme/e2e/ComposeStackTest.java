@@ -112,4 +112,37 @@ class ComposeStackTest {
                 .doesNotThrowAnyException();
         assertThat(marker).exists();
     }
+
+    /**
+     * AC1: an interrupt during the logs step does not stop the removal.
+     */
+    @Test
+    void downRemovesTheStackWhenTheLogsStepIsInterrupted(@TempDir Path directory) {
+        Path marker = directory.resolve("removed");
+        try {
+            Thread.currentThread().interrupt();
+            assertThatCode(() -> ComposeStack.down(ComposeStackTest.class, directory.resolve("logs"),
+                    List.of("sleep", "30"), List.of("touch", marker.toString())))
+                    .doesNotThrowAnyException();
+        } finally {
+            Thread.interrupted();
+        }
+        assertThat(marker).exists();
+    }
+
+    /**
+     * AC2: the interrupt flag is set again when down returns.
+     */
+    @Test
+    void downKeepsTheInterruptFlagWhenTheLogsStepIsInterrupted(@TempDir Path directory) {
+        boolean interrupted;
+        try {
+            Thread.currentThread().interrupt();
+            ComposeStack.down(ComposeStackTest.class, directory.resolve("logs"),
+                    List.of("sleep", "30"), List.of("true"));
+        } finally {
+            interrupted = Thread.interrupted();
+        }
+        assertThat(interrupted).isTrue();
+    }
 }
