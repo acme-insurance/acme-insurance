@@ -123,9 +123,18 @@ services:
       ACME_CONSOLE_PRICING_URL: http://acme-pricing:8085
       ACME_CONSOLE_CRM_URL: http://acme-crm:8090
     depends_on:
-      - acme-claims
-      - acme-pricing
-      - acme-crm
+      acme-claims:
+        condition: service_healthy
+      acme-pricing:
+        condition: service_healthy
+      acme-crm:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8070/q/health/ready > /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
 
 configs:
   postgres-init:
