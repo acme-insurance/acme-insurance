@@ -13,7 +13,7 @@ import java.util.Optional;
 
 /**
  * Consumes the claim decisions of the Claims application. A message is acknowledged when the method returns, once the
- * interaction is stored. A message that cannot be read or stored makes the method throw: it is nacked and goes to the
+ * interaction is stored. A message that cannot be read or stored makes the method throw, and the recorder logs the failed step: it is nacked and goes to the
  * dead-letter topic of its channel (see {@code application.properties}).
  */
 @ApplicationScoped
@@ -72,15 +72,10 @@ public class DecidedClaimConsumer {
             throw new IllegalArgumentException("Missing " + OUTBOX_ID_HEADER + " header");
         }
         String outboxId = header.get();
-        try {
-            boolean stored = recorder.record(outboxId, customerId, claimId, policyNumber, outcome, decidedAt,
-                    incidentType);
-            if (!stored) {
-                LOG.debugf("Duplicate message ignored, outbox-id=%s", outboxId);
-            }
-        } catch (RuntimeException e) {
-            LOG.errorf(e, "Cannot store the interaction of claim %s", claimId);
-            throw e;
+        boolean stored = recorder.record(outboxId, customerId, claimId, policyNumber, outcome, decidedAt,
+                incidentType);
+        if (!stored) {
+            LOG.debugf("Duplicate message ignored, outbox-id=%s", outboxId);
         }
     }
 

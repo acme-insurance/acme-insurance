@@ -66,6 +66,7 @@ public class DecidedClaimRecorder {
             if (isStored(outboxId)) {
                 return false;
             }
+            LOG.errorf(e, "Cannot store the interaction of claim %s", claimId);
             throw e;
         }
     }
@@ -98,6 +99,9 @@ public class DecidedClaimRecorder {
             hailOffers.proposeIfEligible(customerId, claimId, policyNumber, incidentType);
         } catch (HailOfferException e) {
             LOG.errorf(e, "Cannot write the hail offer of claim %s", claimId);
+        } catch (RuntimeException e) {
+            LOG.errorf(e, "Cannot store the hail offer of claim %s", claimId);
+            throw e;
         }
     }
 
