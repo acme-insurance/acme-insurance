@@ -160,6 +160,9 @@ class HailOfferFailureTest {
     private void answerWithClashingOffer(UUID claimId) {
         model.answerWith(() -> {
             QuarkusTransaction.requiringNew().run(() -> {
+                if (HailOfferEntity.existsByClaimId(claimId)) {
+                    return;
+                }
                 HailOfferEntity other = new HailOfferEntity();
                 other.claimId = claimId;
                 other.customerId = "C-1001";

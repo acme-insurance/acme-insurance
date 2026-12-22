@@ -79,10 +79,6 @@ public class DecidedClaimConsumer {
                 LOG.debugf("Duplicate message ignored, outbox-id=%s", outboxId);
             }
         } catch (RuntimeException e) {
-            if (recorder.isStored(outboxId)) {
-                // A concurrent delivery of the same message won the race on the unique constraint.
-                return;
-            }
             LOG.errorf(e, "Cannot store the interaction of claim %s", claimId);
             throw e;
         }

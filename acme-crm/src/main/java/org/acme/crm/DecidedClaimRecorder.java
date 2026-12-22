@@ -4,6 +4,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import org.acme.api.claims.IncidentType;
 import org.acme.crm.offer.HailOfferCreator;
+import org.acme.crm.offer.HailOfferException;
 import org.acme.crm.retention.RetentionTaskCreator;
 
 import org.jboss.logging.Logger;
@@ -31,7 +32,7 @@ public class DecidedClaimRecorder {
     /**
      * Stores one decided claim, unless a message with the same outbox id was already stored. The interaction is
      * stored in its own transaction. The offer of an approved hail claim is written afterwards, with no transaction
-     * open during the model call, and a failed offer never undoes the interaction. A duplicate message still leads
+     * open during the model call, and a failed offer agent call never undoes the interaction. A duplicate message still leads
      * to an offer when the claim has none.
      *
      * @param outboxId the value of the {@code outbox-id} header
@@ -45,12 +46,28 @@ public class DecidedClaimRecorder {
      */
     public boolean record(String outboxId, String customerId, UUID claimId, String policyNumber,
             InteractionOutcome outcome, Instant decidedAt, IncidentType incidentType) {
-        boolean stored = QuarkusTransaction.requiringNew().call(() -> storeInteraction(outboxId, customerId, claimId,
-                policyNumber, outcome, decidedAt));
+        boolean stored = storeOnce(outboxId, customerId, claimId, policyNumber, outcome, decidedAt);
         if (outcome == InteractionOutcome.APPROVED) {
             proposeOffer(customerId, claimId, policyNumber, incidentType);
         }
         return stored;
+    }
+
+    /**
+     * Stores the interaction in its own transaction. A failure is a duplicate, not an error, when a concurrent
+     * delivery of the same message won the race on the unique constraint.
+     */
+    private boolean storeOnce(String outboxId, String customerId, UUID claimId, String policyNumber,
+            InteractionOutcome outcome, Instant decidedAt) {
+        try {
+            return QuarkusTransaction.requiringNew().call(() -> storeInteraction(outboxId, customerId, claimId,
+                    policyNumber, outcome, decidedAt));
+        } catch (RuntimeException e) {
+            if (isStored(outboxId)) {
+                return false;
+            }
+            throw e;
+        }
     }
 
     private boolean storeInteraction(String outboxId, String customerId, UUID claimId, String policyNumber,
@@ -73,12 +90,13 @@ public class DecidedClaimRecorder {
     }
 
     /**
-     * The offer is optional: a failure is logged with the claim id, the writer has recorded the call in the audit log.
+     * Only a failed offer agent call is tolerated: it is logged with the claim id, and the writer has recorded the call
+     * in the audit log. Any other failure, such as a failure to store the offer, reaches the channel failure strategy.
      */
     private void proposeOffer(String customerId, UUID claimId, String policyNumber, IncidentType incidentType) {
         try {
             hailOffers.proposeIfEligible(customerId, claimId, policyNumber, incidentType);
-        } catch (RuntimeException e) {
+        } catch (HailOfferException e) {
             LOG.errorf(e, "Cannot write the hail offer of claim %s", claimId);
         }
     }
@@ -89,8 +107,7 @@ public class DecidedClaimRecorder {
      * @param outboxId the value of the {@code outbox-id} header
      * @return true if an interaction with this outbox id exists
      */
-    @jakarta.transaction.Transactional
     public boolean isStored(String outboxId) {
-        return InteractionEntity.existsByOutboxId(outboxId);
+        return QuarkusTransaction.requiringNew().call(() -> InteractionEntity.existsByOutboxId(outboxId));
     }
 }
