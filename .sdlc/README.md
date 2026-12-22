@@ -76,6 +76,7 @@ Agents of these stages do their own Git and GitHub work (push, open the PR, crea
   "pr": 45,
   "verdict": "approve | changes",
   "criteria": [{"id": "AC1", "met": true, "evidence": "FooTest#rejectsEmpty"}],
+  "focus": [{"group": "Threading", "status": "checked | n/a", "evidence": "what was looked at, or why it does not apply"}],
   "comments": [{"path": "src/...", "line": 42, "blocking": true, "body": "..."}],
   "tests_first": true
 }
@@ -124,7 +125,7 @@ How it works:
 - The proposal comment starts with `<!-- sdlc:proposal sha=... -->`, a hash of its content. An edit, or an approval older than the proposal, voids the approval.
 - Caps and run-once stages are counted in a hidden `<!-- sdlc:counters ... -->` comment on the PR.
 - To send an approved PR back, a maintainer reviews it on GitHub (Request changes) and swaps `sdlc:review-approved` for `sdlc:changes-requested`.
-- The review is posted as one PR comment. An `approve` verdict with a blocking comment or an unmet criterion becomes `sdlc:changes-requested`.
+- The review is posted as one PR comment. An `approve` verdict with a blocking comment or an unmet criterion becomes `sdlc:changes-requested`. The comment lists the focus points the agent reports. An approval goes to `sdlc:needs-human` when the transcript does not show that the agent read [code-review-rules.md](code-review-rules.md) in full: rework cannot fix that. To review again, a maintainer swaps `sdlc:needs-human` for `sdlc:in-review`.
 - `@wintermute-mind` (`sdlc.mention`) is mentioned when an item reaches `sdlc:needs-human` or `sdlc:review-approved`.
 - Run log: one tab-separated line per run (time, item, stage, duration, cost, outcome) in `~/.sdlc/runs.log`.
 - Each agent's raw transcript (one JSON event per line) is kept in `~/.sdlc/runs/<instance>.json`; the escalation comment names the file when a run fails.
