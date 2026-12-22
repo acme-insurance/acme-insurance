@@ -51,7 +51,7 @@ class HailstormDemoTest {
                 assertThat(statuses).doesNotContainAnyElementsOf(ASSESSING);
                 assertThat(statuses).doesNotContain(ClaimStatus.ASSESSMENT_FAILED);
             } finally {
-                ComposeStack.down();
+                ComposeStack.down(getClass());
             }
         }
     }
@@ -68,7 +68,7 @@ class HailstormDemoTest {
                 assertThat(result.exitCode()).as(result.output()).isZero();
                 assertThat(model.maxInFlight()).isPositive().isLessThanOrEqualTo(MAX_PARALLEL);
             } finally {
-                ComposeStack.down();
+                ComposeStack.down(getClass());
             }
         }
     }
@@ -86,7 +86,7 @@ class HailstormDemoTest {
                 assertThat(result.exitCode()).as(result.output()).isZero();
                 assertThat(statuses()).hasSize(STORM).doesNotContain(ClaimStatus.ASSESSMENT_FAILED);
             } finally {
-                ComposeStack.down();
+                ComposeStack.down(getClass());
             }
         }
     }
