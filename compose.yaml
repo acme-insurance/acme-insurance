@@ -2,7 +2,7 @@
 # OPENAI_API_KEY is read from the shell environment only.
 services:
   postgres:
-    image: postgres:17
+    image: docker.io/library/postgres:17
     environment:
       POSTGRES_USER: acme
       POSTGRES_PASSWORD: acme
@@ -18,7 +18,7 @@ services:
       retries: 20
 
   kafka:
-    image: apache/kafka:4.2.0
+    image: docker.io/apache/kafka:4.2.0
     environment:
       KAFKA_NODE_ID: "1"
       KAFKA_PROCESS_ROLES: broker,controller
@@ -59,6 +59,12 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/q/health/ready > /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
 
   acme-pricing:
     build: acme-pricing
@@ -75,6 +81,12 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8085/q/health/ready > /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
 
   acme-crm:
     build: acme-crm
@@ -95,6 +107,12 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8090/q/health/ready > /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
 
   acme-console:
     build: acme-console
