@@ -15,6 +15,7 @@ export const pillButton = css`
     color: var(--accent);
     font-family: var(--font-body);
     font-size: .95rem;
+    text-decoration: none;
     cursor: pointer;
   }
   .pill-button:hover {

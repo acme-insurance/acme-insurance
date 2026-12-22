@@ -1,5 +1,5 @@
 import { LitElement, html, css } from 'lit';
-import { panel, sectionLabel, statusPill } from './styles.js';
+import { panel, pillButton, sectionLabel, statusPill } from './styles.js';
 import marie from './presets/marie-ripple.json';
 
 const POLL_MS = 2000;
@@ -40,6 +40,7 @@ export class AcmeRipple extends LitElement {
 
   static styles = [
     panel,
+    pillButton,
     sectionLabel,
     statusPill,
     css`
@@ -226,7 +227,7 @@ export class AcmeRipple extends LitElement {
           <div class="section-label"><span class="number">03</span><span>CRM</span></div>
           <h2>Customer follow-up</h2>
           ${this._renderCrm()}
-          <p><a href="#/offers">Review the offers</a></p>
+          <p><a class="pill-button" href="#/offers">Review the offers</a></p>
         </section>
       </div>
     `;
