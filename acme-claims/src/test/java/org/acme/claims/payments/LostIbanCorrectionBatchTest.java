@@ -17,11 +17,14 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 /**
  * One run of the lost-correction recovery signals at most {@code acme.claims.recovery-batch-size} claims, the ones
@@ -79,7 +82,7 @@ class LostIbanCorrectionBatchTest {
         for (int i = 0; i < count; i++) {
             ids.add(waiting());
         }
-        return ids.stream().sorted().toList();
+        return ids.stream().sorted(Comparator.comparing(UUID::toString)).toList();
     }
 
     /**
@@ -90,8 +93,12 @@ class LostIbanCorrectionBatchTest {
                 ClaimStatus.PAID, claimId));
     }
 
-    private long signalled(List<UUID> ids) {
-        return ids.stream().filter(id -> sent.countFor(id) > 0).count();
+    /**
+     * Waits until every given claim has received one signal.
+     */
+    private void awaitSignals(List<UUID> ids) {
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+                assertThat(ids).allMatch(id -> sent.countFor(id) == 1));
     }
 
     @Test
@@ -101,7 +108,7 @@ class LostIbanCorrectionBatchTest {
         recovery.recover();
 
         assertThat(config.recoveryBatchSize()).isEqualTo(2);
-        assertThat(ids.subList(0, 2)).allMatch(id -> sent.countFor(id) == 1);
+        awaitSignals(ids.subList(0, 2));
         assertThat(ids.subList(2, 4)).allMatch(id -> sent.countFor(id) == 0);
     }
 
@@ -113,7 +120,7 @@ class LostIbanCorrectionBatchTest {
         ids.subList(0, 2).forEach(LostIbanCorrectionBatchTest::leaveWaiting);
         recovery.recover();
 
-        assertThat(ids.subList(2, 4)).allMatch(id -> sent.countFor(id) == 1);
+        awaitSignals(ids.subList(2, 4));
         assertThat(sent.countFor(ids.get(4))).isZero();
     }
 
@@ -123,6 +130,6 @@ class LostIbanCorrectionBatchTest {
 
         recovery.recover();
 
-        assertThat(signalled(ids)).isEqualTo(1);
+        awaitSignals(ids);
     }
 }
