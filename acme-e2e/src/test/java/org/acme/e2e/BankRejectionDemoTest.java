@@ -49,13 +49,13 @@ class BankRejectionDemoTest {
                 assertThat(paid.getFirst().status()).isEqualTo(ClaimStatus.PAID);
                 List<PaymentResponse> payments = list(CLAIMS + "/claims/" + paid.getFirst().id() + "/payments",
                         new TypeReference<>() { });
-                assertThat(payments).hasSize(2);
-                assertThat(payments).allSatisfy(payment -> {
-                    assertThat(payment.amount()).isEqualByComparingTo(new BigDecimal("4800.00"));
-                    assertThat(payment.currency()).isEqualTo("EUR");
-                });
-                assertThat(payments).filteredOn(payment -> payment.status() == PaymentStatus.PAID).hasSize(1);
-                assertThat(payments).filteredOn(payment -> payment.status() == PaymentStatus.REJECTED).hasSize(1);
+                // The bank's second answer replaces the rejection: Claims keeps one payment row per claim.
+                assertThat(payments).hasSize(1);
+                PaymentResponse payment = payments.getFirst();
+                assertThat(payment.amount()).isEqualByComparingTo(new BigDecimal("4800.00"));
+                assertThat(payment.currency()).isEqualTo("EUR");
+                assertThat(payment.status()).isEqualTo(PaymentStatus.PAID);
+                assertThat(payment.rejectionReason()).isNull();
             } finally {
                 ComposeStack.down();
             }
