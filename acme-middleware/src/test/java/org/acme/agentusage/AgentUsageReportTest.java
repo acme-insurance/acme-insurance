@@ -1,0 +1,88 @@
+package org.acme.agentusage;
+
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.quarkus.test.junit.QuarkusTest;
+import jakarta.inject.Inject;
+import org.acme.audit.AuditEntryEntity;
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@QuarkusTest
+class AgentUsageReportTest {
+
+    private static final Instant BASE = Instant.parse("2030-01-01T00:00:00Z");
+
+    @Inject
+    AgentUsageReport report;
+
+    /**
+     * Gives each test its own window far in the future, so tests do not see each other's rows.
+     */
+    private static Instant windowStart() {
+        return BASE.plusSeconds(Math.abs(UUID.randomUUID().getMostSignificantBits() % 1_000_000) * 100);
+    }
+
+    private static void insert(String actor, String action, String details, Instant at) {
+        QuarkusTransaction.requiringNew().run(() -> {
+            AuditEntryEntity row = new AuditEntryEntity();
+            row.subject = "subject-" + UUID.randomUUID();
+            row.actor = actor;
+            row.action = action;
+            row.details = details;
+            row.recordedAt = at;
+            row.persist();
+        });
+    }
+
+    private static String usage(int input, int output) {
+        return "{\"model\":\"m\",\"tokenUsage\":{\"inputTokens\":" + input + ",\"outputTokens\":" + output + "}}";
+    }
+
+    @Test
+    void totalsPerActorSortedByName() {
+        Instant from = windowStart();
+        Instant to = from.plusSeconds(60);
+        insert("FraudAgent", "agent-call", usage(100, 10), from.plusSeconds(1));
+        insert("FraudAgent", "agent-call", usage(50, 5), from.plusSeconds(2));
+        insert("DamageAgent", "agent-call", usage(7, 3), from.plusSeconds(3));
+
+        assertThat(report.between(from, to)).containsExactly(
+                new AgentUsage("DamageAgent", 1, 7, 3, 0),
+                new AgentUsage("FraudAgent", 2, 150, 15, 0));
+    }
+
+    @Test
+    void entriesOutsideTheWindowOrWithAnotherActionAreNotCounted() {
+        Instant from = windowStart();
+        Instant to = from.plusSeconds(60);
+        insert("FraudAgent", "agent-call", usage(100, 10), from);
+        insert("FraudAgent", "agent-call", usage(1, 1), from.minusSeconds(1));
+        insert("FraudAgent", "agent-call", usage(1, 1), to);
+        insert("FraudAgent", "decision", usage(1, 1), from.plusSeconds(5));
+
+        assertThat(report.between(from, to)).containsExactly(new AgentUsage("FraudAgent", 1, 100, 10, 0));
+    }
+
+    @Test
+    void anEntryWithoutTokenUsageIsACallWithoutUsage() {
+        Instant from = windowStart();
+        Instant to = from.plusSeconds(60);
+        insert("FraudAgent", "agent-call", "{\"model\":\"m\"}", from.plusSeconds(1));
+        insert("FraudAgent", "agent-call", "{\"model\":\"m\",\"tokenUsage\":null}", from.plusSeconds(2));
+        insert("FraudAgent", "agent-call", usage(20, 4), from.plusSeconds(3));
+
+        assertThat(report.between(from, to)).containsExactly(new AgentUsage("FraudAgent", 3, 20, 4, 2));
+    }
+
+    @Test
+    void aWindowWithoutEntriesGivesAnEmptyList() {
+        Instant from = windowStart();
+
+        assertThat(report.between(from, from.plusSeconds(60))).isEqualTo(List.of());
+    }
+}
