@@ -1,5 +1,6 @@
 import { LitElement, html, css } from 'lit';
 import { panel, pillButton, sectionLabel } from './styles.js';
+import { parseAmount } from './amount.js';
 import './acme-proposal-cards.js';
 
 /**
@@ -114,26 +115,26 @@ export class AcmeDecisionForm extends LitElement {
     const problems = [];
     const adjuster = this._field('adjuster');
     const rationale = this._field('rationale');
-    const amount = this._field('amount');
     if (!adjuster) {
       problems.push('Enter your name');
     }
     if (!rationale) {
       problems.push('Enter the rationale of the decision');
     }
-    if (this._outcome === 'APPROVED' && !(Number(amount) > 0)) {
-      problems.push('Enter the approved amount in euros, more than 0');
-    }
     const request = { outcome: this._outcome, adjuster, rationale };
+    let amount;
     if (this._outcome === 'APPROVED') {
-      request.amount = amount;
+      amount = parseAmount(this._field('amount'));
+      if (amount.error) {
+        problems.push(amount.error);
+      }
     }
-    return { problems, request };
+    return { problems, request, amountJson: amount?.json };
   }
 
   async _submit(event) {
     event.preventDefault();
-    const { problems, request } = this._validate();
+    const { problems, request, amountJson } = this._validate();
     this._problems = problems;
     if (problems.length) {
       return;
@@ -143,7 +144,7 @@ export class AcmeDecisionForm extends LitElement {
       const response = await fetch(`/api/claims/claims/${encodeURIComponent(this.claimId)}/decision`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(request).replace(/"amount":"([0-9.]+)"/, '"amount":$1'),
+        body: amountJson === undefined ? JSON.stringify(request) : `${JSON.stringify(request).slice(0, -1)},"amount":${amountJson}}`,
       });
       if (!response.ok) {
         this._problems = [`Claims refused the decision (${response.status})`];
