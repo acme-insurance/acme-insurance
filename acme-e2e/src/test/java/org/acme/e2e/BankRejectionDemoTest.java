@@ -57,7 +57,7 @@ class BankRejectionDemoTest {
                 assertThat(payment.status()).isEqualTo(PaymentStatus.PAID);
                 assertThat(payment.rejectionReason()).isNull();
             } finally {
-                ComposeStack.down();
+                ComposeStack.down(getClass());
             }
         }
     }
@@ -73,7 +73,7 @@ class BankRejectionDemoTest {
                 assertThat(result.exitCode()).isNotZero();
                 assertThat(result.output()).contains(VARIABLE, "CAR-2024-0042");
             } finally {
-                ComposeStack.down();
+                ComposeStack.down(getClass());
             }
         }
     }
