@@ -59,16 +59,18 @@ public class PaymentEntity extends PanacheEntity {
 
     /**
      * Lists the claims that wait for a corrected IBAN: the claim is {@code APPROVED} and its payment is
-     * {@code REJECTED}.
+     * {@code REJECTED}, lowest claim id first.
      *
+     * @param limit the most claim ids to return
      * @return the claim ids, empty if there is none
      */
-    public static List<UUID> claimsWithWaitingCorrection() {
+    public static List<UUID> claimsWithWaitingCorrection(int limit) {
         return getEntityManager().createQuery(
                 "select p.claimId from PaymentEntity p, ClaimEntity c where c.id = p.claimId and c.status = :claim "
-                        + "and p.status = :payment", UUID.class)
+                        + "and p.status = :payment order by p.claimId", UUID.class)
                 .setParameter("claim", ClaimStatus.APPROVED)
                 .setParameter("payment", PaymentStatus.REJECTED)
+                .setMaxResults(limit)
                 .getResultList();
     }
 }
