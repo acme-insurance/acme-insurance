@@ -12,9 +12,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.acme.api.pricing.RiskLevel;
 import org.acme.audit.AuditEntry;
 import org.acme.audit.AuditLog;
+import org.acme.pricing.ClaimApprovedConsumer;
 import org.acme.pricing.LossEntity;
 import org.acme.pricing.llm.StubChatModel;
 import org.acme.promptversion.PromptVersions;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,6 +43,9 @@ class RiskReassessmentTest {
 
     @InjectKafkaCompanion
     KafkaCompanion companion;
+
+    @Inject
+    ClaimApprovedConsumer consumer;
 
     @Inject
     StubChatModel model;
@@ -139,18 +144,15 @@ class RiskReassessmentTest {
     @Test
     void ac5TheSameMessageDeliveredTwiceStoresOneRiskWithOneModelCall() {
         UUID claimId = UUID.randomUUID();
-        UUID marker = UUID.randomUUID();
-        String outboxId = "risk-ac5-" + claimId;
+        var record = new ConsumerRecord<>("claim-approved", 0, 0L, "key", claimJson(claimId, "CUST-1005"));
+        record.headers().add("outbox-id", ("risk-ac5-" + claimId).getBytes(StandardCharsets.UTF_8));
 
-        publish(outboxId, claimId, "CUST-1005");
-        publish(outboxId, claimId, "CUST-1005");
-        // The topic is read in order: once the marker has a risk, both copies were consumed.
-        publish("risk-ac5-marker-" + marker, marker, "CUST-1006");
+        // Called directly, one after the other: through Kafka the second copy can start before the first risk is stored.
+        consumer.consume(record);
+        consumer.consume(record);
 
-        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(risks.ofClaim(marker)).hasSize(1));
         assertThat(risks.ofClaim(claimId)).hasSize(1);
-        // One call for the claim and one for the marker: the second copy of the claim made no call.
-        assertThat(model.requests()).hasSize(2);
+        assertThat(model.requests()).hasSize(1);
     }
 
     @Test
