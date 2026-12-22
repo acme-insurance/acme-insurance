@@ -71,7 +71,7 @@ class RegulatorDemoTest {
 
     @AfterAll
     void stopStack() {
-        ComposeStack.down();
+        ComposeStack.down(getClass());
         model.close();
     }
 

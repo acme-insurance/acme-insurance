@@ -53,8 +53,15 @@ final class ComposeStack {
     /**
      * Stops the stack and removes its volumes.
      */
-    static void down() {
-        compose(shortTimeout(), Map.of(), "down", "-v");
+    static void down(Class<?> testClass) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Saves the logs, then runs the down command. Both commands are given, so a test can replace them.
+     */
+    static void down(Class<?> testClass, Path logDirectory, List<String> logsCommand, List<String> downCommand) {
+        throw new UnsupportedOperationException();
     }
 
     /**
