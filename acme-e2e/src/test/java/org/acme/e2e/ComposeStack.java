@@ -2,6 +2,7 @@ package org.acme.e2e;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -16,6 +17,7 @@ import java.util.concurrent.TimeUnit;
 final class ComposeStack {
 
     private static final Path ROOT = Path.of("..").toAbsolutePath().normalize();
+    private static final Path LOGS_DIRECTORY = Path.of("target", "compose-logs");
 
     static final Duration UP_TIMEOUT = Duration.ofMinutes(10);
     static final Duration SHORT_TIMEOUT = Duration.ofMinutes(2);
@@ -54,14 +56,23 @@ final class ComposeStack {
      * Stops the stack and removes its volumes.
      */
     static void down(Class<?> testClass) {
-        throw new UnsupportedOperationException();
+        down(testClass, LOGS_DIRECTORY, composeCommand("logs", "--no-color"), composeCommand("down", "-v"));
     }
 
     /**
-     * Saves the logs, then runs the down command. Both commands are given, so a test can replace them.
+     * Saves the logs, then runs the down command. Both commands are given, so a test can replace them. A failure to
+     * save the logs is reported on the standard error and never stops the removal.
      */
     static void down(Class<?> testClass, Path logDirectory, List<String> logsCommand, List<String> downCommand) {
-        throw new UnsupportedOperationException();
+        try {
+            Files.createDirectories(logDirectory);
+            // Append: a class that starts the stack once per test gets the logs of each run.
+            Path file = logDirectory.resolve(testClass.getName() + ".log");
+            run(shortTimeout(), Map.of(), logsCommand, ProcessBuilder.Redirect.appendTo(file.toFile()));
+        } catch (IOException | RuntimeException e) {
+            System.err.println("Could not save the logs of " + testClass.getName() + ": " + e);
+        }
+        run(shortTimeout(), Map.of(), downCommand);
     }
 
     /**
@@ -87,8 +98,14 @@ final class ComposeStack {
      * Runs a command and fails when it does not exit 0 within the timeout. A command that outlives the timeout is destroyed.
      */
     static void run(Duration timeout, Map<String, String> environment, List<String> command) {
+        run(timeout, environment, command, ProcessBuilder.Redirect.INHERIT);
+    }
+
+    private static void run(Duration timeout, Map<String, String> environment, List<String> command,
+            ProcessBuilder.Redirect output) {
         String text = String.join(" ", command);
-        ProcessBuilder builder = new ProcessBuilder(command).directory(ROOT.toFile()).inheritIO();
+        ProcessBuilder builder = new ProcessBuilder(command).directory(ROOT.toFile()).redirectInput(ProcessBuilder.Redirect.INHERIT)
+                .redirectOutput(output).redirectError(ProcessBuilder.Redirect.INHERIT);
         builder.environment().putAll(environment);
         Process process = null;
         try {
@@ -117,8 +134,12 @@ final class ComposeStack {
     }
 
     private static void compose(Duration timeout, Map<String, String> environment, String... arguments) {
+        run(timeout, environment, composeCommand(arguments));
+    }
+
+    private static List<String> composeCommand(String... arguments) {
         List<String> command = new ArrayList<>(List.of("docker", "compose"));
         command.addAll(List.of(arguments));
-        run(timeout, environment, command);
+        return command;
     }
 }
