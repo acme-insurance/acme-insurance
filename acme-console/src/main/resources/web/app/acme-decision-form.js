@@ -1,6 +1,6 @@
 import { LitElement, html, css } from 'lit';
 import { panel, pillButton, sectionLabel } from './styles.js';
-import { parseAmount } from './amount.js';
+import { buildDecisionBody, parseAmount } from './amount.js';
 import './acme-proposal-cards.js';
 
 /**
@@ -144,7 +144,7 @@ export class AcmeDecisionForm extends LitElement {
       const response = await fetch(`/api/claims/claims/${encodeURIComponent(this.claimId)}/decision`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: amountJson === undefined ? JSON.stringify(request) : `${JSON.stringify(request).slice(0, -1)},"amount":${amountJson}}`,
+        body: buildDecisionBody(request, amountJson),
       });
       if (!response.ok) {
         this._problems = [`Claims refused the decision (${response.status})`];

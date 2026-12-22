@@ -22,5 +22,10 @@ export function parseAmount(text) {
  * It is added as text so that 1250.50 keeps its two decimals.
  */
 export function buildDecisionBody(request, amountJson) {
-  throw new Error('Not implemented');
+  const fields = JSON.stringify(request);
+  if (amountJson === undefined || amountJson === null) {
+    return fields;
+  }
+  const amount = `"amount":${amountJson}`;
+  return fields === '{}' ? `{${amount}}` : `${fields.slice(0, -1)},${amount}}`;
 }
