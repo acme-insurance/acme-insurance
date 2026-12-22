@@ -25,4 +25,15 @@ class OfferBundleTest {
 
         assertThat(bundle).contains("customElements.define(\"acme-offers\"");
     }
+
+    @Test
+    void theOffersListIsKeyedByOfferId() {
+        String html = given().when().get("/").then().statusCode(200).extract().asString();
+        Matcher script = SCRIPT_SRC.matcher(html);
+        assertThat(script.find()).as("a script tag in the page").isTrue();
+
+        String bundle = given().when().get(script.group(1)).then().statusCode(200).extract().asString();
+
+        assertThat(bundle).containsPattern("\\(this\\._offers,(\\w+)=>\\1\\.id,");
+    }
 }

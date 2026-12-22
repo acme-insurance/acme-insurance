@@ -1,4 +1,5 @@
 import { LitElement, html, css } from 'lit';
+import { repeat } from 'lit/directives/repeat.js';
 import { panel, pillButton, sectionLabel } from './styles.js';
 
 /**
@@ -172,7 +173,7 @@ export class AcmeOffers extends LitElement {
     if (!this._offers.length) {
       return html`<p class="empty">No offer waits for a sales rep</p>`;
     }
-    return html`<ul class="offers">${this._offers.map((offer) => this._renderOffer(offer))}</ul>`;
+    return html`<ul class="offers">${repeat(this._offers, (offer) => offer.id, (offer) => this._renderOffer(offer))}</ul>`;
   }
 
   render() {
