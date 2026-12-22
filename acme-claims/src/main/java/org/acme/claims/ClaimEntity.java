@@ -318,6 +318,16 @@ public class ClaimEntity extends PanacheEntityBase {
     }
 
     /**
+     * The condition shared by the decided-claims queries. An unset filter sets its flag and keeps every claim.
+     * A flag is used because PostgreSQL cannot type a bare {@code ? is null}.
+     */
+    private static final String DECIDED_WHERE = "c.decisionOutcome is not null "
+            + "and lower(trim(c.garageName)) = :garage "
+            + "and (:anyIncidentType = true or c.incidentType = :incidentType) "
+            + "and (:noFrom = true or c.decidedAt >= :from) "
+            + "and (:noTo = true or c.decidedAt < :to)";
+
+    /**
      * Which decided claims to keep: the claims of one garage, decided in a period.
      *
      * @param garage the garage name, compared after trimming and ignoring case
@@ -327,32 +337,14 @@ public class ClaimEntity extends PanacheEntityBase {
      */
     public record DecidedFilter(String garage, IncidentType incidentType, LocalDate from, LocalDate to) {
 
-        private String where() {
-            StringBuilder where = new StringBuilder(
-                    "c.decisionOutcome is not null and lower(trim(c.garageName)) = :garage");
-            if (incidentType != null) {
-                where.append(" and c.incidentType = :incidentType");
-            }
-            if (from != null) {
-                where.append(" and c.decidedAt >= :from");
-            }
-            if (to != null) {
-                where.append(" and c.decidedAt < :to");
-            }
-            return where.toString();
-        }
-
         private <T> jakarta.persistence.TypedQuery<T> bind(jakarta.persistence.TypedQuery<T> query) {
             query.setParameter("garage", garage.strip().toLowerCase(Locale.ROOT));
-            if (incidentType != null) {
-                query.setParameter("incidentType", incidentType);
-            }
-            if (from != null) {
-                query.setParameter("from", from.atStartOfDay(ZoneOffset.UTC).toInstant());
-            }
-            if (to != null) {
-                query.setParameter("to", to.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant());
-            }
+            query.setParameter("anyIncidentType", incidentType == null);
+            query.setParameter("incidentType", incidentType);
+            query.setParameter("noFrom", from == null);
+            query.setParameter("from", from == null ? null : from.atStartOfDay(ZoneOffset.UTC).toInstant());
+            query.setParameter("noTo", to == null);
+            query.setParameter("to", to == null ? null : to.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant());
             return query;
         }
     }
@@ -383,7 +375,6 @@ public class ClaimEntity extends PanacheEntityBase {
      * @return the totals, zero when no claim matches
      */
     public static DecidedTotals decidedTotals(DecidedFilter filter) {
-        String where = filter.where();
         Object[] row = filter.bind(getEntityManager().createQuery(
                 "select count(c), "
                         + "coalesce(sum(case when c.decisionOutcome = :approved then 1 else 0 end), 0), "
@@ -393,7 +384,7 @@ public class ClaimEntity extends PanacheEntityBase {
                         + "coalesce(sum(case when c.decisionAdjuster = :automatic then 1 else 0 end), 0), "
                         + "coalesce(sum(case when c.decisionAdjuster = :automatic then 0 else 1 end), 0), "
                         + "coalesce(sum(case when c.routingReasons is empty then 0 else 1 end), 0) "
-                        + "from ClaimEntity c where " + where, Object[].class))
+                        + "from ClaimEntity c where " + DECIDED_WHERE, Object[].class))
                 .setParameter("approved", ClaimOutcome.APPROVED)
                 .setParameter("rejected", ClaimOutcome.REJECTED)
                 .setParameter("automatic", ClaimAssessor.AUTOMATIC)
@@ -403,19 +394,19 @@ public class ClaimEntity extends PanacheEntityBase {
             perFraudLevel.put(level, 0L);
         }
         for (Object[] level : filter.bind(getEntityManager().createQuery(
-                "select c.fraudLevel, count(c) from ClaimEntity c where " + where
+                "select c.fraudLevel, count(c) from ClaimEntity c where " + DECIDED_WHERE
                         + " and c.fraudLevel is not null group by c.fraudLevel", Object[].class)).getResultList()) {
             perFraudLevel.put((FraudLevel) level[0], (Long) level[1]);
         }
         Map<String, Long> perReason = new LinkedHashMap<>();
         for (Object[] reason : filter.bind(getEntityManager().createQuery(
-                "select r, count(distinct c.id) from ClaimEntity c join c.routingReasons r where " + where
+                "select r, count(distinct c.id) from ClaimEntity c join c.routingReasons r where " + DECIDED_WHERE
                         + " group by r order by r", Object[].class)).getResultList()) {
             perReason.put((String) reason[0], (Long) reason[1]);
         }
         BigDecimal paid = filter.bind(getEntityManager().createQuery(
                 "select coalesce(sum(p.amount), 0) from PaymentEntity p where p.status = :paid and p.claimId in "
-                        + "(select c.id from ClaimEntity c where " + where + ")", BigDecimal.class))
+                        + "(select c.id from ClaimEntity c where " + DECIDED_WHERE + ")", BigDecimal.class))
                 .setParameter("paid", PaymentStatus.PAID)
                 .getSingleResult();
         return new DecidedTotals((Long) row[0], (Long) row[1], (Long) row[2], (BigDecimal) row[3], paid, perFraudLevel,
@@ -435,7 +426,7 @@ public class ClaimEntity extends PanacheEntityBase {
             return List.of();
         }
         return filter.bind(getEntityManager().createQuery(
-                "select c.id from ClaimEntity c where " + filter.where() + " order by c.decidedAt, c.id",
+                "select c.id from ClaimEntity c where " + DECIDED_WHERE + " order by c.decidedAt, c.id",
                 UUID.class))
                 .setFirstResult(page * size)
                 .setMaxResults(size)
