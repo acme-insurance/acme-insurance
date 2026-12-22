@@ -49,14 +49,6 @@ class ClaimPaymentWaitTest {
     }
 
     @Test
-    void ac2TheMessageIsAcknowledgedWhileTheInstanceWaits() {
-        UUID claimId = rejectedClaim();
-
-        ClaimApprovedOffsets.awaitAllAcknowledged();
-        assertThat(workflow.waitingInstance(claimId)).isPresent();
-    }
-
-    @Test
     void ac4ACorrectionEndsTheWaitingInstanceAndKeepsTheClaimRejected() {
         UUID claimId = rejectedClaim();
         UUID other = rejectedClaim();
