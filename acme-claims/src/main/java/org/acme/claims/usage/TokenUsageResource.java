@@ -1,12 +1,15 @@
 package org.acme.claims.usage;
 
 import io.smallrye.common.annotation.RunOnVirtualThread;
+import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.QueryParam;
 import org.acme.agentusage.AgentUsageReport;
 import org.acme.api.usage.TokenUsageResponse;
 
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 
 /**
@@ -31,6 +34,28 @@ public class TokenUsageResource {
      */
     @GET
     public List<TokenUsageResponse> tokens(@QueryParam("from") String from, @QueryParam("to") String to) {
-        throw new UnsupportedOperationException();
+        Instant start = parse(from, "from");
+        Instant end = parse(to, "to");
+        if (!start.isBefore(end)) {
+            throw new BadRequestException("from must be before to");
+        }
+        return report.between(start, end).stream()
+                .map(usage -> new TokenUsageResponse(usage.actor(), usage.calls(), usage.inputTokens(),
+                        usage.outputTokens(), usage.callsWithoutUsage()))
+                .toList();
+    }
+
+    /**
+     * Parses an instant by hand: a failed conversion of a typed query parameter would give a 404.
+     */
+    private static Instant parse(String value, String name) {
+        if (value == null || value.isBlank()) {
+            throw new BadRequestException(name + " is required");
+        }
+        try {
+            return Instant.parse(value);
+        } catch (DateTimeParseException e) {
+            throw new BadRequestException(name + " must be an ISO instant", e);
+        }
     }
 }
