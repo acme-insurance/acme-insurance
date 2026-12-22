@@ -13,6 +13,11 @@ final class Transcript {
 
     /** text is every assistant text block; cost is in US dollars; failure is null when the run ended normally. */
     record Parsed(String text, double cost, String failure) {
+
+        /** Whether the agent's tools returned every line of this file, in any number of calls. */
+        boolean hasRead(String file) {
+            throw new UnsupportedOperationException();
+        }
     }
 
     private Transcript() {

@@ -409,6 +409,13 @@ public final class Pipeline {
                 : outcome(item, CHANGES_REQUESTED, Set.of(), Set.of(), List.of(body));
     }
 
+    static final String REVIEW_RULES = ".sdlc/code-review-rules.md";
+
+    /** Refuses a review approval when the agent did not read the review rules in full. */
+    static void checkRulesRead(List<Outcome> outcomes, boolean rulesRead) {
+        throw new UnsupportedOperationException();
+    }
+
     // --- helpers
 
     private static Outcome outcome(Item item, String state, Set<String> add, Set<String> remove, List<String> comments) {

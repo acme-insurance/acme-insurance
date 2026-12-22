@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PipelineTest {
@@ -435,6 +436,48 @@ class PipelineTest {
                 """)).getFirst();
         assertThat(outcome.state()).isEqualTo("sdlc:changes-requested");
         assertThat(outcome.comments().getFirst()).doesNotContain("@" + MAINTAINER);
+    }
+
+    @Test
+    void reviewCommentListsTheFocusPoints() {
+        var item = pr("sdlc:in-review", Ci.PASSED, 10, List.of());
+        var outcome = pipeline.after(item, "review", json("""
+                {"stage":"review","pr":45,"verdict":"approve","criteria":[{"id":"AC1","met":true,"evidence":"FooTest"}],
+                 "focus":[{"group":"Threading","status":"checked","evidence":"Foo runs on a virtual thread"},
+                          {"group":"Messaging","status":"n/a","evidence":"no channel touched"}],
+                 "comments":[],"tests_first":true}
+                """)).getFirst();
+        assertThat(outcome.state()).isEqualTo("sdlc:review-approved");
+        assertThat(outcome.comments()).singleElement().asString()
+                .contains("- Threading: checked, Foo runs on a virtual thread", "- Messaging: n/a, no channel touched");
+    }
+
+    @Test
+    void reviewCommentSaysWhenNoFocusPointIsReported() {
+        var item = pr("sdlc:in-review", Ci.PASSED, 10, List.of());
+        assertThat(pipeline.after(item, "review", json(APPROVAL)).getFirst().comments()).singleElement().asString()
+                .contains("The review reported no focus points.");
+    }
+
+    private static final String APPROVAL = """
+            {"stage":"review","pr":45,"verdict":"approve","criteria":[{"id":"AC1","met":true,"evidence":"FooTest"}],
+             "comments":[],"tests_first":true}
+            """;
+
+    @Test
+    void reviewApprovalWithoutReadingTheRulesIsBadOutput() {
+        var item = pr("sdlc:in-review", Ci.PASSED, 10, List.of());
+        var approved = pipeline.after(item, "review", json(APPROVAL));
+        assertThatThrownBy(() -> Pipeline.checkRulesRead(approved, false)).isInstanceOf(Pipeline.BadOutput.class)
+                .hasMessageContaining(Pipeline.REVIEW_RULES);
+        assertThatCode(() -> Pipeline.checkRulesRead(approved, true)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void requestedChangesStandWithoutReadingTheRules() {
+        var item = pr("sdlc:in-review", Ci.PASSED, 10, List.of());
+        var changes = pipeline.after(item, "review", json(APPROVAL.replace("approve", "changes")));
+        assertThatCode(() -> Pipeline.checkRulesRead(changes, false)).doesNotThrowAnyException();
     }
 
     @Test
