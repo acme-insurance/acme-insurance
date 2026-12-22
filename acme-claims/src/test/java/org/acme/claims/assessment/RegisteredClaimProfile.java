@@ -5,14 +5,14 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The assessment doubles, plus a clock that can fail on demand. The scheduler is off, so only the test runs the job.
+ * The assessment doubles, plus an assessor whose start can fail on demand. The scheduler is off, so only the test runs the job.
  */
 public class RegisteredClaimProfile extends AssessmentProfile {
 
     @Override
     public Set<Class<?>> getEnabledAlternatives() {
         Set<Class<?>> alternatives = new HashSet<>(super.getEnabledAlternatives());
-        alternatives.add(FlakyClock.class);
+        alternatives.add(FailingStartAssessor.class);
         return alternatives;
     }
 
