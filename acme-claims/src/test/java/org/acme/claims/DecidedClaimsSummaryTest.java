@@ -160,6 +160,13 @@ class DecidedClaimsSummaryTest {
     }
 
     @Test
+    void ac2TheIncidentTypeKeepsOnlyClaimsOfThatType() {
+        approved(GARAGE, "100.00", FraudLevel.LOW, "automatic", DECIDED);
+
+        assertThat(read("?garage=" + GARAGE + "&incidentType=HAIL").decidedClaims()).isEqualTo(1);
+    }
+
+    @Test
     void ac3AClaimStillAwaitingAnAdjusterIsNotCounted() {
         approved(GARAGE, "100.00", FraudLevel.LOW, "automatic", DECIDED);
         QuarkusTransaction.requiringNew().run(() -> {
