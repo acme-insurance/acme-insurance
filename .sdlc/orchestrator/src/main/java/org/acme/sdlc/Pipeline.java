@@ -401,12 +401,29 @@ public final class Pipeline {
         if (!out.path("tests_first").asBoolean(false)) {
             lines.add("- Tests did not come first (commit 1 should hold the failing tests).");
         }
+        if (out.path("focus").isEmpty()) {
+            lines.add("- The review reported no focus points.");
+        } else {
+            lines.add("\n<details><summary>Focus points</summary>\n");
+            out.path("focus").forEach(f -> lines.add("- " + f.path("group").asString("") + ": "
+                    + f.path("status").asString("") + ", " + f.path("evidence").asString("")));
+            lines.add("\n</details>");
+        }
         // The rule, not the agent, decides: an approval with blocking comments or unmet criteria is a change request.
         boolean approve = verdict.equals("approve") && !blocking && !unmet;
         var body = "**Agent review: " + (approve ? "approve" : "changes") + "**\n\n" + String.join("\n", lines);
         return approve
                 ? outcome(item, REVIEW_APPROVED, Set.of(), Set.of(), List.of("@" + notify + " ready for your review.\n\n" + body))
                 : outcome(item, CHANGES_REQUESTED, Set.of(), Set.of(), List.of(body));
+    }
+
+    static final String REVIEW_RULES = ".sdlc/code-review-rules.md";
+
+    /** Refuses a review approval when the agent did not read the review rules in full. */
+    static void checkRulesRead(List<Outcome> outcomes, boolean rulesRead) {
+        if (!rulesRead && outcomes.stream().anyMatch(o -> REVIEW_APPROVED.equals(o.state()))) {
+            throw new BadOutput("approved without reading " + REVIEW_RULES + " in full");
+        }
     }
 
     // --- helpers

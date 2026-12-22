@@ -73,12 +73,15 @@ export class AcmePlatformNote extends LitElement {
   }
 
   updated(changed) {
-    if (changed.has('claimId') && changed.get('claimId') !== undefined) {
+    if (changed.has('claimId') && this.isConnected && this.claimId !== this.#loadedFor) {
       this.#load();
     }
   }
 
+  #loadedFor;
+
   async #load() {
+    this.#loadedFor = this.claimId;
     this._entries = undefined;
     this._error = undefined;
     if (!this.claimId) {
@@ -95,7 +98,9 @@ export class AcmePlatformNote extends LitElement {
         this._entries = entries;
       }
     } catch (e) {
-      this._error = e.message;
+      if (claimId === this.claimId) {
+        this._error = e.message;
+      }
     }
   }
 

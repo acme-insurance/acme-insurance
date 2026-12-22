@@ -62,7 +62,7 @@ class MarieClaimAcrossApplicationsTest {
 
     @AfterAll
     void stopStack() {
-        ComposeStack.down();
+        ComposeStack.down(getClass());
         model.close();
     }
 
@@ -110,7 +110,7 @@ class MarieClaimAcrossApplicationsTest {
         await().atMost(Duration.ofMinutes(2)).pollInterval(Duration.ofSeconds(1)).ignoreExceptions()
                 .untilAsserted(() -> assertThat(offersOfTheClaim("PROPOSED")).hasSize(1));
         OfferView offer = offersOfTheClaim("PROPOSED").getFirst();
-        assertThat(offer.text()).isEqualTo(cannedOffer().text());
+        assertThat(offer.text()).isEqualTo(cannedOfferText());
         offerId = offer.id();
     }
 
@@ -240,9 +240,9 @@ class MarieClaimAcrossApplicationsTest {
         return offers.stream().filter(offer -> claimId.equals(offer.claimId())).toList();
     }
 
-    private OfferView cannedOffer() throws Exception {
+    private String cannedOfferText() throws Exception {
         try (InputStream in = getClass().getResourceAsStream("/canned/offer.json")) {
-            return mapper.readValue(new String(in.readAllBytes(), StandardCharsets.UTF_8), OfferView.class);
+            return mapper.readTree(new String(in.readAllBytes(), StandardCharsets.UTF_8)).path("text").asString();
         }
     }
 

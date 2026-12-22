@@ -126,6 +126,57 @@ class HailOfferFailureTest {
         assertThat(interactionsOf(claimId)).hasSize(1);
     }
 
+    @Test
+    void ac5_offerThatCannotBeStoredIsDeadLettered() {
+        UUID claimId = UUID.randomUUID();
+        answerWithClashingOffer(claimId);
+
+        publish(approved(claimId, "C-1001", "CAR-2024-0042"), UUID.randomUUID().toString());
+
+        await().atMost(Duration.ofSeconds(60)).untilAsserted(() -> assertThat(
+                deadLettersContaining(claimId.toString())).isNotEmpty());
+    }
+
+    @Test
+    void ac6_redeliveryAfterAStorageFailureStoresNoSecondInteraction() {
+        UUID claimId = UUID.randomUUID();
+        String outboxId = UUID.randomUUID().toString();
+        answerWithClashingOffer(claimId);
+        String message = approved(claimId, "C-1001", "CAR-2024-0042");
+
+        publish(message, outboxId);
+        await().atMost(Duration.ofSeconds(60)).untilAsserted(() -> assertThat(
+                deadLettersContaining(claimId.toString())).isNotEmpty());
+        publish(message, outboxId);
+        awaitAcknowledged(claimId);
+
+        assertThat(interactionsOf(claimId)).hasSize(1);
+    }
+
+    /**
+     * The model answers, but a concurrent delivery has stored an offer for the claim meanwhile, so storing the
+     * offer of this delivery hits the unique constraint.
+     */
+    private void answerWithClashingOffer(UUID claimId) {
+        model.answerWith(() -> {
+            QuarkusTransaction.requiringNew().run(() -> {
+                if (HailOfferEntity.existsByClaimId(claimId)) {
+                    return;
+                }
+                HailOfferEntity other = new HailOfferEntity();
+                other.claimId = claimId;
+                other.customerId = "C-1001";
+                other.policyNumber = "CAR-2024-0042";
+                other.text = "Other offer";
+                other.rationale = "Other rationale";
+                other.status = HailOfferStatus.PROPOSED;
+                other.createdAt = Instant.now();
+                other.persist();
+            });
+            return ANSWER;
+        });
+    }
+
     /**
      * A later message on the same partition is consumed after the one under test, so once its interaction exists
      * the earlier message was acknowledged or dead-lettered.

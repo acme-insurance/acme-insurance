@@ -1,5 +1,6 @@
 package org.acme.claims.payments;
 
+import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.PaymentStatus;
 import org.acme.api.claims.RejectionReason;
 
@@ -54,5 +55,22 @@ public class PaymentEntity extends PanacheEntity {
      */
     public static List<PaymentEntity> listByClaimId(UUID claimId) {
         return list("claimId", claimId);
+    }
+
+    /**
+     * Lists the claims that wait for a corrected IBAN: the claim is {@code APPROVED} and its payment is
+     * {@code REJECTED}, lowest claim id first.
+     *
+     * @param limit the most claim ids to return
+     * @return the claim ids, empty if there is none
+     */
+    public static List<UUID> claimsWithWaitingCorrection(int limit) {
+        return getEntityManager().createQuery(
+                "select p.claimId from PaymentEntity p, ClaimEntity c where c.id = p.claimId and c.status = :claim "
+                        + "and p.status = :payment order by p.claimId", UUID.class)
+                .setParameter("claim", ClaimStatus.APPROVED)
+                .setParameter("payment", PaymentStatus.REJECTED)
+                .setMaxResults(limit)
+                .getResultList();
     }
 }

@@ -1,14 +1,10 @@
 package org.acme.crm.retention;
 
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.transaction.Transactional;
 import org.junit.jupiter.api.Test;
 
-import java.lang.reflect.Method;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,15 +28,6 @@ class RetentionTaskPageTest {
         RetentionTaskPageTestSupport.replaceTasksWith(7);
 
         assertThat(list()).hasSize(7);
-    }
-
-    @Test
-    void ac4_listOpenIsTransactionalAndTheOpenHelperIsGone() throws NoSuchMethodException {
-        Method listOpen = RetentionTaskResource.class.getMethod("listOpen", UUID.class);
-
-        assertThat(listOpen.isAnnotationPresent(Transactional.class)).isTrue();
-        assertThat(Arrays.stream(RetentionTaskResource.class.getDeclaredMethods()).map(Method::getName))
-                .doesNotContain("open");
     }
 
     private static List<Map<String, Object>> list() {

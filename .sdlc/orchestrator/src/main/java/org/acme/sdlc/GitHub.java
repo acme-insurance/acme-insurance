@@ -224,6 +224,11 @@ public class GitHub {
         }
     }
 
+    /** The content of a file on the default branch. */
+    public String file(String path) {
+        return gh("api", "-H", "Accept: application/vnd.github.raw+json", REPO + "/contents/" + path);
+    }
+
     private String gh(boolean idempotent, Duration timeout, String stdin, String... args) {
         var command = new ArrayList<>(List.of("gh"));
         command.addAll(List.of(args));

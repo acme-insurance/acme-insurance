@@ -1,4 +1,4 @@
-package org.acme.claims.llm;
+package org.acme.tokenusage;
 
 import dev.langchain4j.model.chat.listener.ChatModelListener;
 import dev.langchain4j.model.chat.listener.ChatModelResponseContext;

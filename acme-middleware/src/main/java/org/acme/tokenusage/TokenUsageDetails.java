@@ -1,4 +1,4 @@
-package org.acme.claims.llm;
+package org.acme.tokenusage;
 
 /**
  * The tokens the chat model reported for one agent call, as recorded in the details of an audit entry.

@@ -6,7 +6,7 @@ import java.util.UUID;
 
 import org.acme.audit.RecordingAuditLog;
 import org.acme.claims.documents.Document;
-import org.acme.claims.llm.TestLlmConfig;
+import org.acme.llm.TestLlmConfig;
 import org.acme.promptversion.HashedPromptVersions;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;

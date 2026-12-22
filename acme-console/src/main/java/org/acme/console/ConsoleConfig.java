@@ -34,4 +34,9 @@ public interface ConsoleConfig {
      * How often the page polls the status of a claim that is being assessed.
      */
     Duration pollInterval();
+
+    /**
+     * How often the page polls the status of a claim that waits for an adjuster.
+     */
+    Duration adjusterPollInterval();
 }

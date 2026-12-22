@@ -20,7 +20,7 @@ import org.acme.claims.policy.Customer;
 import org.acme.claims.policy.Policy;
 import org.acme.claims.policy.PolicyService;
 import org.acme.claims.policy.PolicyType;
-import org.acme.claims.llm.TestLlmConfig;
+import org.acme.llm.TestLlmConfig;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

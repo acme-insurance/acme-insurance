@@ -74,4 +74,42 @@ class ComposeStackTest {
         assertThat(ComposeStack.upTimeout()).isEqualTo(Duration.ofSeconds(42));
         assertThat(ComposeStack.shortTimeout()).isEqualTo(Duration.ofSeconds(42));
     }
+
+    /**
+     * AC1, without Docker: the logs of the command are saved in a file named after the test class.
+     */
+    @Test
+    void downSavesTheLogsInAFileNamedAfterTheTestClass(@TempDir Path directory) throws IOException {
+        Path marker = directory.resolve("removed");
+        ComposeStack.down(ComposeStackTest.class, directory.resolve("logs"),
+                List.of("sh", "-c", "echo 'acme-claims  | started'; echo 'acme-pricing | started'; echo 'acme-crm | started'"),
+                List.of("touch", marker.toString()));
+        assertThat(Files.readString(directory.resolve("logs").resolve(ComposeStackTest.class.getName() + ".log")))
+                .contains("acme-claims", "acme-pricing", "acme-crm");
+        assertThat(marker).exists();
+    }
+
+    /**
+     * AC2.
+     */
+    @Test
+    void downRemovesTheStackAndDoesNotThrowWhenTheLogsFail(@TempDir Path directory) {
+        Path marker = directory.resolve("removed");
+        assertThatCode(() -> ComposeStack.down(ComposeStackTest.class, directory.resolve("logs"),
+                List.of("sh", "-c", "echo partial; exit 3"), List.of("touch", marker.toString())))
+                .doesNotThrowAnyException();
+        assertThat(marker).exists();
+    }
+
+    /**
+     * AC2: the logs command that cannot start does not stop the removal either.
+     */
+    @Test
+    void downRemovesTheStackWhenTheLogsCommandDoesNotExist(@TempDir Path directory) {
+        Path marker = directory.resolve("removed");
+        assertThatCode(() -> ComposeStack.down(ComposeStackTest.class, directory.resolve("logs"),
+                List.of("no-such-command-for-acme"), List.of("touch", marker.toString())))
+                .doesNotThrowAnyException();
+        assertThat(marker).exists();
+    }
 }

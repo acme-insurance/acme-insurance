@@ -226,6 +226,7 @@ export class AcmeRipple extends LitElement {
           <div class="section-label"><span class="number">03</span><span>CRM</span></div>
           <h2>Customer follow-up</h2>
           ${this._renderCrm()}
+          <p><a href="#/offers">Review the offers</a></p>
         </section>
       </div>
     `;

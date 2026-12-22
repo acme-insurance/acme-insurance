@@ -137,7 +137,7 @@ class RiskReassessmentTest {
     }
 
     @Test
-    void ac5TheSameMessageDeliveredTwiceStoresOneRisk() {
+    void ac5TheSameMessageDeliveredTwiceStoresOneRiskWithOneModelCall() {
         UUID claimId = UUID.randomUUID();
         UUID marker = UUID.randomUUID();
         String outboxId = "risk-ac5-" + claimId;
@@ -149,6 +149,8 @@ class RiskReassessmentTest {
 
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(risks.ofClaim(marker)).hasSize(1));
         assertThat(risks.ofClaim(claimId)).hasSize(1);
+        // One call for the claim and one for the marker: the second copy of the claim made no call.
+        assertThat(model.requests()).hasSize(2);
     }
 
     @Test

@@ -155,12 +155,16 @@ public class SdlcCommand {
                     if (Pipeline.COUNTED.contains(stage)) {
                         github.bump(item, stage);
                     }
+                    var rules = stage.equals("review") ? github.file(Pipeline.REVIEW_RULES) : null;
                     run = isx.run(stage, number);
-                    cost = run.cost();
-                    if (run.failure() != null) {
-                        throw new IllegalStateException(run.failure());
+                    cost = run.parsed().cost();
+                    if (run.parsed().failure() != null) {
+                        throw new IllegalStateException(run.parsed().failure());
                     }
-                    outcomes = pipeline.after(item, stage, Json.lastObject(run.text()).orElse(null));
+                    outcomes = pipeline.after(item, stage, Json.lastObject(run.parsed().text()).orElse(null));
+                    if (rules != null) {
+                        Pipeline.checkRulesRead(outcomes, run.parsed().hasRead(rules));
+                    }
                 }
             } catch (RuntimeException e) {
                 // Bad output or a failed agent run: never retried blindly.

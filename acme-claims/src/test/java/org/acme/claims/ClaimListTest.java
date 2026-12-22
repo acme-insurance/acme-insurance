@@ -99,8 +99,23 @@ class ClaimListTest {
     }
 
     @Test
-    void ac3AnUnknownStatusIsRejected() {
-        given().when().get("/claims?status=UNKNOWN").then().statusCode(400);
+    void ac1ANonNumericPageIsRejected() {
+        given().when().get("/claims?page=abc").then().statusCode(400);
+    }
+
+    @Test
+    void ac2APageOfTenDigitsIsRejected() {
+        given().when().get("/claims?page=1234567890").then().statusCode(400);
+    }
+
+    @Test
+    void ac3AnUnknownStatusIsRejectedWithTheValidNames() {
+        String message = given().when().get("/claims?status=UNKNOWN").then().statusCode(400)
+                .extract().asString();
+
+        for (ClaimStatus status : ClaimStatus.values()) {
+            assertThat(message).contains(status.name());
+        }
     }
 
     @Test

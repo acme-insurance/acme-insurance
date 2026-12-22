@@ -44,7 +44,7 @@ class RegisteredClaimRecoveryTest {
     StubEstimateExtractor estimates;
 
     @Inject
-    FlakyClock clock;
+    FailingStartAssessor assessor;
 
     private final List<String> logs = new CopyOnWriteArrayList<>();
     private final Logger jobLogger = Logger.getLogger(StuckAssessmentRecovery.class.getName());
@@ -72,7 +72,7 @@ class RegisteredClaimRecoveryTest {
     void reset() {
         jobLogger.removeHandler(handler);
         estimates.reset();
-        clock.reset();
+        assessor.reset();
     }
 
     private UUID registered(Instant registeredAt) {
@@ -151,15 +151,14 @@ class RegisteredClaimRecoveryTest {
     void ac4FailingStartLeavesTheClaimRegisteredLogsWithoutPiiAndGoesOn() {
         UUID first = registered(overdue(3));
         UUID second = registered(overdue(2));
-        // Call 1 is the job reading the cutoff, call 2 is the start of the first claim.
-        clock.failOnCall(2);
+        assessor.failStartOf(first);
 
         recovery.recover();
 
         assertThat(statusOf(first)).isEqualTo(ClaimStatus.REGISTERED);
         assertThat(statusOf(second)).isIn(ClaimStatus.AWAITING_ADJUSTER, ClaimStatus.APPROVED);
         assertThat(logs).anyMatch(line -> line.contains(first.toString())
-                && line.contains(FlakyClock.ClockFailure.class.getName()));
+                && line.contains(FailingStartAssessor.StartFailure.class.getName()));
         assertThat(logs).noneMatch(line -> line.contains("Marie") || line.contains("Lilas"));
 
         // The claim is still overdue: remove it so later tests do not assess it.

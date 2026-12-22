@@ -20,13 +20,18 @@ import org.hibernate.annotations.ColumnDefault;
 import org.acme.api.claims.ClaimOutcome;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.IncidentType;
+import org.acme.api.claims.PaymentStatus;
 import org.acme.api.claims.FraudLevel;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -310,6 +315,131 @@ public class ClaimEntity extends PanacheEntityBase {
                 .setParameter("id", id)
                 .setParameter("registered", ClaimStatus.REGISTERED)
                 .executeUpdate() == 1;
+    }
+
+    /**
+     * Which decided claims to keep: the claims of one garage, decided in a period.
+     *
+     * @param garage the garage name, compared after trimming and ignoring case
+     * @param incidentType the incident type to keep, or {@code null} for every type
+     * @param from the first decision date to keep, or {@code null}
+     * @param to the last decision date to keep, included, or {@code null}
+     */
+    public record DecidedFilter(String garage, IncidentType incidentType, LocalDate from, LocalDate to) {
+
+        private String where() {
+            StringBuilder where = new StringBuilder(
+                    "c.decisionOutcome is not null and lower(trim(c.garageName)) = :garage");
+            if (incidentType != null) {
+                where.append(" and c.incidentType = :incidentType");
+            }
+            if (from != null) {
+                where.append(" and c.decidedAt >= :from");
+            }
+            if (to != null) {
+                where.append(" and c.decidedAt < :to");
+            }
+            return where.toString();
+        }
+
+        private <T> jakarta.persistence.TypedQuery<T> bind(jakarta.persistence.TypedQuery<T> query) {
+            query.setParameter("garage", garage.strip().toLowerCase(Locale.ROOT));
+            if (incidentType != null) {
+                query.setParameter("incidentType", incidentType);
+            }
+            if (from != null) {
+                query.setParameter("from", from.atStartOfDay(ZoneOffset.UTC).toInstant());
+            }
+            if (to != null) {
+                query.setParameter("to", to.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant());
+            }
+            return query;
+        }
+    }
+
+    /**
+     * The counts and totals of the decided claims that match a filter, computed by the database.
+     *
+     * @param decided the number of claims
+     * @param approved how many were approved
+     * @param rejected how many were rejected
+     * @param approvedAmount the sum of the approved amounts
+     * @param paidAmount the sum of the payments the bank accepted
+     * @param perFraudLevel the number of claims per fraud level, every level present
+     * @param automatic how many were decided by code
+     * @param byAdjuster how many were decided by an adjuster
+     * @param withRoutingReasons how many had at least one routing reason
+     * @param perRoutingReason the number of claims per routing reason
+     */
+    public record DecidedTotals(long decided, long approved, long rejected, BigDecimal approvedAmount,
+            BigDecimal paidAmount, Map<FraudLevel, Long> perFraudLevel, long automatic, long byAdjuster,
+            long withRoutingReasons, Map<String, Long> perRoutingReason) {
+    }
+
+    /**
+     * Counts and sums the decided claims that match a filter, in a few aggregate queries.
+     *
+     * @param filter which claims to keep
+     * @return the totals, zero when no claim matches
+     */
+    public static DecidedTotals decidedTotals(DecidedFilter filter) {
+        String where = filter.where();
+        Object[] row = filter.bind(getEntityManager().createQuery(
+                "select count(c), "
+                        + "coalesce(sum(case when c.decisionOutcome = :approved then 1 else 0 end), 0), "
+                        + "coalesce(sum(case when c.decisionOutcome = :rejected then 1 else 0 end), 0), "
+                        + "coalesce(sum(case when c.decisionOutcome = :approved then c.decisionAmount "
+                        + "else 0 end), 0), "
+                        + "coalesce(sum(case when c.decisionAdjuster = :automatic then 1 else 0 end), 0), "
+                        + "coalesce(sum(case when c.decisionAdjuster = :automatic then 0 else 1 end), 0), "
+                        + "coalesce(sum(case when c.routingReasons is empty then 0 else 1 end), 0) "
+                        + "from ClaimEntity c where " + where, Object[].class))
+                .setParameter("approved", ClaimOutcome.APPROVED)
+                .setParameter("rejected", ClaimOutcome.REJECTED)
+                .setParameter("automatic", ClaimAssessor.AUTOMATIC)
+                .getSingleResult();
+        Map<FraudLevel, Long> perFraudLevel = new EnumMap<>(FraudLevel.class);
+        for (FraudLevel level : FraudLevel.values()) {
+            perFraudLevel.put(level, 0L);
+        }
+        for (Object[] level : filter.bind(getEntityManager().createQuery(
+                "select c.fraudLevel, count(c) from ClaimEntity c where " + where
+                        + " and c.fraudLevel is not null group by c.fraudLevel", Object[].class)).getResultList()) {
+            perFraudLevel.put((FraudLevel) level[0], (Long) level[1]);
+        }
+        Map<String, Long> perReason = new LinkedHashMap<>();
+        for (Object[] reason : filter.bind(getEntityManager().createQuery(
+                "select r, count(distinct c.id) from ClaimEntity c join c.routingReasons r where " + where
+                        + " group by r order by r", Object[].class)).getResultList()) {
+            perReason.put((String) reason[0], (Long) reason[1]);
+        }
+        BigDecimal paid = filter.bind(getEntityManager().createQuery(
+                "select coalesce(sum(p.amount), 0) from PaymentEntity p where p.status = :paid and p.claimId in "
+                        + "(select c.id from ClaimEntity c where " + where + ")", BigDecimal.class))
+                .setParameter("paid", PaymentStatus.PAID)
+                .getSingleResult();
+        return new DecidedTotals((Long) row[0], (Long) row[1], (Long) row[2], (BigDecimal) row[3], paid, perFraudLevel,
+                (Long) row[4], (Long) row[5], (Long) row[6], perReason);
+    }
+
+    /**
+     * Lists the ids of one page of the decided claims that match a filter, oldest decision first, ties by id.
+     *
+     * @param filter which claims to keep
+     * @param page the page number, starting at 0
+     * @param size the number of ids on a page
+     * @return the ids, empty when there are none
+     */
+    public static List<UUID> decidedIds(DecidedFilter filter, int page, int size) {
+        if ((long) page * size > Integer.MAX_VALUE) {
+            return List.of();
+        }
+        return filter.bind(getEntityManager().createQuery(
+                "select c.id from ClaimEntity c where " + filter.where() + " order by c.decidedAt, c.id",
+                UUID.class))
+                .setFirstResult(page * size)
+                .setMaxResults(size)
+                .getResultList();
     }
 
     /**

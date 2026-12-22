@@ -4,8 +4,10 @@ import java.time.Duration;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import org.acme.audit.AuditLog;
-import org.acme.crm.llm.LlmConfig;
+import org.acme.llm.LlmConfig;
 import org.acme.promptversion.PromptVersions;
+import org.acme.tokenusage.TokenUsageDetails;
+import org.acme.tokenusage.TokenUsageScope;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -21,7 +23,8 @@ public class LlmHailOfferWriter implements HailOfferWriter {
     private record Failure(String failed) {
     }
 
-    private record Details(String model, String promptVersion, OfferFacts input, Object output, long durationMs) {
+    private record Details(String model, String promptVersion, OfferFacts input, Object output, long durationMs,
+            TokenUsageDetails tokenUsage) {
     }
 
     private final OfferAgent agent;
@@ -51,25 +54,28 @@ public class LlmHailOfferWriter implements HailOfferWriter {
     @Override
     public HailOffer write(OfferFacts facts, String auditSubject) {
         long start = System.nanoTime();
-        HailOffer offer;
-        try {
-            offer = agent.write(facts);
-        } catch (RuntimeException e) {
-            audit(auditSubject, facts, new Failure("The model call failed or timed out"), start);
-            throw new HailOfferException("The model call failed", e);
+        try (TokenUsageScope tokens = TokenUsageScope.open()) {
+            HailOffer offer;
+            try {
+                offer = agent.write(facts);
+            } catch (RuntimeException e) {
+                audit(auditSubject, facts, new Failure("The model call failed or timed out"), start, tokens.usage());
+                throw new HailOfferException("The model call failed", e);
+            }
+            audit(auditSubject, facts, offer, start, tokens.usage());
+            return offer;
         }
-        audit(auditSubject, facts, offer, start);
-        return offer;
     }
 
     /**
      * Records the call. The exception of a failed write carries no message of the model or of the log.
      */
-    private void audit(String subject, OfferFacts facts, Object output, long startNanos) {
+    private void audit(String subject, OfferFacts facts, Object output, long startNanos,
+            TokenUsageDetails tokenUsage) {
         try {
             long durationMs = Duration.ofNanos(System.nanoTime() - startNanos).toMillis();
             String details = mapper.writeValueAsString(new Details(config.modelName(),
-                    promptVersions.of(OfferAgent.class), facts, output, durationMs));
+                    promptVersions.of(OfferAgent.class), facts, output, durationMs, tokenUsage));
             auditLog.record(subject, ACTOR, ACTION, details);
         } catch (RuntimeException e) {
             throw new HailOfferException("The offer call could not be recorded in the audit log");
