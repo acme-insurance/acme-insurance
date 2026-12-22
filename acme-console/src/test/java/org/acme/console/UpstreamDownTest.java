@@ -45,4 +45,9 @@ class UpstreamDownTest {
         assertThat(application).isEqualTo("claims");
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(4));
     }
+
+    @Test
+    void isReadyWhileAnUpstreamApplicationIsDown() {
+        given().when().get("/q/health/ready").then().statusCode(200);
+    }
 }

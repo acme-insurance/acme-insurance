@@ -186,6 +186,42 @@ class ComposeSetupTest {
                 .contains("target/quarkus-app/quarkus-run.jar").contains("ENTRYPOINT");
     }
 
+    @Test
+    void consoleHealthcheckMatchesTheClaimsHealthcheckOnItsOwnPort() throws IOException {
+        Map<String, Object> console = healthcheck("acme-console");
+        Map<String, Object> claims = healthcheck("acme-claims");
+
+        assertThat(console.get("test")).isEqualTo(List.of("CMD-SHELL", "curl -fs http://localhost:8070/q/health/ready > /dev/null"));
+        for (String key : List.of("interval", "timeout", "retries", "start_period")) {
+            assertThat(console.get(key)).as(key).isNotNull().isEqualTo(claims.get(key));
+        }
+    }
+
+    @Test
+    void consoleWaitsForTheThreeApplicationsToBeHealthy() throws IOException {
+        Object dependsOn = service("acme-console").get("depends_on");
+
+        assertThat(dependsOn).isInstanceOf(Map.class);
+        Map<?, ?> conditions = (Map<?, ?>) dependsOn;
+        for (String app : APPS) {
+            assertThat(conditions.get(app)).as(app).isEqualTo(Map.of("condition", "service_healthy"));
+        }
+    }
+
+    @Test
+    void applicationsCheckReadinessOnTheirOwnPort() throws IOException {
+        for (String app : APPS) {
+            assertThat(healthcheck(app).get("test"))
+                    .as(app)
+                    .isEqualTo(List.of("CMD-SHELL", "curl -fs http://localhost:" + PORTS.get(app) + "/q/health/ready > /dev/null"));
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> healthcheck(String name) throws IOException {
+        return (Map<String, Object>) service(name).get("healthcheck");
+    }
+
     @SuppressWarnings("unchecked")
     private static Map<String, Object> services() throws IOException {
         Map<String, Object> compose = new Yaml().load(Files.readString(ROOT.resolve("compose.yaml")));
