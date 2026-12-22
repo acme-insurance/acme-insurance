@@ -15,3 +15,12 @@ export function parseAmount(text) {
   }
   return { json: amount };
 }
+
+/**
+ * Builds the JSON text of the decision request.
+ * The amount is the text of a JSON number from parseAmount, or undefined when there is none.
+ * It is added as text so that 1250.50 keeps its two decimals.
+ */
+export function buildDecisionBody(request, amountJson) {
+  throw new Error('Not implemented');
+}
