@@ -88,4 +88,29 @@ class TranscriptTest {
         assertThat(parsed.failure()).isNull();
         assertThat(Json.lastObject(parsed.text())).hasValueSatisfying(node -> assertThat(node.path("pr").asInt()).isEqualTo(7));
     }
+
+    private static final String RULES = "# Code review rules\n\n## Java\n- No empty catch blocks\n\n## Messaging\n- Failure strategy defined\n";
+
+    private static String toolResult(String content) {
+        return "{\"type\":\"user\",\"message\":{\"content\":[{\"type\":\"tool_result\",\"content\":" + content + "}]}}";
+    }
+
+    @Test
+    void aFileIsReadWhenEveryLineIsInTheToolResults() {
+        assertThat(Transcript.parse(toolResult(quote(RULES))).hasRead(RULES)).isTrue();
+        // The Read tool numbers the lines and can return blocks; two calls can cover the file together.
+        var parts = toolResult(quote("1\t# Code review rules\n2\t\n3\t## Java\n4\t- No empty catch blocks")) + "\n"
+                + toolResult("[{\"type\":\"text\",\"text\":" + quote("6\t## Messaging\n7\t- Failure strategy defined") + "}]");
+        assertThat(Transcript.parse(parts).hasRead(RULES)).isTrue();
+    }
+
+    @Test
+    void aFileCutShortIsNotRead() {
+        assertThat(Transcript.parse(toolResult(quote("# Code review rules\n\n## Java\n- No empty catch blocks"))).hasRead(RULES)).isFalse();
+    }
+
+    @Test
+    void whatTheAgentWritesIsNotARead() {
+        assertThat(Transcript.parse(text(RULES)).hasRead(RULES)).isFalse();
+    }
 }

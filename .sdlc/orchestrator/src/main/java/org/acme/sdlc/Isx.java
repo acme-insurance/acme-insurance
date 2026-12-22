@@ -15,10 +15,9 @@ import java.util.List;
 public class Isx {
 
     /**
-     * text is every assistant text block of the run; cost is in US dollars; raw is the file holding claude's whole
-     * answer; failure is null when the run ended normally, otherwise why it did not.
+     * parsed is what the run said, did and cost; raw is the file holding claude's whole answer.
      */
-    public record Result(String text, double cost, Path raw, String failure) {
+    public record Result(Transcript.Parsed parsed, Path raw) {
     }
 
     private final Shell shell;
@@ -45,8 +44,7 @@ public class Isx {
                             + " && claude -p '/sdlc-%s %d' --output-format stream-json --verbose --dangerously-skip-permissions"
                             .formatted(stage, number)));
             var raw = keep(name, out);
-            var parsed = Transcript.parse(out);
-            return new Result(parsed.text(), parsed.cost(), raw, parsed.failure());
+            return new Result(Transcript.parse(out), raw);
         } finally {
             shell.run(Duration.ofMinutes(5), null, List.of("isx", "destroy", "--skip-confirmation", name));
         }
