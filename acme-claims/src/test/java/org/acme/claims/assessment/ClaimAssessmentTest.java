@@ -82,8 +82,7 @@ class ClaimAssessmentTest {
 
     private static ClaimResponse awaitEnd(UUID id) {
         await().atMost(Duration.ofSeconds(15)).pollInterval(Duration.ofMillis(50)).untilAsserted(() ->
-                assertThat(read(id).status()).isIn(ClaimStatus.AWAITING_ADJUSTER, ClaimStatus.APPROVED,
-                        ClaimStatus.ASSESSMENT_FAILED));
+                assertThat(read(id).status()).isNotIn(ClaimStatus.REGISTERED, ClaimStatus.ASSESSING));
         return read(id);
     }
 
