@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
@@ -28,9 +29,9 @@ class HailstormDemoTest {
     private static final String CLAIMS = "http://localhost:8080";
     private static final int STORM = 50;
     /**
-     * The value of {@code acme.claims.max-parallel-assessments} in {@code acme-claims}.
+     * The limit the test gives to Claims. It differs from the default, so the test shows that Claims applies it.
      */
-    private static final int MAX_PARALLEL = 10;
+    private static final int PARALLEL_LIMIT = 3;
     private static final Set<ClaimStatus> ASSESSING = Set.of(ClaimStatus.REGISTERED, ClaimStatus.ASSESSING);
 
     private final HttpClient http = HttpClient.newHttpClient();
@@ -61,12 +62,13 @@ class HailstormDemoTest {
         try (FakeOpenAiServer model = new FakeOpenAiServer()) {
             model.delay(Duration.ofMillis(200));
             try {
-                ComposeStack.up(modelUrl(model));
+                ComposeStack.up(modelUrl(model),
+                        Map.of("ACME_CLAIMS_MAX_PARALLEL_ASSESSMENTS", String.valueOf(PARALLEL_LIMIT)));
 
                 ScriptResult result = script();
 
                 assertThat(result.exitCode()).as(result.output()).isZero();
-                assertThat(model.maxInFlight()).isPositive().isLessThanOrEqualTo(MAX_PARALLEL);
+                assertThat(model.maxInFlight()).isGreaterThan(1).isLessThanOrEqualTo(PARALLEL_LIMIT);
             } finally {
                 ComposeStack.down(getClass());
             }
