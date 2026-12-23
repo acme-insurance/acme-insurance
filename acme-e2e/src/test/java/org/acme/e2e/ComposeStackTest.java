@@ -15,6 +15,8 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests the timeout of the Compose calls without Docker, with plain shell commands.
@@ -73,6 +75,31 @@ class ComposeStackTest {
         System.setProperty(ComposeStack.TIMEOUT_PROPERTY, "PT42S");
         assertThat(ComposeStack.upTimeout()).isEqualTo(Duration.ofSeconds(42));
         assertThat(ComposeStack.shortTimeout()).isEqualTo(Duration.ofSeconds(42));
+    }
+
+    /**
+     * AC1 of the malformed timeout: the message names the property and the value.
+     */
+    @Test
+    void aMalformedTimeoutNamesThePropertyAndTheValue() {
+        System.setProperty(ComposeStack.TIMEOUT_PROPERTY, "10 minutes");
+        assertThatThrownBy(ComposeStack::upTimeout)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(ComposeStack.TIMEOUT_PROPERTY)
+                .hasMessageContaining("10 minutes");
+    }
+
+    /**
+     * AC2 of the malformed timeout: zero and negative values are rejected.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = { "PT0S", "PT-5S" })
+    void aTimeoutThatIsNotPositiveNamesThePropertyAndTheValue(String value) {
+        System.setProperty(ComposeStack.TIMEOUT_PROPERTY, value);
+        assertThatThrownBy(ComposeStack::shortTimeout)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(ComposeStack.TIMEOUT_PROPERTY)
+                .hasMessageContaining(value);
     }
 
     /**
