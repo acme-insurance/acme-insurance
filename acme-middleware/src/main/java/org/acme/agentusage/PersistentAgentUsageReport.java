@@ -9,7 +9,8 @@ import java.util.List;
 
 /**
  * Agent usage report computed by the database from the audit log table. The token fields are read from the
- * {@code tokenUsage} object of the entry details, in the form of {@code TokenUsageDetails}.
+ * {@code tokenUsage} object of the entry details, in the form of {@code TokenUsageDetails}. An entry whose details are not valid JSON counts as a
+ * call without usage.
  */
 @ApplicationScoped
 public class PersistentAgentUsageReport implements AgentUsageReport {
@@ -19,12 +20,14 @@ public class PersistentAgentUsageReport implements AgentUsageReport {
     private static final String QUERY = """
             select actor,
                    count(*),
-                   coalesce(sum((details::jsonb -> 'tokenUsage' ->> 'inputTokens')::bigint), 0),
-                   coalesce(sum((details::jsonb -> 'tokenUsage' ->> 'outputTokens')::bigint), 0),
-                   count(*) filter (where (details::jsonb -> 'tokenUsage' ->> 'inputTokens') is null
-                                      and (details::jsonb -> 'tokenUsage' ->> 'outputTokens') is null)
-            from audit_log
-            where action = :action and recordedAt >= :from and recordedAt < :to
+                   coalesce(sum((usage ->> 'inputTokens')::bigint), 0),
+                   coalesce(sum((usage ->> 'outputTokens')::bigint), 0),
+                   count(*) filter (where (usage ->> 'inputTokens') is null
+                                      and (usage ->> 'outputTokens') is null)
+            from (select actor,
+                         case when details is json then (details::jsonb -> 'tokenUsage') end as usage
+                  from audit_log
+                  where action = :action and recordedAt >= :from and recordedAt < :to) entries
             group by actor
             order by actor
             """;
