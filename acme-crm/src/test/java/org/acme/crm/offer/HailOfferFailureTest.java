@@ -138,7 +138,7 @@ class HailOfferFailureTest {
     }
 
     @Test
-    void ac6_redeliveryAfterAStorageFailureStoresNoSecondInteraction() {
+    void ac6_redeliveryAfterAStorageFailureKeepsOneInteractionAndOneOffer() {
         UUID claimId = UUID.randomUUID();
         String outboxId = UUID.randomUUID().toString();
         answerWithClashingOffer(claimId);
@@ -151,6 +151,7 @@ class HailOfferFailureTest {
         awaitAcknowledged(claimId);
 
         assertThat(interactionsOf(claimId)).hasSize(1);
+        assertThat(offersOf(claimId)).hasSize(1);
     }
 
     /**
