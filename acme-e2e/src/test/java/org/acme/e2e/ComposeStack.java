@@ -61,7 +61,8 @@ final class ComposeStack {
 
     /**
      * Saves the logs, then runs the down command. Both commands are given, so a test can replace them. A failure to
-     * save the logs is reported on the standard error and never stops the removal.
+     * save the logs is reported on the standard error and never stops the removal. When the thread is interrupted
+     * during the logs step, the removal still runs and the interrupt flag is set again when this method returns.
      */
     static void down(Class<?> testClass, Path logDirectory, List<String> logsCommand, List<String> downCommand) {
         try {
@@ -72,7 +73,15 @@ final class ComposeStack {
         } catch (IOException | RuntimeException e) {
             System.err.println("Could not save the logs of " + testClass.getName() + ": " + e);
         }
-        run(shortTimeout(), Map.of(), downCommand);
+        // run sets the flag again when it is interrupted, and the down command would fail at once with it set.
+        boolean interrupted = Thread.interrupted();
+        try {
+            run(shortTimeout(), Map.of(), downCommand);
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        }
     }
 
     /**
