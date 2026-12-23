@@ -205,6 +205,37 @@ class DecidedClaimsSummaryTest {
     }
 
     @Test
+    void ac1AdjusterClaimIdsHoldsOnlyTheClaimDecidedByAnAdjuster() {
+        approved(GARAGE, "100.00", FraudLevel.LOW, "automatic", DECIDED);
+        UUID byAdjuster = approved(GARAGE, "100.00", FraudLevel.MEDIUM, "Alice", DECIDED.plusSeconds(1));
+
+        DecidedClaimsSummaryResponse summary = read("?garage=" + GARAGE);
+
+        assertThat(summary.adjusterClaimIds()).containsExactly(byAdjuster);
+    }
+
+    @Test
+    void ac2AdjusterClaimIdsIsEmptyWhenEveryDecisionIsAutomatic() {
+        approved(GARAGE, "100.00", FraudLevel.LOW, "automatic", DECIDED);
+        approved(GARAGE, "100.00", FraudLevel.LOW, "automatic", DECIDED.plusSeconds(1));
+
+        assertThat(read("?garage=" + GARAGE).adjusterClaimIds()).isEmpty();
+    }
+
+    @Test
+    void ac3AdjusterClaimIdsHoldsOnlyIdsOfTheSamePage() {
+        UUID first = approved(GARAGE, "100.00", FraudLevel.LOW, "Alice", DECIDED);
+        approved(GARAGE, "100.00", FraudLevel.LOW, "automatic", DECIDED.plusSeconds(1));
+        UUID third = approved(GARAGE, "100.00", FraudLevel.LOW, "Bob", DECIDED.plusSeconds(2));
+
+        DecidedClaimsSummaryResponse page0 = read("?garage=" + GARAGE);
+        DecidedClaimsSummaryResponse page1 = read("?garage=" + GARAGE + "&page=1");
+
+        assertThat(page0.adjusterClaimIds()).containsExactly(first).isSubsetOf(page0.claimIds());
+        assertThat(page1.adjusterClaimIds()).containsExactly(third).isSubsetOf(page1.claimIds());
+    }
+
+    @Test
     void ac5NoGarageIsRejected() {
         given().when().get("/claims/decided").then().statusCode(400);
         given().queryParam("garage", " ").when().get("/claims/decided").then().statusCode(400);

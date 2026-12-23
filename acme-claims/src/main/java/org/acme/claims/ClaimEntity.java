@@ -29,9 +29,11 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -431,6 +433,24 @@ public class ClaimEntity extends PanacheEntityBase {
                 .setFirstResult(page * size)
                 .setMaxResults(size)
                 .getResultList();
+    }
+
+    /**
+     * Keeps the ids of claims decided by an adjuster.
+     *
+     * @param ids the claim ids to check
+     * @return the ids decided by an adjuster, in the order of {@code ids}
+     */
+    public static List<UUID> adjusterDecided(List<UUID> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        Set<UUID> byAdjuster = new HashSet<>(getEntityManager().createQuery(
+                "select c.id from ClaimEntity c where c.id in :ids and c.decisionAdjuster <> :automatic", UUID.class)
+                .setParameter("ids", ids)
+                .setParameter("automatic", ClaimAssessor.AUTOMATIC)
+                .getResultList());
+        return ids.stream().filter(byAdjuster::contains).toList();
     }
 
     /**
