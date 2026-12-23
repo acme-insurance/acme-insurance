@@ -111,3 +111,21 @@ The script prints:
 When the garage has no decided hail claim, the script says so and exits with 1. A wrong number of arguments gives exit code 2.
 
 `RegulatorDemoTest` in `acme-e2e` files three hail claims whose canned estimate names "Carrosserie Martin", approves them, and runs the script (`mvn verify -Pe2e`).
+
+## What the storm cost in tokens (`token-cost.sh`)
+
+"What did the hailstorm cost us in tokens, per agent?" The script reads `GET /usage/tokens` (the audit log) on Claims, Pricing and CRM, and prints the answer for the three applications.
+
+```bash
+demo/token-cost.sh --since 2026-11-20T09:00:00Z --input-price 1 --output-price 2
+```
+
+It prints one line per application and agent, with the calls, the input tokens and the output tokens, then a `Total` line. The `No usage` column counts the calls that reported no token usage: their tokens are not in the totals.
+
+* `--since` is the start of the window, an ISO instant in UTC such as `2026-11-20T09:00:00Z`. The default is one hour ago. The window ends now.
+* `--input-price` and `--output-price` are EUR per million tokens. Give both, and each line and the total get a cost column. The total is computed from the total tokens and rounded to the cent, so it can differ by a cent from the sum of the rounded lines.
+* `CLAIMS_URL`, `PRICING_URL` and `CRM_URL` override the default local URLs.
+
+When an application does not answer, the script names it, still asks the other two, and ends with exit code 1. A wrong option gives exit code 2.
+
+`MarieClaimAcrossApplicationsTest` in `acme-e2e` runs the script with prices of 1 and 2 EUR per million tokens after Marie's claim is approved, and once more with CRM stopped. The fake model server reports 1,000 input and 500 output tokens on each answer (`mvn verify -Pe2e`).
