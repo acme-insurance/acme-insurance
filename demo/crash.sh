@@ -4,13 +4,13 @@
 #
 # Usage: demo/crash.sh [--no-pause]
 # Needs the Compose stack to be up (see demo/README.md), curl and jq.
-# Environment: CLAIMS_URL, PRICING_URL, CRM_URL, STEP_TIMEOUT (seconds, default 120).
+# Environment: CLAIMS_URL, PRICING_URL, CRM_URL, ACME_DEMO_TIMEOUT_SECONDS (seconds per wait, default 120).
 set -euo pipefail
 
 CLAIMS_URL=${CLAIMS_URL:-http://localhost:8080}
 PRICING_URL=${PRICING_URL:-http://localhost:8085}
 CRM_URL=${CRM_URL:-http://localhost:8090}
-STEP_TIMEOUT=${STEP_TIMEOUT:-120}
+TIMEOUT=${ACME_DEMO_TIMEOUT_SECONDS:-120}
 PAUSE=true
 
 for arg in "$@"; do
@@ -43,14 +43,14 @@ get() {
   curl -fsS --max-time 10 "$1"
 }
 
-# wait_for <description> <command...>: runs the command every second until it succeeds or STEP_TIMEOUT passes.
+# wait_for <description> <command...>: runs the command every second until it succeeds or ACME_DEMO_TIMEOUT_SECONDS passes.
 wait_for() {
   local what=$1
   shift
-  local deadline=$((SECONDS + STEP_TIMEOUT))
+  local deadline=$((SECONDS + TIMEOUT))
   until "$@" >/dev/null 2>&1; do
     if [ "$SECONDS" -ge "$deadline" ]; then
-      fail "$what did not happen within ${STEP_TIMEOUT}s"
+      fail "$what did not happen within ${TIMEOUT}s"
     fi
     sleep 1
   done

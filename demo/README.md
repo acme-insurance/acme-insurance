@@ -3,7 +3,7 @@
 
 The scripts need the Compose stack (`mvn package`, then `docker compose up -d --build --wait` from the repository root), `curl` and `jq`. Set `OPENAI_API_KEY` first, or point `QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL` to a fake model server.
 
-Each script takes `--no-pause`, which skips the pauses for the presenter. A script stops with a message and a non-zero exit code when a step does not happen within `STEP_TIMEOUT` seconds (default 120). `CLAIMS_URL`, `PRICING_URL` and `CRM_URL` override the default local URLs.
+Each script takes `--no-pause`, which skips the pauses for the presenter. A script stops with a message and a non-zero exit code when a step does not happen within `ACME_DEMO_TIMEOUT_SECONDS` seconds (default 120). `CLAIMS_URL`, `PRICING_URL` and `CRM_URL` override the default local URLs.
 
 ## Crash: nothing is lost, nothing is done twice (`crash.sh`)
 
@@ -45,7 +45,7 @@ The script:
 4. sends a valid French test IBAN to `POST /claims/{id}/payment/iban`;
 5. waits for `PAID` and prints the payments of the claim: one `REJECTED` and one `PAID`, both 4,800.00 EUR.
 
-`--no-pause` skips the two pauses. Each wait lasts 120 seconds at most. `ACME_DEMO_TIMEOUT_SECONDS` changes this limit for this script.
+`--no-pause` skips the two pauses. Each wait lasts `ACME_DEMO_TIMEOUT_SECONDS` seconds at most (default 120).
 
 Without the variable, the fake bank accepts the payment. The script then stops with a non-zero code as soon as the claim is `PAID`, and the message names `ACME_PAYMENTS_FAKE_INVALID_IBAN_POLICIES` and policy `CAR-2024-0042`. A timeout without rejection and without `PAID` gives a generic message that names the variable as a possible cause.
 
