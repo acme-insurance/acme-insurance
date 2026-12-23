@@ -34,7 +34,15 @@ public class TokenUsageResource {
      */
     @GET
     public List<TokenUsageResponse> tokens(@QueryParam("from") String from, @QueryParam("to") String to) {
-        throw new UnsupportedOperationException();
+        Instant start = parse(from, "from");
+        Instant end = parse(to, "to");
+        if (!start.isBefore(end)) {
+            throw new BadRequestException("from must be before to");
+        }
+        return report.between(start, end).stream()
+                .map(usage -> new TokenUsageResponse(usage.actor(), usage.calls(), usage.inputTokens(),
+                        usage.outputTokens(), usage.callsWithoutUsage()))
+                .toList();
     }
 
     /**
