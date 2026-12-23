@@ -183,6 +183,57 @@ class MarieClaimAcrossApplicationsTest {
         assertThat(result.output()).containsIgnoringCase("no audit trail");
     }
 
+    @Test
+    @Order(10)
+    void costAc1TheOutputHasALineForEachAgentOfTheThreeApplications() throws Exception {
+        ScriptResult result = tokenCost(Duration.ofMinutes(5), "--input-price", "1", "--output-price", "2");
+
+        assertThat(result.exitCode()).as(result.output()).isZero();
+        assertThat(result.output()).contains("RiskAgent", "OfferAgent", "FraudAgent", "DamageAgent", "EstimateAgent");
+    }
+
+    @Test
+    @Order(11)
+    void costAc2TheTotalsMatchTheRequestsOfTheFakeModelServer() throws Exception {
+        long calls = model.requests().size();
+        long input = calls * FakeOpenAiServer.INPUT_TOKENS;
+        long output = calls * FakeOpenAiServer.OUTPUT_TOKENS;
+        // 1 and 2 EUR per million tokens, rounded to the cent.
+        BigDecimal cost = BigDecimal.valueOf(input).add(BigDecimal.valueOf(output).multiply(BigDecimal.TWO))
+                .movePointLeft(6).setScale(2, java.math.RoundingMode.HALF_UP);
+
+        ScriptResult result = tokenCost(Duration.ofMinutes(5), "--input-price", "1", "--output-price", "2");
+
+        assertThat(result.exitCode()).as(result.output()).isZero();
+        String total = result.output().lines().filter(line -> line.startsWith("Total")).findFirst().orElseThrow();
+        assertThat(total.trim().split("\\s+")).contains(String.valueOf(calls), String.valueOf(input),
+                String.valueOf(output), cost.toPlainString());
+    }
+
+    @Test
+    @Order(12)
+    void costAc3AStoppedCrmEndsWithAFailureAndIsNamed() throws Exception {
+        ComposeStack.stop("acme-crm");
+
+        ScriptResult result = tokenCost(Duration.ofMinutes(5));
+
+        assertThat(result.exitCode()).isNotZero();
+        assertThat(result.output()).contains("CRM");
+    }
+
+    /**
+     * Runs {@code demo/token-cost.sh} with the given extra arguments.
+     */
+    private ScriptResult tokenCost(Duration timeout, String... arguments) throws Exception {
+        Path script = Path.of("..", "demo", "token-cost.sh").toAbsolutePath().normalize();
+        List<String> command = new java.util.ArrayList<>(List.of("bash", script.toString()));
+        command.addAll(List.of(arguments));
+        Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertThat(process.waitFor(timeout.toSeconds(), TimeUnit.SECONDS)).isTrue();
+        return new ScriptResult(process.exitValue(), output);
+    }
+
     private List<JsonNode> auditTrail() throws Exception {
         HttpResponse<String> response = send(HttpRequest.newBuilder(URI.create(CLAIMS + "/claims/" + claimId + "/audit")));
         assertThat(response.statusCode()).isEqualTo(200);

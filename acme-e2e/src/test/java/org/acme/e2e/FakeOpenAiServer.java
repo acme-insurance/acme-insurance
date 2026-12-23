@@ -27,6 +27,15 @@ import tools.jackson.databind.ObjectMapper;
  */
 final class FakeOpenAiServer implements AutoCloseable {
 
+    /**
+     * The input tokens the fake usage of every answer reports.
+     */
+    static final int INPUT_TOKENS = 1_000;
+    /**
+     * The output tokens the fake usage of every answer reports.
+     */
+    static final int OUTPUT_TOKENS = 500;
+
     private final ObjectMapper mapper = new ObjectMapper();
     private final HttpServer server;
     private final List<String> requests = new CopyOnWriteArrayList<>();
@@ -109,7 +118,8 @@ final class FakeOpenAiServer implements AutoCloseable {
                     "model", "gpt-4o-mini",
                     "choices", List.of(Map.of("index", 0, "finish_reason", "stop",
                             "message", Map.of("role", "assistant", "content", content))),
-                    "usage", Map.of("prompt_tokens", 1, "completion_tokens", 1, "total_tokens", 2));
+                    "usage", Map.of("prompt_tokens", INPUT_TOKENS, "completion_tokens", OUTPUT_TOKENS,
+                            "total_tokens", INPUT_TOKENS + OUTPUT_TOKENS));
             byte[] body = mapper.writeValueAsBytes(completion);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, body.length);

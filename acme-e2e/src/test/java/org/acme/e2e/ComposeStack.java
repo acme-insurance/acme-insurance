@@ -54,6 +54,13 @@ final class ComposeStack {
     }
 
     /**
+     * Stops one container of the stack, for example {@code acme-crm}.
+     */
+    static void stop(String service) {
+        compose(shortTimeout(), Map.of(), "stop", service);
+    }
+
+    /**
      * Stops the stack and removes its volumes.
      */
     static void down(Class<?> testClass) {
