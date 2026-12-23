@@ -2,6 +2,7 @@ package org.acme.claims.payments;
 
 import io.quarkus.test.junit.QuarkusTestProfile;
 
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -11,7 +12,8 @@ public class ListenerTimeoutProfile extends InvalidIbanProfile implements Quarku
 
     @Override
     public Map<String, String> getConfigOverrides() {
-        return Map.of("acme.payments.fake.invalid-iban-policies", "CAR-2024-0042",
-                "acme.claims.payments.listener-timeout", "1s");
+        Map<String, String> overrides = new HashMap<>(super.getConfigOverrides());
+        overrides.put("acme.claims.payments.listener-timeout", "1s");
+        return overrides;
     }
 }
