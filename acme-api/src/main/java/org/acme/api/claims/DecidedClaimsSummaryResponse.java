@@ -21,11 +21,13 @@ import java.util.UUID;
  * @param claimsPerRoutingReason the number of claims per routing reason, empty when there is none
  * @param page the page number of {@code claimIds}, starting at 0
  * @param claimIds the ids of one page of claims, oldest decision first
+ * @param adjusterClaimIds the ids of {@code claimIds} decided by an adjuster, in the same order
  */
 public record DecidedClaimsSummaryResponse(long decidedClaims, long approvedClaims, long rejectedClaims,
         BigDecimal approvedAmount, BigDecimal paidAmount, Map<FraudLevel, Long> claimsPerFraudLevel,
         long automaticDecisions, long adjusterDecisions, long claimsWithRoutingReasons,
-        Map<String, Long> claimsPerRoutingReason, int page, List<UUID> claimIds) {
+        Map<String, Long> claimsPerRoutingReason, int page, List<UUID> claimIds,
+        List<UUID> adjusterClaimIds) {
 
     /**
      * Makes the maps and the list immutable and never null.
@@ -34,5 +36,6 @@ public record DecidedClaimsSummaryResponse(long decidedClaims, long approvedClai
         claimsPerFraudLevel = claimsPerFraudLevel == null ? Map.of() : Map.copyOf(claimsPerFraudLevel);
         claimsPerRoutingReason = claimsPerRoutingReason == null ? Map.of() : Map.copyOf(claimsPerRoutingReason);
         claimIds = claimIds == null ? List.of() : List.copyOf(claimIds);
+        adjusterClaimIds = adjusterClaimIds == null ? List.of() : List.copyOf(adjusterClaimIds);
     }
 }

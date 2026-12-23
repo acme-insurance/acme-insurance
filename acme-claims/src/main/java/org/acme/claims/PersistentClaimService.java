@@ -94,7 +94,7 @@ public class PersistentClaimService implements ClaimService {
             return new DecidedClaimsSummaryResponse(totals.decided(), totals.approved(), totals.rejected(),
                     totals.approvedAmount(), totals.paidAmount(), totals.perFraudLevel(), totals.automatic(),
                     totals.byAdjuster(), totals.withRoutingReasons(), totals.perRoutingReason(), page,
-                    ClaimEntity.decidedIds(filter, page, list.listPageSize()));
+                    ClaimEntity.decidedIds(filter, page, list.listPageSize()), List.of());
         });
     }
 
