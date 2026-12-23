@@ -62,18 +62,14 @@ chosen=$(jq -r '.claimIds[0] // empty' <<< "$first")
 page=0
 summary_page=$first
 while :; do
-  ids=$(jq -r '.claimIds[]' <<< "$summary_page")
-  [ -n "$ids" ] || break
-  for id in $ids; do
-    decider=$(curl -fsS --max-time 30 "$base/claims/$id" | jq -r '.decision.adjuster // "automatic"') \
-      || fail "Claims did not answer for claim $id"
-    if [ "$decider" != "automatic" ]; then
-      chosen=$id
-      break 2
-    fi
-  done
+  adjuster_id=$(jq -r '.adjusterClaimIds[0] // empty' <<< "$summary_page")
+  if [ -n "$adjuster_id" ]; then
+    chosen=$adjuster_id
+    break
+  fi
   page=$((page + 1))
   summary_page=$(summary "$page")
+  [ -n "$(jq -r '.claimIds[]' <<< "$summary_page")" ] || break
 done
 
 echo

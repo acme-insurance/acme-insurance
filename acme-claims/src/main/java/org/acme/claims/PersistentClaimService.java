@@ -91,10 +91,11 @@ public class PersistentClaimService implements ClaimService {
         ClaimEntity.DecidedFilter filter = new ClaimEntity.DecidedFilter(garage, incidentType, from, to);
         return QuarkusTransaction.requiringNew().call(() -> {
             ClaimEntity.DecidedTotals totals = ClaimEntity.decidedTotals(filter);
+            List<UUID> ids = ClaimEntity.decidedIds(filter, page, list.listPageSize());
             return new DecidedClaimsSummaryResponse(totals.decided(), totals.approved(), totals.rejected(),
                     totals.approvedAmount(), totals.paidAmount(), totals.perFraudLevel(), totals.automatic(),
                     totals.byAdjuster(), totals.withRoutingReasons(), totals.perRoutingReason(), page,
-                    ClaimEntity.decidedIds(filter, page, list.listPageSize()), List.of());
+                    ids, ClaimEntity.adjusterDecided(ids));
         });
     }
 
