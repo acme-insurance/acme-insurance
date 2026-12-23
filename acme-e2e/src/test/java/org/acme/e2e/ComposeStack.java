@@ -5,6 +5,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -100,7 +101,23 @@ final class ComposeStack {
 
     private static Duration timeout(Duration defaultTimeout) {
         String override = System.getProperty(TIMEOUT_PROPERTY);
-        return override == null ? defaultTimeout : Duration.parse(override);
+        if (override == null) {
+            return defaultTimeout;
+        }
+        Duration parsed;
+        try {
+            parsed = Duration.parse(override);
+        } catch (DateTimeParseException e) {
+            throw new IllegalStateException(invalid(override) + ": not an ISO-8601 duration such as PT10M", e);
+        }
+        if (parsed.isZero() || parsed.isNegative()) {
+            throw new IllegalStateException(invalid(override) + ": the duration must be positive");
+        }
+        return parsed;
+    }
+
+    private static String invalid(String value) {
+        return "Invalid " + TIMEOUT_PROPERTY + " '" + value + "'";
     }
 
     /**
