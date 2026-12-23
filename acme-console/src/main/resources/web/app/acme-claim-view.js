@@ -172,7 +172,7 @@ export class AcmeClaimView extends LitElement {
     if (status === 'AWAITING_ADJUSTER') {
       return html`<p><a class="pill-button" href="#/adjuster/${id}">Decide this claim</a></p>`;
     }
-    return DECIDED.includes(status) ? html`<p><a href="#/claim/${id}/ripple">See the ripple</a></p>` : '';
+    return DECIDED.includes(status) ? html`<p><a class="pill-button" href="#/claim/${id}/ripple">See the ripple</a></p>` : '';
   }
 }
 
