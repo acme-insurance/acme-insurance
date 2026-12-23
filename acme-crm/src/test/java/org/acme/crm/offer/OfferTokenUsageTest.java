@@ -16,6 +16,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * The token usage in the details of the CRM agent entry, on a stub chat model.
@@ -80,5 +81,19 @@ class OfferTokenUsageTest {
         JsonNode details = details();
         assertThat(details.has("tokenUsage")).isTrue();
         assertThat(details.get("tokenUsage").isNull()).isTrue();
+    }
+
+    @Test
+    void ac2AFailedCallStillHoldsTheTokensTheModelReportedBeforeTheFailure() {
+        model.reportTokens(120, 30);
+        model.answerWith(() -> "not a JSON answer");
+
+        assertThatThrownBy(() -> writer.write(MARIE, subject)).isInstanceOf(HailOfferException.class);
+
+        JsonNode details = details();
+        assertThat(details.get("output").has("failed")).isTrue();
+        JsonNode usage = details.get("tokenUsage");
+        assertThat(usage.get("inputTokens").asInt()).isEqualTo(120);
+        assertThat(usage.get("outputTokens").asInt()).isEqualTo(30);
     }
 }

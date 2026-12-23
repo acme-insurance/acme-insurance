@@ -1,6 +1,7 @@
 package org.acme.pricing.risk;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -77,5 +78,19 @@ class RiskTokenUsageTest {
         JsonNode details = details();
         assertThat(details.has("tokenUsage")).isTrue();
         assertThat(details.get("tokenUsage").isNull()).isTrue();
+    }
+
+    @Test
+    void ac1AFailedCallStillHoldsTheTokensTheModelReportedBeforeTheFailure() {
+        model.reportTokens(120, 30);
+        model.answerWith(() -> "not a JSON answer");
+
+        assertThatThrownBy(() -> scorer.score(subject, MARIE)).isInstanceOf(RiskException.class);
+
+        JsonNode details = details();
+        assertThat(details.get("output").has("failed")).isTrue();
+        JsonNode usage = details.get("tokenUsage");
+        assertThat(usage.get("inputTokens").asInt()).isEqualTo(120);
+        assertThat(usage.get("outputTokens").asInt()).isEqualTo(30);
     }
 }
