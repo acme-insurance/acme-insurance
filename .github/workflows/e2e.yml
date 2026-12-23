@@ -1,0 +1,63 @@
+name: E2E
+
+# The end-to-end suite (acme-e2e) on the Compose stack, with the fake model server: no OpenAI key is needed.
+# Twice a day on main, and by hand from the Actions tab.
+on:
+  schedule:
+    - cron: '0 5,13 * * *'   # 06:00 and 14:00 in Paris in winter, 07:00 and 15:00 in summer
+  workflow_dispatch:
+
+concurrency:
+  group: e2e
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      # The images copy target/quarkus-app, so the applications are packaged first. CI already ran the unit tests.
+      - run: mvn -B -T 4 -DskipTests install
+      - run: mvn -B -Pe2e -pl acme-e2e verify
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-reports
+          path: acme-e2e/target/surefire-reports/
+      # A failed scheduled run opens an e2e-failure issue assigned to the maintainer, who gets it by email, or comments
+      # on the one already open. The SDLC pipeline ignores the issue: it has no sdlc: label.
+      - name: Open or update the failure issue
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create e2e-failure --color B60205 --description "The scheduled e2e run fails" --force
+          open=$(gh issue list --label e2e-failure --state open --json number --jq '.[0].number')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "Failed again: $RUN_URL"
+          else
+            gh issue create --title "The scheduled e2e run fails" --label e2e-failure --assignee cescoffier \
+              --body "Run: $RUN_URL. Close this issue once the suite passes again."
+          fi
+      # The ntfy topic is a repository secret, never in the repository. Without it, no push is sent.
+      - name: Push the failure to ntfy
+        if: failure() && github.event_name == 'schedule'
+        env:
+          NTFY_TOPIC: ${{ secrets.SDLC_NTFY_TOPIC }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -n "$NTFY_TOPIC" ]; then
+            curl -fsS -H "Title: Acme e2e failed" -H "Tags: warning" -H "Click: $RUN_URL" \
+              -d "The scheduled e2e run failed on main." "https://ntfy.sh/$NTFY_TOPIC"
+          fi
