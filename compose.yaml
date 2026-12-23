@@ -52,6 +52,8 @@ services:
       QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL: ${QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL:-https://api.openai.com/v1/}
       # Policy numbers whose first payment the fake bank rejects with INVALID_IBAN, comma separated. Empty by default.
       ACME_PAYMENTS_FAKE_INVALID_IBAN_POLICIES: ${ACME_PAYMENTS_FAKE_INVALID_IBAN_POLICIES:-}
+      # The most assessments Claims runs at the same time. The end-to-end test sets it.
+      ACME_CLAIMS_MAX_PARALLEL_ASSESSMENTS: ${ACME_CLAIMS_MAX_PARALLEL_ASSESSMENTS:-10}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
