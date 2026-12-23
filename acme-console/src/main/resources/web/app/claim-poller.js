@@ -87,6 +87,9 @@ export class ClaimPoller {
       this.#failures = 0;
       if (claim.status === 'PAYMENT_REJECTED') {
         await this.#loadRejection(token, claimId);
+        if (token !== this.#token) {
+          return;
+        }
       } else {
         view.rejection = undefined;
       }
@@ -114,11 +117,16 @@ export class ClaimPoller {
       const response = await this.#env.fetch(`/api/claims/claims/${encodeURIComponent(claimId)}/payments`);
       if (response.ok && token === this.#token) {
         const payments = await response.json();
+        if (token !== this.#token) {
+          return;
+        }
         const rejected = payments.filter((payment) => payment.status === 'REJECTED').pop();
         this.#view.rejection = rejected?.rejectionReason ?? 'unknown reason';
       }
     } catch {
-      this.#view.rejection = 'unknown reason';
+      if (token === this.#token) {
+        this.#view.rejection = 'unknown reason';
+      }
     }
   }
 }

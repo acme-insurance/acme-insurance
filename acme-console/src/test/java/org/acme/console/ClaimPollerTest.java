@@ -136,6 +136,20 @@ class ClaimPollerTest {
     }
 
     @Test
+    void ac2_anOlderRejectionAnswerChangesNothingAfterANewStart() {
+        String result = run("""
+                poller.start('A'); await flush();
+                respond(0, 200, %s); await flush();
+                poller.start('B'); await flush();
+                view.processing = true;
+                respond(1, 200, [{ status: 'REJECTED', rejectionReason: 'x' }]); await flush();
+                result = [view.processing, view.rejection === undefined, live().length].join('|');
+                """.formatted(claim("PAYMENT_REJECTED")));
+
+        assertThat(result).isEqualTo("true|true|0");
+    }
+
+    @Test
     void ac3_aSelectedClaimIsPolledAtTheConfiguredInterval() {
         String result = run("""
                 poller.start('A'); await flush();
