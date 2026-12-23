@@ -80,6 +80,25 @@ class AgentUsageReportTest {
     }
 
     @Test
+    void anEntryWithInvalidJsonDoesNotFailTheReportAndOtherEntriesAreCounted() {
+        Instant from = windowStart();
+        Instant to = from.plusSeconds(60);
+        insert("FraudAgent", "agent-call", "not json at all", from.plusSeconds(1));
+        insert("FraudAgent", "agent-call", usage(20, 4), from.plusSeconds(2));
+
+        assertThat(report.between(from, to)).containsExactly(new AgentUsage("FraudAgent", 2, 20, 4, 1));
+    }
+
+    @Test
+    void anEntryWithInvalidJsonIsACallWithoutUsage() {
+        Instant from = windowStart();
+        Instant to = from.plusSeconds(60);
+        insert("FraudAgent", "agent-call", "{\"tokenUsage\": ", from.plusSeconds(1));
+
+        assertThat(report.between(from, to)).containsExactly(new AgentUsage("FraudAgent", 1, 0, 0, 1));
+    }
+
+    @Test
     void aWindowWithoutEntriesGivesAnEmptyList() {
         Instant from = windowStart();
 
