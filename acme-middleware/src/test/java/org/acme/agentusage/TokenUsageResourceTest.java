@@ -33,7 +33,11 @@ class TokenUsageResourceTest {
     }
 
     private static String usage(int input, int output) {
-        return "{\"model\":\"m\",\"tokenUsage\":{\"inputTokens\":" + input + ",\"outputTokens\":" + output + "}}";
+        return usage("m", input, output);
+    }
+
+    private static String usage(String model, int input, int output) {
+        return "{\"model\":\"" + model + "\",\"tokenUsage\":{\"inputTokens\":" + input + ",\"outputTokens\":" + output + "}}";
     }
 
     @Test
@@ -51,6 +55,58 @@ class TokenUsageResourceTest {
         assertThat(rows.getList("inputTokens", Integer.class)).containsExactly(0, 150);
         assertThat(rows.getList("outputTokens", Integer.class)).containsExactly(0, 15);
         assertThat(rows.getList("callsWithoutUsage", Integer.class)).containsExactly(1, 0);
+    }
+
+    @Test
+    void ac1TheCostIsComputedFromThePriceOfTheModel() {
+        Instant from = windowStart();
+        insert("FraudAgent", usage("gpt-4o-mini", 1_000_000, 500_000), from.plusSeconds(1));
+
+        var rows = given().queryParam("from", from.toString()).queryParam("to", from.plusSeconds(60).toString())
+                .get("/usage/tokens").then().statusCode(200).extract().jsonPath();
+
+        assertThat(rows.getList("agent")).containsExactly("FraudAgent");
+        assertThat(rows.getList("model")).containsExactly("gpt-4o-mini");
+        assertThat(rows.getList("costEur", java.math.BigDecimal.class)).hasSize(1).first()
+                .satisfies(cost -> assertThat(cost).isEqualByComparingTo("2.00"));
+    }
+
+    @Test
+    void ac1TheCostIsRoundedToTheCent() {
+        Instant from = windowStart();
+        insert("FraudAgent", usage("gpt-4o-mini", 1_234_567, 0), from.plusSeconds(1));
+
+        var rows = given().queryParam("from", from.toString()).queryParam("to", from.plusSeconds(60).toString())
+                .get("/usage/tokens").then().statusCode(200).extract().jsonPath();
+
+        assertThat(rows.getList("costEur", java.math.BigDecimal.class).getFirst()).isEqualByComparingTo("1.23");
+    }
+
+    @Test
+    void ac2OneAgentOnTwoModelsGivesOneRowPerModelWithItsOwnTokens() {
+        Instant from = windowStart();
+        insert("FraudAgent", usage("gpt-4o-mini", 100, 10), from.plusSeconds(1));
+        insert("FraudAgent", usage("other-model", 7, 3), from.plusSeconds(2));
+
+        var rows = given().queryParam("from", from.toString()).queryParam("to", from.plusSeconds(60).toString())
+                .get("/usage/tokens").then().statusCode(200).extract().jsonPath();
+
+        assertThat(rows.getList("model")).containsExactly("gpt-4o-mini", "other-model");
+        assertThat(rows.getList("inputTokens", Integer.class)).containsExactly(100, 7);
+        assertThat(rows.getList("outputTokens", Integer.class)).containsExactly(10, 3);
+    }
+
+    @Test
+    void ac3AModelWithoutPriceHasANullCostAndItsTokens() {
+        Instant from = windowStart();
+        insert("FraudAgent", usage("unpriced-model", 100, 10), from.plusSeconds(1));
+
+        var rows = given().queryParam("from", from.toString()).queryParam("to", from.plusSeconds(60).toString())
+                .get("/usage/tokens").then().statusCode(200).extract().jsonPath();
+
+        assertThat(rows.getList("costEur")).hasSize(1).containsOnlyNulls();
+        assertThat(rows.getList("inputTokens", Integer.class)).containsExactly(100);
+        assertThat(rows.getList("outputTokens", Integer.class)).containsExactly(10);
     }
 
     @Test

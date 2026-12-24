@@ -40,7 +40,11 @@ class AgentUsageReportTest {
     }
 
     private static String usage(int input, int output) {
-        return "{\"model\":\"m\",\"tokenUsage\":{\"inputTokens\":" + input + ",\"outputTokens\":" + output + "}}";
+        return usage("m", input, output);
+    }
+
+    private static String usage(String model, int input, int output) {
+        return "{\"model\":\"" + model + "\",\"tokenUsage\":{\"inputTokens\":" + input + ",\"outputTokens\":" + output + "}}";
     }
 
     @Test
@@ -52,8 +56,20 @@ class AgentUsageReportTest {
         insert("DamageAgent", "agent-call", usage(7, 3), from.plusSeconds(3));
 
         assertThat(report.between(from, to)).containsExactly(
-                new AgentUsage("DamageAgent", 1, 7, 3, 0),
-                new AgentUsage("FraudAgent", 2, 150, 15, 0));
+                new AgentUsage("DamageAgent", "m", 1, 7, 3, 0),
+                new AgentUsage("FraudAgent", "m", 2, 150, 15, 0));
+    }
+
+    @Test
+    void ac2OneAgentOnTwoModelsGivesOneRowPerModel() {
+        Instant from = windowStart();
+        insert("FraudAgent", "agent-call", usage("big", 100, 10), from.plusSeconds(1));
+        insert("FraudAgent", "agent-call", usage("small", 7, 3), from.plusSeconds(2));
+        insert("FraudAgent", "agent-call", usage("small", 1, 1), from.plusSeconds(3));
+
+        assertThat(report.between(from, from.plusSeconds(60))).containsExactly(
+                new AgentUsage("FraudAgent", "big", 1, 100, 10, 0),
+                new AgentUsage("FraudAgent", "small", 2, 8, 4, 0));
     }
 
     @Test
@@ -65,7 +81,7 @@ class AgentUsageReportTest {
         insert("FraudAgent", "agent-call", usage(1, 1), to);
         insert("FraudAgent", "decision", usage(1, 1), from.plusSeconds(5));
 
-        assertThat(report.between(from, to)).containsExactly(new AgentUsage("FraudAgent", 1, 100, 10, 0));
+        assertThat(report.between(from, to)).containsExactly(new AgentUsage("FraudAgent", "m", 1, 100, 10, 0));
     }
 
     @Test
@@ -76,7 +92,7 @@ class AgentUsageReportTest {
         insert("FraudAgent", "agent-call", "{\"model\":\"m\",\"tokenUsage\":null}", from.plusSeconds(2));
         insert("FraudAgent", "agent-call", usage(20, 4), from.plusSeconds(3));
 
-        assertThat(report.between(from, to)).containsExactly(new AgentUsage("FraudAgent", 3, 20, 4, 2));
+        assertThat(report.between(from, to)).containsExactly(new AgentUsage("FraudAgent", "m", 3, 20, 4, 2));
     }
 
     @Test
@@ -86,7 +102,9 @@ class AgentUsageReportTest {
         insert("FraudAgent", "agent-call", "not json at all", from.plusSeconds(1));
         insert("FraudAgent", "agent-call", usage(20, 4), from.plusSeconds(2));
 
-        assertThat(report.between(from, to)).containsExactly(new AgentUsage("FraudAgent", 2, 20, 4, 1));
+        assertThat(report.between(from, to)).containsExactly(
+                new AgentUsage("FraudAgent", "m", 1, 20, 4, 0),
+                new AgentUsage("FraudAgent", null, 1, 0, 0, 1));
     }
 
     @Test
@@ -95,7 +113,7 @@ class AgentUsageReportTest {
         Instant to = from.plusSeconds(60);
         insert("FraudAgent", "agent-call", "{\"tokenUsage\": ", from.plusSeconds(1));
 
-        assertThat(report.between(from, to)).containsExactly(new AgentUsage("FraudAgent", 1, 0, 0, 1));
+        assertThat(report.between(from, to)).containsExactly(new AgentUsage("FraudAgent", null, 1, 0, 0, 1));
     }
 
     @Test

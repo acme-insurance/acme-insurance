@@ -53,7 +53,7 @@ public class PersistentAgentUsageReport implements AgentUsageReport {
                 .setParameter("to", to)
                 .getResultList();
         return rows.stream()
-                .map(row -> new AgentUsage((String) row[0], ((Number) row[1]).longValue(),
+                .map(row -> new AgentUsage((String) row[0], null, ((Number) row[1]).longValue(),
                         ((Number) row[2]).longValue(), ((Number) row[3]).longValue(), ((Number) row[4]).longValue()))
                 .toList();
     }

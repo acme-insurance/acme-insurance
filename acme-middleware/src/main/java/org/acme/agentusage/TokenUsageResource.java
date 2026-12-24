@@ -38,8 +38,8 @@ public class TokenUsageResource {
             throw new BadRequestException("from must be before to");
         }
         return report.between(start, end).stream()
-                .map(usage -> new TokenUsageResponse(usage.actor(), usage.calls(), usage.inputTokens(),
-                        usage.outputTokens(), usage.callsWithoutUsage()))
+                .map(usage -> new TokenUsageResponse(usage.actor(), usage.model(), usage.calls(), usage.inputTokens(),
+                        usage.outputTokens(), usage.callsWithoutUsage(), null))
                 .toList();
     }
 
