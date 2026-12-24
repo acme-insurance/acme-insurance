@@ -1,9 +1,29 @@
 # Demo scripts
 
 
-The scripts need the Compose stack (`mvn package`, then `docker compose up -d --build --wait` from the repository root), `curl` and `jq`. Set `OPENAI_API_KEY` first, or point `QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL` to a fake model server.
+The scripts need the Compose stack (`mvn package`, then `docker compose up -d --build --wait` from the repository root), `curl` and `jq`. Set `OPENAI_API_KEY` first, or start the fake model server (next section) and point `QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL` to it.
 
 Each script takes `--no-pause`, which skips the pauses for the presenter. A script stops with a message and a non-zero exit code when a step does not happen within `ACME_DEMO_TIMEOUT_SECONDS` seconds (default 120). `CLAIMS_URL`, `PRICING_URL` and `CRM_URL` override the default local URLs.
+
+## Fake model server (`fake-model.java`)
+
+Rehearse the demo without an OpenAI key. The script is a JBang script (needs `jbang` and Java 25) that answers `POST /v1/chat/completions` in the OpenAI format. It picks the answer from the prompt, like `FakeOpenAiServer` in `acme-e2e`, and reads the answers from `acme-e2e/src/test/resources/canned`. A request with an unknown prompt gets a 400 error. The Pricing risk prompt has no answer: Compose does not send it to the fake server.
+
+```bash
+jbang demo/fake-model.java
+```
+
+* The port is `quarkus.http.port`, 9999 by default: `jbang -Dquarkus.http.port=9100 demo/fake-model.java`.
+* `fake.model.delay` makes each answer wait, as an ISO-8601 duration. It is zero by default: `jbang -Dfake.model.delay=PT1S demo/fake-model.java`.
+
+Set these variables before `docker compose up`, so Claims and CRM call the script from their containers. `host.docker.internal` is the host on Docker Desktop. On Linux, use the address of the host on the Compose network.
+
+```bash
+export OPENAI_API_KEY=fake
+export QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL=http://host.docker.internal:9999/v1
+```
+
+`FakeModelScriptTest` in `acme-e2e` starts the script with `jbang` on a free port (`mvn verify -Pe2e`).
 
 ## Crash: nothing is lost, nothing is done twice (`crash.sh`)
 
