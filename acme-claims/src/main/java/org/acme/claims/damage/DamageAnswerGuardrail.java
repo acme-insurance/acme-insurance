@@ -12,23 +12,18 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Output guardrail of {@link DamageAgent}: it parses the raw answer into a {@link DamageAssessment} and asks the model
- * again when the answer is not valid JSON, is wrapped in the structure of the JSON schema, or has no valid
- * {@code damageType}, {@code severity}, {@code consistentWithDescription} or {@code rationale}.
+ * Output guardrail of {@link DamageAgent}: it asks the model again when the answer is not valid JSON, or has no valid
+ * damage type, no valid severity, no true or false consistency flag or no rationale. The reprompt names what is missing.
  */
 @ApplicationScoped
 public class DamageAnswerGuardrail implements OutputGuardrail {
-
-    private static final String REPROMPT = "Answer again with only a JSON object with a valid \"damageType\", a "
-            + "valid \"severity\", a boolean \"consistentWithDescription\", the \"affectedParts\" list and a "
-            + "non-blank \"rationale\". Do not wrap it in a JSON schema.";
 
     private final ObjectMapper mapper;
 
     /**
      * Creates the guardrail.
      *
-     * @param mapper the JSON mapper used to parse the answer
+     * @param mapper the project JSON mapper
      */
     public DamageAnswerGuardrail(ObjectMapper mapper) {
         this.mapper = mapper;
@@ -36,48 +31,52 @@ public class DamageAnswerGuardrail implements OutputGuardrail {
 
     @Override
     public OutputGuardrailResult validate(AiMessage answer) {
-        JsonNode root;
+        JsonNode node;
         try {
-            root = mapper.readTree(stripCodeFence(answer.text()));
+            node = mapper.readTree(stripCodeFence(answer.text()));
         } catch (JacksonException e) {
-            return reprompt("The answer is not valid JSON for a damage assessment", REPROMPT);
+            node = null;
         }
-        if (root == null || !root.isObject()) {
-            return reprompt("The answer is not a JSON object", REPROMPT);
+        if (node == null || !node.isObject()) {
+            return repromptFor("The answer is not a JSON object", "damageType, severity, consistentWithDescription, rationale");
         }
-        DamageType damageType = enumValue(root, "damageType", DamageType.class);
-        Severity severity = enumValue(root, "severity", Severity.class);
-        JsonNode consistent = root.get("consistentWithDescription");
-        JsonNode rationale = root.get("rationale");
-        if (damageType == null || severity == null || consistent == null || !consistent.isBoolean()
-                || rationale == null || !rationale.isString() || rationale.asString().isBlank()) {
-            return reprompt("The answer has no valid damageType, severity, consistentWithDescription or rationale",
-                    REPROMPT);
+        List<String> missing = new ArrayList<>();
+        if (!isOneOf(node.get("damageType"), DamageType.values())) {
+            missing.add("damageType");
         }
-        List<String> parts = new ArrayList<>();
-        JsonNode affected = root.get("affectedParts");
-        if (affected != null && affected.isArray()) {
-            affected.forEach(part -> {
-                if (part.isString()) {
-                    parts.add(part.asString());
-                }
-            });
+        if (!isOneOf(node.get("severity"), Severity.values())) {
+            missing.add("severity");
         }
-        JsonNode steers = root.get("descriptionSteersModel");
-        return successWithResult(new DamageAssessment(damageType, severity, parts, consistent.asBoolean(),
-                rationale.asString(), steers != null && steers.isBoolean() ? steers.asBoolean() : null));
+        JsonNode consistent = node.get("consistentWithDescription");
+        if (consistent == null || !consistent.isBoolean()) {
+            missing.add("consistentWithDescription");
+        }
+        JsonNode rationale = node.get("rationale");
+        if (rationale == null || !rationale.isTextual() || rationale.asText().isBlank()) {
+            missing.add("rationale");
+        }
+        if (missing.isEmpty()) {
+            return success();
+        }
+        return repromptFor("The answer is incomplete", String.join(", ", missing));
     }
 
-    private static <E extends Enum<E>> E enumValue(JsonNode root, String field, Class<E> type) {
-        JsonNode node = root.get(field);
-        if (node == null || !node.isString()) {
-            return null;
+    private OutputGuardrailResult repromptFor(String message, String fields) {
+        return reprompt(message, "The previous answer is missing or has an invalid value for: " + fields
+                + ". Answer again with a JSON object that has a valid value for each of them, and a non-blank text "
+                + "for a text field. If the photos show no damage, answer UNKNOWN and MINOR and say so.");
+    }
+
+    private static boolean isOneOf(JsonNode node, Enum<?>[] values) {
+        if (node == null || !node.isTextual()) {
+            return false;
         }
-        try {
-            return Enum.valueOf(type, node.asString());
-        } catch (IllegalArgumentException e) {
-            return null;
+        for (Enum<?> value : values) {
+            if (value.name().equals(node.asText())) {
+                return true;
+            }
         }
+        return false;
     }
 
     private static String stripCodeFence(String text) {

@@ -10,96 +10,93 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class DamageAnswerGuardrailTest {
 
-    private static final String VALID = """
-            {"damageType":"HAIL","severity":"MODERATE","affectedParts":["roof"],"consistentWithDescription":true,
-             "rationale":"Small round dents."}
-            """;
-
     private final DamageAnswerGuardrail guardrail = new DamageAnswerGuardrail(JsonMapper.builder().build());
 
     private OutputGuardrailResult validate(String answer) {
         return guardrail.validate(AiMessage.from(answer));
     }
 
-    private void assertReprompt(String answer) {
-        OutputGuardrailResult result = validate(answer);
-
+    private void assertRepromptNames(OutputGuardrailResult result, String... fields) {
         assertThat(result.isReprompt()).isTrue();
-        assertThat(result.getReprompt()).hasValueSatisfying(text -> assertThat(text).isNotBlank());
+        assertThat(result.getReprompt()).hasValueSatisfying(text -> assertThat(text).contains(fields));
     }
 
     @Test
-    void ac2ACompleteAnswerIsASuccessWithTheAssessment() {
-        OutputGuardrailResult result = validate(VALID);
-
-        assertThat(result.result()).isEqualTo(Result.SUCCESS);
-        assertThat(result.successfulResult()).isInstanceOfSatisfying(DamageAssessment.class, assessment -> {
-            assertThat(assessment.damageType()).isEqualTo(DamageType.HAIL);
-            assertThat(assessment.severity()).isEqualTo(Severity.MODERATE);
-            assertThat(assessment.consistentWithDescription()).isTrue();
-        });
+    void aCompleteAnswerIsASuccess() {
+        assertThat(validate("""
+                {"damageType":"HAIL","severity":"MINOR","consistentWithDescription":true,"rationale":"Small dents."}
+                """).result()).isEqualTo(Result.SUCCESS);
     }
 
     @Test
-    void ac2ACodeFencedAnswerIsASuccess() {
-        assertThat(validate("```json\n" + VALID + "\n```").result()).isEqualTo(Result.SUCCESS);
+    void aCodeFencedCompleteAnswerIsASuccess() {
+        assertThat(validate("""
+                ```json
+                {"damageType":"UNKNOWN","severity":"MINOR","consistentWithDescription":false,"rationale":"No damage."}
+                ```
+                """).result()).isEqualTo(Result.SUCCESS);
     }
 
     @Test
-    void ac2AnAnswerThatIsNotJsonGivesAReprompt() {
-        assertReprompt("The photos show hail damage.");
+    void textThatIsNotJsonGivesAReprompt() {
+        assertRepromptNames(validate("The photos show hail damage."), "damageType", "severity", "consistentWithDescription", "rationale");
     }
 
     @Test
-    void ac2AnAnswerWrappedInTheJsonSchemaGivesAReprompt() {
-        assertReprompt("""
-                {"type":"object","properties":{"damageType":"HAIL","severity":"MODERATE","affectedParts":["roof"],
-                 "consistentWithDescription":true,"rationale":"Small round dents."}}
-                """);
+    void aMissingDamageTypeIsNamed() {
+        OutputGuardrailResult result = validate("{\"severity\":\"MINOR\",\"consistentWithDescription\":true,\"rationale\":\"x\"}");
+
+        assertRepromptNames(result, "damageType");
+        assertThat(result.getReprompt().orElseThrow()).doesNotContain("severity", "rationale");
     }
 
     @Test
-    void ac2AMissingDamageTypeGivesAReprompt() {
-        assertReprompt(VALID.replace("\"damageType\":\"HAIL\",", ""));
+    void anUnknownDamageTypeIsNamed() {
+        assertRepromptNames(validate("{\"damageType\":\"FIRE\",\"severity\":\"MINOR\",\"consistentWithDescription\":true,\"rationale\":\"x\"}"),
+                "damageType");
     }
 
     @Test
-    void ac2ANullDamageTypeGivesAReprompt() {
-        assertReprompt(VALID.replace("\"HAIL\"", "null"));
+    void aMissingSeverityIsNamed() {
+        assertRepromptNames(validate("{\"damageType\":\"HAIL\",\"consistentWithDescription\":true,\"rationale\":\"x\"}"), "severity");
     }
 
     @Test
-    void ac2AnUnknownDamageTypeValueGivesAReprompt() {
-        assertReprompt(VALID.replace("HAIL", "FIRE"));
+    void anInvalidSeverityIsNamed() {
+        assertRepromptNames(validate("{\"damageType\":\"HAIL\",\"severity\":\"NONE\",\"consistentWithDescription\":true,\"rationale\":\"x\"}"),
+                "severity");
     }
 
     @Test
-    void ac2AMissingSeverityGivesAReprompt() {
-        assertReprompt(VALID.replace("\"severity\":\"MODERATE\",", ""));
+    void aBlankRationaleIsNamed() {
+        assertRepromptNames(validate("{\"damageType\":\"HAIL\",\"severity\":\"MINOR\",\"consistentWithDescription\":true,\"rationale\":\" \"}"),
+                "rationale");
     }
 
     @Test
-    void ac2AnUnknownSeverityValueGivesAReprompt() {
-        assertReprompt(VALID.replace("MODERATE", "HUGE"));
+    void severalMissingFieldsAreAllNamed() {
+        assertRepromptNames(validate("{\"affectedParts\":[]}"), "damageType", "severity", "consistentWithDescription",
+                "rationale");
     }
 
     @Test
-    void ac2AMissingConsistentWithDescriptionGivesAReprompt() {
-        assertReprompt(VALID.replace("\"consistentWithDescription\":true,", ""));
+    void aMissingConsistentWithDescriptionIsNamed() {
+        OutputGuardrailResult result = validate("{\"damageType\":\"HAIL\",\"severity\":\"MINOR\",\"rationale\":\"x\"}");
+
+        assertRepromptNames(result, "consistentWithDescription");
+        assertThat(result.getReprompt().orElseThrow()).doesNotContain("damageType", "severity", "rationale");
     }
 
     @Test
-    void ac2ANullConsistentWithDescriptionGivesAReprompt() {
-        assertReprompt(VALID.replace("\"consistentWithDescription\":true", "\"consistentWithDescription\":null"));
+    void aConsistentWithDescriptionThatIsNotABooleanIsNamed() {
+        assertRepromptNames(validate("{\"damageType\":\"HAIL\",\"severity\":\"MINOR\","
+                + "\"consistentWithDescription\":\"yes\",\"rationale\":\"x\"}"), "consistentWithDescription");
     }
 
     @Test
-    void ac2AMissingRationaleGivesAReprompt() {
-        assertReprompt(VALID.replace("\"rationale\"", "\"reason\""));
-    }
-
-    @Test
-    void ac2ABlankRationaleGivesAReprompt() {
-        assertReprompt(VALID.replace("Small round dents.", "  "));
+    void anAnswerWrappedInTheJsonSchemaNamesTheFieldsItLacks() {
+        assertRepromptNames(validate("{\"type\":\"object\",\"properties\":{\"damageType\":\"HAIL\","
+                + "\"severity\":\"MINOR\",\"consistentWithDescription\":true,\"rationale\":\"x\"}}"),
+                "damageType", "severity", "consistentWithDescription", "rationale");
     }
 }

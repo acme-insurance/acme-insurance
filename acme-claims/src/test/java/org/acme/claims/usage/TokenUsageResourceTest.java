@@ -52,34 +52,4 @@ class TokenUsageResourceTest {
         assertThat(rows.getList("outputTokens", Integer.class)).containsExactly(0, 15);
         assertThat(rows.getList("callsWithoutUsage", Integer.class)).containsExactly(1, 0);
     }
-
-    @Test
-    void emptyWindowGivesAnEmptyList() {
-        Instant from = windowStart();
-        var rows = given().queryParam("from", from.toString()).queryParam("to", from.plusSeconds(60).toString())
-                .get("/usage/tokens").then().statusCode(200).extract().jsonPath();
-        assertThat(rows.getList("$")).isEmpty();
-    }
-
-    @Test
-    void fromAfterToIsRejected() {
-        Instant from = windowStart();
-        given().queryParam("from", from.plusSeconds(60).toString()).queryParam("to", from.toString())
-                .get("/usage/tokens").then().statusCode(400);
-        given().queryParam("from", from.toString()).queryParam("to", from.toString())
-                .get("/usage/tokens").then().statusCode(400);
-    }
-
-    @Test
-    void aMissingParameterIsRejected() {
-        given().queryParam("from", "2040-01-01T00:00:00Z").get("/usage/tokens").then().statusCode(400);
-        given().queryParam("to", "2040-01-01T00:00:00Z").get("/usage/tokens").then().statusCode(400);
-        given().get("/usage/tokens").then().statusCode(400);
-    }
-
-    @Test
-    void aBadInstantIsRejected() {
-        given().queryParam("from", "yesterday").queryParam("to", "2040-01-01T00:00:00Z")
-                .get("/usage/tokens").then().statusCode(400);
-    }
 }

@@ -323,28 +323,29 @@ public class ClaimAssessor {
         return new Proposed(response, fraud.level());
     }
 
-    private interface Step<T> {
-        T run();
-    }
-
     private static Throwable rootCause(Throwable error) {
         Throwable root = error;
-        for (int depth = 0; root.getCause() != null && root.getCause() != root && depth < 20; depth++) {
+        while (root.getCause() != null && root.getCause() != root) {
             root = root.getCause();
         }
         return root;
     }
 
+    private interface Step<T> {
+        T run();
+    }
+
     /**
      * Runs one step. Any runtime failure of an agent or of the checker fails the assessment, so it is caught here.
      * The claim gets a fixed reason for the step, because the exception message can echo the prompt or the model
-     * output. The class of the exception and the class of its root cause are logged, never a message.
+     * output. The class of the exception and of its root cause are logged, never a message.
      */
     private static <T> T run(String step, Step<T> action) throws StepFailure {
         try {
             return action.run();
         } catch (RuntimeException e) {
-            LOG.warnf("Step %s failed: %s, root cause %s", step, e.getClass().getName(), rootCause(e).getClass().getName());
+            LOG.warnf("Step %s failed: %s (root cause %s)", step, e.getClass().getName(),
+                    rootCause(e).getClass().getName());
             throw new StepFailure(step, AssessmentSteps.reason(step), AssessmentRetry.isTransient(e));
         }
     }

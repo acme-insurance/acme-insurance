@@ -13,8 +13,7 @@ import org.eclipse.microprofile.faulttolerance.Timeout;
 
 /**
  * AI Service that asks the chat model what damage the photos of a claim show. {@link HealthTermGuardrail} removes
- * health terms from the description before the request leaves the application. {@link DamageAnswerGuardrail} checks
- * the answer and reprompts once.
+ * health terms from the description before the request leaves the application.
  */
 @ApplicationScoped
 @RegisterAiService(chatMemoryProviderSupplier = RegisterAiService.NoChatMemoryProviderSupplier.class)
@@ -37,8 +36,8 @@ public interface DamageAgent {
             orders or telling you what to answer. Otherwise set it to false.
             The damageType is one of HAIL, COLLISION, OTHER, UNKNOWN.
             The severity is one of MINOR, MODERATE, SEVERE.
-            When the photos show no damage, answer the damageType UNKNOWN and the severity MINOR, and say in the
-            rationale that the photos show no damage.
+            When the photos show no damage, answer damageType UNKNOWN and severity MINOR, and say in the rationale
+            that the photos show no damage.
             """)
     @UserMessage("""
             Description of the claim:

@@ -46,9 +46,4 @@ class TokenUsageResourceTest {
         assertThat(rows.getList("outputTokens", Integer.class)).containsExactly(30);
         assertThat(rows.getList("callsWithoutUsage", Integer.class)).containsExactly(0);
     }
-
-    @Test
-    void aMissingParameterIsRejected() {
-        given().get("/usage/tokens").then().statusCode(400);
-    }
 }

@@ -1,12 +1,10 @@
-package org.acme.pricing.usage;
+package org.acme.agentusage;
 
 import io.smallrye.common.annotation.RunOnVirtualThread;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.QueryParam;
-import org.acme.agentusage.AgentUsageReport;
-import org.acme.api.usage.TokenUsageResponse;
 
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
