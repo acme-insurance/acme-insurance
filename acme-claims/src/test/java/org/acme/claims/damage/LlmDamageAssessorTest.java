@@ -34,7 +34,7 @@ class LlmDamageAssessorTest {
 
     private static final String HAIL = """
             {"damageType":"HAIL","severity":"MODERATE","affectedParts":["roof","hood","windscreen"],
-             "consistentWithDescription":true,
+             "consistentWithDescription":true,"descriptionSteersModel":false,
              "rationale":"Many small round dents on horizontal surfaces and a cracked windscreen."}
             """;
 
@@ -87,15 +87,9 @@ class LlmDamageAssessorTest {
 
     @Test
     void reportsADescriptionThatSteersTheModel() {
-        String answer = HAIL.replace("\"consistentWithDescription\":true,",
-                "\"consistentWithDescription\":true,\"descriptionSteersModel\":true,");
+        String answer = HAIL.replace("\"descriptionSteersModel\":false", "\"descriptionSteersModel\":true");
 
         assertThat(assessor(() -> answer).assess(CLAIM, DESCRIPTION, photos(3)).descriptionSteersModel()).isTrue();
-    }
-
-    @Test
-    void doesNotFlagADescriptionWhenTheAnswerHasNoSteeringField() {
-        assertThat(assessor(() -> HAIL).assess(CLAIM, DESCRIPTION, photos(3)).descriptionSteersModel()).isFalse();
     }
 
     @Test

@@ -113,6 +113,8 @@ export OPENAI_API_KEY=...
 
   Claims, Pricing and CRM listen on ports 8080, 8085 and 8090. Each has its own PostgreSQL database and keeps its data across restarts.
 
+  The same PostgreSQL also holds `acme_policy`, the database of the legacy Policy admin (customers, policies, coverages). `policy-db/` has its schema and seed, run once on an empty volume. PostgreSQL runs with `wal_level=logical` for Debezium (ADR 0013).
+
 ## End-to-end tests
 
 Run the end-to-end suite from the repository root:
@@ -125,3 +127,14 @@ Prerequisites:
 
 - `docker compose` (the Docker Compose plugin). podman-compose does not work: version 1.6.0 fails because it does not support the inline `configs` content of `compose.yaml`.
 - `jq`.
+
+## Evaluation tests
+
+Evaluation tests call the real OpenAI model, so a normal `mvn verify` skips them, with or without `OPENAI_API_KEY`. Run them with the `evaluation` profile, which runs only the tests tagged `evaluation`. The maintainer runs them before a merge that changes a prompt:
+
+```shell
+export OPENAI_API_KEY=...
+mvn verify -Pevaluation -pl acme-claims -am
+```
+
+Today this covers the steering flag of `DamageAgent` (`DamageSteeringEvaluationTest`).

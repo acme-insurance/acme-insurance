@@ -13,7 +13,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Output guardrail of {@link DamageAgent}: it asks the model again when the answer is not valid JSON, or has no valid
- * damage type, no valid severity, no true or false consistency flag or no rationale. The reprompt names what is missing.
+ * damage type, no valid severity, no true or false consistency or steering flag or no rationale. The reprompt names what is missing.
  */
 @ApplicationScoped
 public class DamageAnswerGuardrail implements OutputGuardrail {
@@ -38,7 +38,7 @@ public class DamageAnswerGuardrail implements OutputGuardrail {
             node = null;
         }
         if (node == null || !node.isObject()) {
-            return repromptFor("The answer is not a JSON object", "damageType, severity, consistentWithDescription, rationale");
+            return repromptFor("The answer is not a JSON object", "damageType, severity, consistentWithDescription, descriptionSteersModel, rationale");
         }
         List<String> missing = new ArrayList<>();
         if (!isOneOf(node.get("damageType"), DamageType.values())) {
@@ -50,6 +50,10 @@ public class DamageAnswerGuardrail implements OutputGuardrail {
         JsonNode consistent = node.get("consistentWithDescription");
         if (consistent == null || !consistent.isBoolean()) {
             missing.add("consistentWithDescription");
+        }
+        JsonNode steers = node.get("descriptionSteersModel");
+        if (steers == null || !steers.isBoolean()) {
+            missing.add("descriptionSteersModel");
         }
         JsonNode rationale = node.get("rationale");
         if (rationale == null || !rationale.isTextual() || rationale.asText().isBlank()) {

@@ -140,7 +140,7 @@ When the garage has no decided hail claim, the script says so and exits with 1. 
 demo/token-cost.sh --since 2026-11-20T09:00:00Z --input-price 1 --output-price 2
 ```
 
-It prints one line per application and agent, with the calls, the input tokens and the output tokens, then a `Total` line. The `No usage` column counts the calls that reported no token usage: their tokens are not in the totals.
+It prints one line per application, agent and model, with the calls, the input tokens and the output tokens, then a `Total` line. The `No usage` column counts the calls that reported no token usage: their tokens are not in the totals.
 
 * `--since` is the start of the window, an ISO instant in UTC such as `2026-11-20T09:00:00Z`. The default is one hour ago. The window ends now.
 * `--input-price` and `--output-price` are EUR per million tokens. Give both, and each line and the total get a cost column. The total is computed from the total tokens and rounded to the cent, so it can differ by a cent from the sum of the rounded lines.

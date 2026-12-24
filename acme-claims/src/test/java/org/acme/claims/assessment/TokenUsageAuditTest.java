@@ -44,7 +44,7 @@ class TokenUsageAuditTest {
 
     private static final String DAMAGE_ANSWER = """
             {"damageType":"HAIL","severity":"MODERATE","affectedParts":["roof","hood","windscreen"],
-             "consistentWithDescription":true,"rationale":"Many small round dents on horizontal surfaces."}
+             "consistentWithDescription":true,"descriptionSteersModel":false,"rationale":"Many small round dents on horizontal surfaces."}
             """;
 
     private static final String FRAUD_ANSWER = """
@@ -171,5 +171,14 @@ class TokenUsageAuditTest {
             assertThat(usage.get("inputTokens").asInt()).as(agent).isZero();
             assertThat(usage.get("outputTokens").asInt()).as(agent).isZero();
         }
+    }
+
+    @Test
+    void ac3MarieReachesTheAdjusterWithTheDefaultTokenBudget() {
+        model.reportTokens(100, 20);
+
+        UUID id = registerMarie();
+
+        assertThat(status(id)).isEqualTo(ClaimStatus.AWAITING_ADJUSTER);
     }
 }
