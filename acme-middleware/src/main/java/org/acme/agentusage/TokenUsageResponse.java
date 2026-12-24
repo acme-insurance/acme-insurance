@@ -1,4 +1,4 @@
-package org.acme.api.usage;
+package org.acme.agentusage;
 
 /**
  * The token usage of one agent in a time window.
