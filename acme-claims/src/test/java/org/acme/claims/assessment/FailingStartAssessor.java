@@ -2,9 +2,11 @@ package org.acme.claims.assessment;
 
 import jakarta.inject.Singleton;
 import jakarta.enterprise.inject.Alternative;
+import org.acme.agentusage.AgentUsageReport;
 import org.acme.audit.AuditLog;
 import org.acme.claims.AssessmentLimitConfig;
 import org.acme.claims.AssessmentRetryConfig;
+import org.acme.claims.TokenBudgetConfig;
 import org.acme.claims.ClaimAssessor;
 import org.acme.claims.DecisionRecorder;
 import org.acme.claims.coverage.CoverageChecker;
@@ -45,9 +47,9 @@ public class FailingStartAssessor extends ClaimAssessor {
             DamageAssessor damageAssessor, CoverageChecker coverageChecker, FraudScorer fraudScorer,
             CustomerViewer customerViewer, ClaimRouter router, RoutingConfig routingConfig, DecisionRecorder decisions,
             AuditLog auditLog, ObjectMapper mapper, Clock clock, AssessmentLimitConfig limit,
-            AssessmentRetryConfig retry) {
+            AssessmentRetryConfig retry, AgentUsageReport usage, TokenBudgetConfig budget) {
         super(documents, policies, extractor, damageAssessor, coverageChecker, fraudScorer, customerViewer, router,
-                routingConfig, decisions, auditLog, mapper, clock, limit, retry);
+                routingConfig, decisions, auditLog, mapper, clock, limit, retry, usage, budget);
     }
 
     /**

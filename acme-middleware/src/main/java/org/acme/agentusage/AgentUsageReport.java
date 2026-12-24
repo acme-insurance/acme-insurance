@@ -16,4 +16,13 @@ public interface AgentUsageReport {
      * @return one total per actor sorted by actor name, empty when no entry is in the window
      */
     List<AgentUsage> between(Instant from, Instant to);
+
+    /**
+     * Sums the input and output tokens of the {@code agent-call} entries of one subject. An entry without usage
+     * counts as zero.
+     *
+     * @param subject the subject of the entries, for example a claim id
+     * @return the tokens spent, zero when the subject has no entry
+     */
+    long tokensOf(String subject);
 }
