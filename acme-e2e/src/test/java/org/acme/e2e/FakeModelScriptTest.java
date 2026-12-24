@@ -100,6 +100,24 @@ class FakeModelScriptTest {
         }
     }
 
+    /**
+     * With a worker pool of two threads and {@code -Dfake.model.delay=PT1S}, six simultaneous requests all finish in
+     * under twice the delay, because the endpoint does not hold a worker thread while it waits.
+     */
+    @Test
+    void ac5MoreRequestsThanWorkerThreadsStillOverlap() throws Exception {
+        try (FakeModel model = FakeModel.start(List.of("-Dfake.model.delay=PT1S", "-Dquarkus.thread-pool.max-threads=2"))) {
+            long start = System.nanoTime();
+            List<CompletableFuture<Long>> calls = java.util.stream.IntStream.range(0, 6)
+                    .mapToObj(i -> CompletableFuture.supplyAsync(() -> model.timedChat("Extract the data of the garage estimate")))
+                    .toList();
+            calls.forEach(CompletableFuture::join);
+            long totalMillis = Duration.ofNanos(System.nanoTime() - start).toMillis();
+
+            assertThat(totalMillis).isLessThan(2000);
+        }
+    }
+
     private static JsonNode canned(String name) throws IOException {
         return MAPPER.readTree(Files.readString(CANNED.resolve(name + ".json"), StandardCharsets.UTF_8));
     }

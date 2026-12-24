@@ -20,6 +20,7 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import io.smallrye.common.annotation.RunOnVirtualThread;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -61,6 +62,7 @@ class FakeModel {
      * Answers a chat completion request.
      */
     @POST
+    @RunOnVirtualThread
     @Consumes(MediaType.WILDCARD)
     public Response complete(String request) throws InterruptedException {
         pause();
