@@ -134,6 +134,7 @@ class ClaimPaymentWorkflowCancelTest {
         UUID first = timeOut(claimId);
         SwitchablePaymentService.release = releaseSecond;
         UUID second = timeOut(claimId);
+        assertThat(workflow.cancelledRunIds(claimId)).containsExactlyInAnyOrder(first, second);
 
         releaseFirst.countDown();
 
