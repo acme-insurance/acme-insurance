@@ -84,6 +84,13 @@ final class ComposeStack {
     }
 
     /**
+     * Same as {@link #stop(String)}, with the given runner.
+     */
+    static void stop(String service, Runner runner) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
      * Stops the stack and removes its volumes.
      */
     static void down(Class<?> testClass) {

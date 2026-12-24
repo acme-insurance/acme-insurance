@@ -203,4 +203,19 @@ class ComposeStackTest {
         ComposeStack.down(ComposeStackTest.class, (timeout, environment, command, output) -> timeouts.add(timeout));
         assertThat(timeouts).hasSize(2).containsOnly(ComposeStack.shortTimeout());
     }
+
+    /**
+     * AC1 of the timeout of stop: stop uses the short timeout and a command that stops the service.
+     */
+    @Test
+    void stopPassesTheShortTimeoutAndStopsTheService() {
+        List<Duration> timeouts = new ArrayList<>();
+        List<List<String>> commands = new ArrayList<>();
+        ComposeStack.stop("acme-crm", (timeout, environment, command, output) -> {
+            timeouts.add(timeout);
+            commands.add(command);
+        });
+        assertThat(timeouts).containsExactly(ComposeStack.shortTimeout());
+        assertThat(commands).containsExactly(List.of("docker", "compose", "stop", "acme-crm"));
+    }
 }
