@@ -1,4 +1,4 @@
-# 12. Replay agent calls from the audit log
+# 12. Replay agent calls from the audit log as evaluations
 
 Status: proposed
 
@@ -8,18 +8,22 @@ Step 13 of Marie's flow: six months later, the regulator asks why 600 hail claim
 
 Each `agent-call` entry of the audit log already holds the actor, the model, the prompt version (a hash of the message templates), the typed input, the output and the token usage. The input is typed facts only: no health data reaches a prompt (compliance rules), so it can be sent to a model again.
 
+Quarkus LangChain4j has evaluation testing (`quarkus-langchain4j-testing-evaluation-junit5`). A `Scorer` runs a function on `Samples` (parameters and an expected output). It compares each output with an `EvaluationStrategy`, which can be our own code, a semantic similarity or a model as judge, and produces an `EvaluationReport` with a score. Samples come from YAML or from a custom `SampleLoader`. AGENTS.md already plans evaluation tests for agent quality, off CI.
+
 ## Decision
 
-- A replay runs an agent again on the recorded inputs of its past `agent-call` entries, with the prompt and model the application runs today, and compares the new output with the recorded one.
-- Replay is a middleware component in `acme-middleware`: it reads entries, calls back the application, and reports. The application registers, per agent, how to read a recorded input and how to call its agent on it. Comparing two outputs is also given by the application, because only it knows which fields matter (for example the fraud level, not the wording of the rationale).
-- A replay never writes business data: no claim, decision, payment or event changes. It only records its own `agent-replay` audit entries, so a replay's own cost appears in the token usage report.
-- A replay is started by a person, on one agent and a time window, with a cap on the number of calls. Each application exposes it at `POST /replays`, and the result is a report: calls replayed, calls whose output changed, and the ids of those claims.
-- Replays use the same agents, timeouts and token budgets as live calls, and run at a low priority: under the assessment limit (#498), never in front of live claims.
+- A replay is an evaluation run. Its samples are recorded `agent-call` entries: the recorded input is the parameter, the recorded output is the expected output. Its function is the agent as the application runs it today: current prompt, current model.
+- The audit log can be exported. A middleware endpoint in `acme-middleware`, `GET /audit/agent-calls?actor=&from=&to=` with a cap on the number of entries, returns the `agent-call` entries of one actor, read-only. A `SampleLoader` in the test code of each application turns an export into `Samples` of that agent's input and output types.
+- Each agent that can be replayed has an evaluation test with its own `EvaluationStrategy`. The application decides which fields count as a change: for example, a different fraud level is a change, a different wording of the rationale is not. Semantic similarity or a judge model can be added for the text fields, case by case.
+- Replays run like other evaluation tests: by hand or on a schedule, with the real model and the OpenAI key, never on CI (AGENTS.md). The report lists the samples whose output changed, named after their claim id.
+- Nothing is replayed inside a running application: no business data, decision or event can change.
 
 ## Consequences
 
-- A prompt or model change can be judged on real past cases, which is what the demo shows for step 13.
-- The audit log becomes an input to code. Its `agent-call` details are a contract: changing the shape of an agent's recorded input needs a way to read the old shape, or those entries cannot be replayed.
-- Replays cost tokens. The cap and the token report keep that visible.
-- A replay is not deterministic: the same model can answer differently. The report shows a difference, not a proof.
-- Entries recorded before this ADR are replayable only if their input still maps to the agent's input type.
+- No replay engine to write and maintain. We reuse the scorer, the reports and the strategies of Quarkus LangChain4j, and the evaluation tests of agent quality and the replays are the same tool.
+- A prompt or model change can be checked on real past cases before rollout, which is what the demo shows for step 13.
+- The audit log becomes an input to tests. Its `agent-call` details are a contract: changing the shape of an agent's recorded input needs a loader for the old shape, or those entries cannot be replayed.
+- An export leaves the application. It holds typed facts only, but it still names claims and policies, so it is handled as business data: not committed to the repository, kept outside the build output.
+- A replay costs tokens, and it is not deterministic: the same model can answer differently. The report shows a difference, not a proof.
+- The regulator does not get a button: a replay is a team's tool, and its report is what is shown.
+- The evaluation testing modules are new test dependencies; their version follows the Quarkus LangChain4j platform.
