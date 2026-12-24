@@ -113,6 +113,8 @@ export OPENAI_API_KEY=...
 
   Claims, Pricing and CRM listen on ports 8080, 8085 and 8090. Each has its own PostgreSQL database and keeps its data across restarts.
 
+  The same PostgreSQL also holds `acme_policy`, the database of the legacy Policy admin (customers, policies, coverages). `policy-db/` has its schema and seed, run once on an empty volume. PostgreSQL runs with `wal_level=logical` for Debezium (ADR 0013).
+
 ## End-to-end tests
 
 Run the end-to-end suite from the repository root:

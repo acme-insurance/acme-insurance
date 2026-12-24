@@ -6,11 +6,16 @@ services:
     environment:
       POSTGRES_USER: acme
       POSTGRES_PASSWORD: acme
+    # Debezium reads the Policy database through logical replication (ADR 0013).
+    command: ["postgres", "-c", "wal_level=logical"]
     configs:
       - source: postgres-init
-        target: /docker-entrypoint-initdb.d/init.sql
+        target: /docker-entrypoint-initdb.d/00-databases.sql
     volumes:
       - postgres-data:/var/lib/postgresql/data
+      # Run once, on an empty volume, in file name order, after 00-databases.sql.
+      - ./policy-db/10-schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
+      - ./policy-db/20-seed.sql:/docker-entrypoint-initdb.d/20-seed.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U acme"]
       interval: 5s
