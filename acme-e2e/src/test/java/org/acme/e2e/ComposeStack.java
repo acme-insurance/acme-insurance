@@ -28,14 +28,14 @@ final class ComposeStack {
     }
 
     /**
-     * Builds and starts the stack, with the model base URL given to Claims and CRM.
+     * Builds and starts the stack, with the model base URL given to Claims, Pricing and CRM.
      */
     static void up(String openAiBaseUrl) {
         up(openAiBaseUrl, Map.of());
     }
 
     /**
-     * Builds and starts the stack, with the model base URL given to Claims and CRM and extra environment variables
+     * Builds and starts the stack, with the model base URL given to Claims, Pricing and CRM, and extra environment variables
      * for {@code docker compose}.
      */
     static void up(String openAiBaseUrl, Map<String, String> extraEnvironment) {

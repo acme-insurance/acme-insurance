@@ -7,7 +7,7 @@ Each script takes `--no-pause`, which skips the pauses for the presenter. A scri
 
 ## Fake model server (`fake-model.java`)
 
-Rehearse the demo without an OpenAI key. The script is a JBang script (needs `jbang` and Java 25) that answers `POST /v1/chat/completions` in the OpenAI format. It picks the answer from the prompt, like `FakeOpenAiServer` in `acme-e2e`, and reads the answers from `acme-e2e/src/test/resources/canned`. A request with an unknown prompt gets a 400 error. The Pricing risk prompt has no answer: Compose does not send it to the fake server.
+Rehearse the demo without an OpenAI key. The script is a JBang script (needs `jbang` and Java 25) that answers `POST /v1/chat/completions` in the OpenAI format. It picks the answer from the prompt, like `FakeOpenAiServer` in `acme-e2e`, and reads the answers from `acme-e2e/src/test/resources/canned`. A request with an unknown prompt gets a 400 error.
 
 ```bash
 jbang demo/fake-model.java
@@ -16,7 +16,7 @@ jbang demo/fake-model.java
 * The port is `quarkus.http.port`, 9999 by default: `jbang -Dquarkus.http.port=9100 demo/fake-model.java`.
 * `fake.model.delay` makes each answer wait, as an ISO-8601 duration. It is zero by default: `jbang -Dfake.model.delay=PT1S demo/fake-model.java`.
 
-Set these variables before `docker compose up`, so Claims and CRM call the script from their containers. `host.docker.internal` is the host on Docker Desktop. On Linux, use the address of the host on the Compose network.
+Set these variables before `docker compose up`, so Claims, Pricing and CRM call the script from their containers. `host.docker.internal` is the host on Docker Desktop. On Linux, use the address of the host on the Compose network.
 
 ```bash
 export OPENAI_API_KEY=fake

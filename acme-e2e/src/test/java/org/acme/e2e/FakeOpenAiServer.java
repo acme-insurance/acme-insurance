@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * A local HTTP server that answers like the OpenAI chat completions API. It picks one of the five canned answers from
+ * A local HTTP server that answers like the OpenAI chat completions API. It picks one of the six canned answers from
  * the prompt and records every request body.
  *
  * <p>The answers in {@code src/test/resources/canned} must match the ones in {@code MarieHailClaimEndToEndTest} in
@@ -152,6 +152,9 @@ final class FakeOpenAiServer implements AutoCloseable {
         }
         if (request.contains("retention offer")) {
             return resource("offer");
+        }
+        if (request.contains("rate the risk of an insurance policy")) {
+            return resource("risk");
         }
         throw new IllegalStateException("Unexpected prompt");
     }
