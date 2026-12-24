@@ -59,9 +59,10 @@ jq -r --arg garage "$garage" '
 
 # The first claim decided by an adjuster, or else the first claim.
 chosen=$(jq -r '.claimIds[0] // empty' <<< "$first")
+# adjusterDecisions counts the whole filter: when it is 0, no later page has an adjuster id.
 page=0
 summary_page=$first
-while :; do
+while [ "$(jq -r .adjusterDecisions <<< "$first")" != "0" ]; do
   adjuster_id=$(jq -r '.adjusterClaimIds[0] // empty' <<< "$summary_page")
   if [ -n "$adjuster_id" ]; then
     chosen=$adjuster_id
