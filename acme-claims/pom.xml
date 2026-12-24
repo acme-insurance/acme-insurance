@@ -11,6 +11,22 @@
     <artifactId>acme-claims</artifactId>
     <name>Acme Insurance :: Claims</name>
 
+    <properties>
+        <!-- Evaluation tests call the real model: only the evaluation profile runs them. -->
+        <acme.excluded-groups>evaluation</acme.excluded-groups>
+        <acme.groups></acme.groups>
+    </properties>
+
+    <profiles>
+        <profile>
+            <id>evaluation</id>
+            <properties>
+                <acme.excluded-groups>none</acme.excluded-groups>
+                <acme.groups>evaluation</acme.groups>
+            </properties>
+        </profile>
+    </profiles>
+
     <dependencies>
         <dependency>
             <groupId>org.acme</groupId>
@@ -146,6 +162,8 @@
             <plugin>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
+                    <groups>${acme.groups}</groups>
+                    <excludedGroups>${acme.excluded-groups}</excludedGroups>
                     <systemPropertyVariables>
                         <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
                     </systemPropertyVariables>
