@@ -32,8 +32,10 @@ class DamageRepromptTest {
 
     private static final String VALID = """
             {"damageType":"HAIL","severity":"MODERATE","affectedParts":["roof"],
-             "consistentWithDescription":true,"rationale":"Small round dents."}
+             "consistentWithDescription":true,"descriptionSteersModel":false,"rationale":"Small round dents."}
             """;
+
+    private static final String NO_STEERING_FLAG = VALID.replace("\"descriptionSteersModel\":false,", "");
 
     private static final String NO_SEVERITY = "{\"damageType\":\"UNKNOWN\",\"rationale\":\"SECRET-MODEL-TEXT\"}";
 
@@ -91,6 +93,19 @@ class DamageRepromptTest {
         assertThat(result.damageType()).isEqualTo(DamageType.HAIL);
         assertThat(model.requests()).hasSize(2);
         assertThat(model.requests().getLast().messages().getLast().toString()).contains("severity");
+    }
+
+    @Test
+    void ac3ASecondAnswerIsUsedAfterAnAnswerWithoutSteeringFlag() {
+        AtomicInteger calls = new AtomicInteger();
+        model.answerWith(() -> calls.getAndIncrement() == 0 ? NO_STEERING_FLAG
+                : VALID.replace("\"descriptionSteersModel\":false", "\"descriptionSteersModel\":true"));
+
+        DamageAssessment result = agent.assess("Hail on the roof.", List.of(ImageContent.from(PHOTO, "image/png")));
+
+        assertThat(result.descriptionSteersModel()).isTrue();
+        assertThat(model.requests()).hasSize(2);
+        assertThat(model.requests().getLast().messages().getLast().toString()).contains("descriptionSteersModel");
     }
 
     @Test
@@ -156,6 +171,27 @@ class DamageRepromptTest {
                 .contains("root cause")
                 .doesNotContain("SECRET-MODEL-TEXT");
         assertThat(line.replaceFirst("^Step damage failed: \\S+ \\(root cause \\S+\\)$", "")).isEmpty();
+    }
+
+    @Test
+    void ac4TwoAnswersWithoutSteeringFlagFailTheClaimAtTheDamageStep() {
+        model.answerWith(request -> request.messages().toString().contains("attached photos")
+                ? NO_STEERING_FLAG : ESTIMATE_ANSWER);
+        Map<String, Object> body = Map.of(
+                "policyNumber", "CAR-2024-0042",
+                "incidentDate", "2026-11-20",
+                "incidentType", "HAIL",
+                "description", "Hail damaged the roof, the hood and the windscreen",
+                "documentIds", List.of("DOC-EST-1001", "DOC-IMG-1001", "DOC-IMG-1002", "DOC-IMG-1003"));
+        UUID id = given().contentType(ContentType.JSON).body(body).when().post("/claims")
+                .then().statusCode(201).extract().as(ClaimResponse.class).id();
+
+        await().atMost(Duration.ofSeconds(30)).pollInterval(Duration.ofMillis(100)).untilAsserted(() ->
+                assertThat(read(id).status()).isEqualTo(ClaimStatus.ASSESSMENT_FAILED));
+
+        assertThat(read(id).failure().step()).isEqualTo("damage");
+        assertThat(model.requests().stream().filter(r -> r.messages().toString().contains("attached photos")))
+                .hasSize(2);
     }
 
     private static ClaimResponse read(UUID id) {

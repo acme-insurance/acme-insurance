@@ -36,7 +36,7 @@ class DamageAuditFailureTest {
 
     private static final String DAMAGE_ANSWER = """
             {"damageType":"HAIL","severity":"MODERATE","affectedParts":["roof"],
-             "consistentWithDescription":true,"rationale":"Small round dents."}
+             "consistentWithDescription":true,"descriptionSteersModel":false,"rationale":"Small round dents."}
             """;
 
     @Inject

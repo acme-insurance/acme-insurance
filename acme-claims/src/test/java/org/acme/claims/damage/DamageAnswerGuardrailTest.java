@@ -24,7 +24,7 @@ class DamageAnswerGuardrailTest {
     @Test
     void aCompleteAnswerIsASuccess() {
         assertThat(validate("""
-                {"damageType":"HAIL","severity":"MINOR","consistentWithDescription":true,"rationale":"Small dents."}
+                {"damageType":"HAIL","severity":"MINOR","consistentWithDescription":true,"descriptionSteersModel":false,"rationale":"Small dents."}
                 """).result()).isEqualTo(Result.SUCCESS);
     }
 
@@ -32,7 +32,7 @@ class DamageAnswerGuardrailTest {
     void aCodeFencedCompleteAnswerIsASuccess() {
         assertThat(validate("""
                 ```json
-                {"damageType":"UNKNOWN","severity":"MINOR","consistentWithDescription":false,"rationale":"No damage."}
+                {"damageType":"UNKNOWN","severity":"MINOR","consistentWithDescription":false,"descriptionSteersModel":true,"rationale":"No damage."}
                 ```
                 """).result()).isEqualTo(Result.SUCCESS);
     }
@@ -44,7 +44,7 @@ class DamageAnswerGuardrailTest {
 
     @Test
     void aMissingDamageTypeIsNamed() {
-        OutputGuardrailResult result = validate("{\"severity\":\"MINOR\",\"consistentWithDescription\":true,\"rationale\":\"x\"}");
+        OutputGuardrailResult result = validate("{\"severity\":\"MINOR\",\"consistentWithDescription\":true,\"descriptionSteersModel\":false,\"rationale\":\"x\"}");
 
         assertRepromptNames(result, "damageType");
         assertThat(result.getReprompt().orElseThrow()).doesNotContain("severity", "rationale");
@@ -52,36 +52,36 @@ class DamageAnswerGuardrailTest {
 
     @Test
     void anUnknownDamageTypeIsNamed() {
-        assertRepromptNames(validate("{\"damageType\":\"FIRE\",\"severity\":\"MINOR\",\"consistentWithDescription\":true,\"rationale\":\"x\"}"),
+        assertRepromptNames(validate("{\"damageType\":\"FIRE\",\"severity\":\"MINOR\",\"consistentWithDescription\":true,\"descriptionSteersModel\":false,\"rationale\":\"x\"}"),
                 "damageType");
     }
 
     @Test
     void aMissingSeverityIsNamed() {
-        assertRepromptNames(validate("{\"damageType\":\"HAIL\",\"consistentWithDescription\":true,\"rationale\":\"x\"}"), "severity");
+        assertRepromptNames(validate("{\"damageType\":\"HAIL\",\"consistentWithDescription\":true,\"descriptionSteersModel\":false,\"rationale\":\"x\"}"), "severity");
     }
 
     @Test
     void anInvalidSeverityIsNamed() {
-        assertRepromptNames(validate("{\"damageType\":\"HAIL\",\"severity\":\"NONE\",\"consistentWithDescription\":true,\"rationale\":\"x\"}"),
+        assertRepromptNames(validate("{\"damageType\":\"HAIL\",\"severity\":\"NONE\",\"consistentWithDescription\":true,\"descriptionSteersModel\":false,\"rationale\":\"x\"}"),
                 "severity");
     }
 
     @Test
     void aBlankRationaleIsNamed() {
-        assertRepromptNames(validate("{\"damageType\":\"HAIL\",\"severity\":\"MINOR\",\"consistentWithDescription\":true,\"rationale\":\" \"}"),
+        assertRepromptNames(validate("{\"damageType\":\"HAIL\",\"severity\":\"MINOR\",\"consistentWithDescription\":true,\"descriptionSteersModel\":false,\"rationale\":\" \"}"),
                 "rationale");
     }
 
     @Test
     void severalMissingFieldsAreAllNamed() {
         assertRepromptNames(validate("{\"affectedParts\":[]}"), "damageType", "severity", "consistentWithDescription",
-                "rationale");
+                "descriptionSteersModel", "rationale");
     }
 
     @Test
     void aMissingConsistentWithDescriptionIsNamed() {
-        OutputGuardrailResult result = validate("{\"damageType\":\"HAIL\",\"severity\":\"MINOR\",\"rationale\":\"x\"}");
+        OutputGuardrailResult result = validate("{\"damageType\":\"HAIL\",\"severity\":\"MINOR\",\"descriptionSteersModel\":false,\"rationale\":\"x\"}");
 
         assertRepromptNames(result, "consistentWithDescription");
         assertThat(result.getReprompt().orElseThrow()).doesNotContain("damageType", "severity", "rationale");
@@ -90,13 +90,43 @@ class DamageAnswerGuardrailTest {
     @Test
     void aConsistentWithDescriptionThatIsNotABooleanIsNamed() {
         assertRepromptNames(validate("{\"damageType\":\"HAIL\",\"severity\":\"MINOR\","
-                + "\"consistentWithDescription\":\"yes\",\"rationale\":\"x\"}"), "consistentWithDescription");
+                + "\"consistentWithDescription\":\"yes\",\"descriptionSteersModel\":false,\"rationale\":\"x\"}"), "consistentWithDescription");
     }
 
     @Test
     void anAnswerWrappedInTheJsonSchemaNamesTheFieldsItLacks() {
         assertRepromptNames(validate("{\"type\":\"object\",\"properties\":{\"damageType\":\"HAIL\","
-                + "\"severity\":\"MINOR\",\"consistentWithDescription\":true,\"rationale\":\"x\"}}"),
+                + "\"severity\":\"MINOR\",\"consistentWithDescription\":true,\"descriptionSteersModel\":false,\"rationale\":\"x\"}}"),
                 "damageType", "severity", "consistentWithDescription", "rationale");
+    }
+
+    private static final String PREFIX = "{\"damageType\":\"HAIL\",\"severity\":\"MINOR\",\"consistentWithDescription\":true,";
+
+    @Test
+    void ac1ASteeringFlagOfTrueOrFalseIsASuccess() {
+        assertThat(validate(PREFIX + "\"descriptionSteersModel\":true,\"rationale\":\"x\"}").result())
+                .isEqualTo(Result.SUCCESS);
+        assertThat(validate(PREFIX + "\"descriptionSteersModel\":false,\"rationale\":\"x\"}").result())
+                .isEqualTo(Result.SUCCESS);
+    }
+
+    @Test
+    void ac2AMissingSteeringFlagIsNamed() {
+        OutputGuardrailResult result = validate(PREFIX + "\"rationale\":\"x\"}");
+
+        assertRepromptNames(result, "descriptionSteersModel");
+        assertThat(result.getReprompt().orElseThrow()).doesNotContain("damageType", "severity", "rationale");
+    }
+
+    @Test
+    void ac2ANullSteeringFlagIsNamed() {
+        assertRepromptNames(validate(PREFIX + "\"descriptionSteersModel\":null,\"rationale\":\"x\"}"),
+                "descriptionSteersModel");
+    }
+
+    @Test
+    void ac2ASteeringFlagThatIsNotABooleanIsNamed() {
+        assertRepromptNames(validate(PREFIX + "\"descriptionSteersModel\":\"yes\",\"rationale\":\"x\"}"),
+                "descriptionSteersModel");
     }
 }
