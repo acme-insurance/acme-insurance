@@ -1,6 +1,8 @@
 package org.acme.llm;
 
+import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.Map;
 
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
@@ -28,4 +30,26 @@ public interface LlmConfig {
      * Name of the chat model, recorded in the audit log. There is no default: a missing value fails the startup.
      */
     String modelName();
+
+    /**
+     * Prices per model, by model name: {@code acme.llm.prices."<model>".input-per-million}. A model without an entry
+     * has no price.
+     */
+    Map<String, ModelPrice> prices();
+
+    /**
+     * The price of a model in EUR per million tokens.
+     */
+    interface ModelPrice {
+
+        /**
+         * EUR per million input tokens, at least 0.
+         */
+        BigDecimal inputPerMillion();
+
+        /**
+         * EUR per million output tokens, at least 0.
+         */
+        BigDecimal outputPerMillion();
+    }
 }

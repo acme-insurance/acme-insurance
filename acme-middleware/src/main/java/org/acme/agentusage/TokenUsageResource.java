@@ -6,6 +6,10 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.QueryParam;
 
+import org.acme.llm.LlmConfig;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.List;
@@ -17,10 +21,20 @@ import java.util.List;
 @RunOnVirtualThread
 public class TokenUsageResource {
 
-    private final AgentUsageReport report;
+    private static final BigDecimal MILLION = BigDecimal.valueOf(1_000_000);
 
-    public TokenUsageResource(AgentUsageReport report) {
+    private final AgentUsageReport report;
+    private final LlmConfig config;
+
+    /**
+     * Creates the resource.
+     *
+     * @param report the usage totals
+     * @param config the LLM configuration, for the prices per model
+     */
+    public TokenUsageResource(AgentUsageReport report, LlmConfig config) {
         this.report = report;
+        this.config = config;
     }
 
     /**
@@ -28,7 +42,7 @@ public class TokenUsageResource {
      *
      * @param from the start of the window (ISO instant), included, required
      * @param to the end of the window (ISO instant), excluded, required, after {@code from}
-     * @return one row per agent sorted by name, empty when no call is in the window
+     * @return one row per agent and model sorted by name, empty when no call is in the window
      */
     @GET
     public List<TokenUsageResponse> tokens(@QueryParam("from") String from, @QueryParam("to") String to) {
@@ -38,9 +52,22 @@ public class TokenUsageResource {
             throw new BadRequestException("from must be before to");
         }
         return report.between(start, end).stream()
-                .map(usage -> new TokenUsageResponse(usage.actor(), usage.calls(), usage.inputTokens(),
-                        usage.outputTokens(), usage.callsWithoutUsage()))
+                .map(usage -> new TokenUsageResponse(usage.actor(), usage.model(), usage.calls(), usage.inputTokens(),
+                        usage.outputTokens(), usage.callsWithoutUsage(), cost(usage)))
                 .toList();
+    }
+
+    /**
+     * The cost of a row in EUR rounded to the cent, or null when its model has no price.
+     */
+    private BigDecimal cost(AgentUsage usage) {
+        LlmConfig.ModelPrice price = usage.model() == null ? null : config.prices().get(usage.model());
+        if (price == null) {
+            return null;
+        }
+        return price.inputPerMillion().multiply(BigDecimal.valueOf(usage.inputTokens()))
+                .add(price.outputPerMillion().multiply(BigDecimal.valueOf(usage.outputTokens())))
+                .divide(MILLION, 2, RoundingMode.HALF_UP);
     }
 
     /**

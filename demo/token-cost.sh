@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Demo moment: "what did the hailstorm cost us in tokens, per agent?" Reads GET /usage/tokens on Claims, Pricing and
-# CRM and prints one line per application and agent, then the totals.
+# CRM and prints one line per application, agent and model, then the totals.
 #
 # Usage: demo/token-cost.sh [--since <ISO instant>] [--input-price <EUR per million>] [--output-price <EUR per million>]
 # --since defaults to one hour ago, for example 2026-11-20T09:00:00Z. Give both prices to get the cost of each line.
@@ -59,7 +59,7 @@ for app in "Claims|$CLAIMS_URL" "Pricing|$PRICING_URL" "CRM|$CRM_URL"; do
   n=$((n + 1))
   if curl -fsS --max-time 30 -G "$url/usage/tokens" --data-urlencode "from=$SINCE" --data-urlencode "to=$UNTIL" \
       2> "$WORK/error" | jq --arg app "$name" \
-      '[.[] | {app: $app, agent, calls, input: .inputTokens, output: .outputTokens, unmetered: .callsWithoutUsage}]' \
+      '[.[] | {app: $app, agent, model: (.model // "-"), calls, input: .inputTokens, output: .outputTokens, unmetered: .callsWithoutUsage}]' \
       > "$WORK/rows.$n" 2>> "$WORK/error"; then
     :
   else
@@ -83,11 +83,11 @@ jq -rs --arg since "$SINCE" --arg ip "$INPUT_PRICE" --arg op "$OUTPUT_PRICE" '
   add as $rows
   | "Token usage since \($since)",
     "",
-    ("Application" | pad(12)) + ("Agent" | pad(18)) + ("Calls" | left(8)) + ("Input" | left(12)) + ("Output" | left(12))
+    ("Application" | pad(12)) + ("Agent" | pad(18)) + ("Model" | pad(18)) + ("Calls" | left(8)) + ("Input" | left(12)) + ("Output" | left(12))
       + ("No usage" | left(10)) + (if $priced then ("EUR" | left(10)) else "" end),
-    ($rows[] | (.app | pad(12)) + (.agent | pad(18)) + (.calls | left(8)) + (.input | left(12)) + (.output | left(12))
+    ($rows[] | (.app | pad(12)) + (.agent | pad(18)) + (.model | pad(18)) + (.calls | left(8)) + (.input | left(12)) + (.output | left(12))
       + (.unmetered | left(10)) + (if $priced then (cents(.input; .output) | euros | left(10)) else "" end)),
-    ("Total" | pad(30)) + ($rows | map(.calls) | add // 0 | left(8)) + ($rows | map(.input) | add // 0 | left(12))
+    ("Total" | pad(48)) + ($rows | map(.calls) | add // 0 | left(8)) + ($rows | map(.input) | add // 0 | left(12))
       + ($rows | map(.output) | add // 0 | left(12)) + ($rows | map(.unmetered) | add // 0 | left(10))
       + (if $priced then (cents($rows | map(.input) | add // 0; $rows | map(.output) | add // 0) | euros | left(10)) else "" end)
 ' "$WORK"/rows.*
