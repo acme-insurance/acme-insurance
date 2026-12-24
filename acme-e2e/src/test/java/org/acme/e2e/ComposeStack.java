@@ -48,39 +48,32 @@ final class ComposeStack {
      * for {@code docker compose}.
      */
     static void up(String openAiBaseUrl, Map<String, String> extraEnvironment) {
-        // The applications refuse to start without a key. The fake model server ignores its value.
-        Map<String, String> environment = new HashMap<>(extraEnvironment);
-        environment.put("QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL", openAiBaseUrl);
-        environment.put("OPENAI_API_KEY", "fake-key-for-e2e");
-        compose(upTimeout(), environment, "up", "-d", "--build", "--wait");
+        up(openAiBaseUrl, extraEnvironment, ComposeStack::run);
     }
 
     /**
      * Same as {@link #up(String, Map)}, with the given runner.
      */
     static void up(String openAiBaseUrl, Map<String, String> extraEnvironment, Runner runner) {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Same as {@link #restartClaims()}, with the given runner.
-     */
-    static void restartClaims(Runner runner) {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Same as {@link #down(Class)}, with the given runner.
-     */
-    static void down(Class<?> testClass, Runner runner) {
-        throw new UnsupportedOperationException();
+        // The applications refuse to start without a key. The fake model server ignores its value.
+        Map<String, String> environment = new HashMap<>(extraEnvironment);
+        environment.put("QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL", openAiBaseUrl);
+        environment.put("OPENAI_API_KEY", "fake-key-for-e2e");
+        runner.run(upTimeout(), environment, composeCommand("up", "-d", "--build", "--wait"), ProcessBuilder.Redirect.INHERIT);
     }
 
     /**
      * Restarts the Claims container.
      */
     static void restartClaims() {
-        compose(shortTimeout(), Map.of(), "restart", "acme-claims");
+        restartClaims(ComposeStack::run);
+    }
+
+    /**
+     * Same as {@link #restartClaims()}, with the given runner.
+     */
+    static void restartClaims(Runner runner) {
+        runner.run(shortTimeout(), Map.of(), composeCommand("restart", "acme-claims"), ProcessBuilder.Redirect.INHERIT);
     }
 
     /**
@@ -94,7 +87,14 @@ final class ComposeStack {
      * Stops the stack and removes its volumes.
      */
     static void down(Class<?> testClass) {
-        down(testClass, LOGS_DIRECTORY, composeCommand("logs", "--no-color"), composeCommand("down", "-v"));
+        down(testClass, ComposeStack::run);
+    }
+
+    /**
+     * Same as {@link #down(Class)}, with the given runner.
+     */
+    static void down(Class<?> testClass, Runner runner) {
+        down(testClass, LOGS_DIRECTORY, composeCommand("logs", "--no-color"), composeCommand("down", "-v"), runner);
     }
 
     /**
@@ -103,18 +103,23 @@ final class ComposeStack {
      * during the logs step, the removal still runs and the interrupt flag is set again when this method returns.
      */
     static void down(Class<?> testClass, Path logDirectory, List<String> logsCommand, List<String> downCommand) {
+        down(testClass, logDirectory, logsCommand, downCommand, ComposeStack::run);
+    }
+
+    private static void down(Class<?> testClass, Path logDirectory, List<String> logsCommand, List<String> downCommand,
+            Runner runner) {
         try {
             Files.createDirectories(logDirectory);
             // Append: a class that starts the stack once per test gets the logs of each run.
             Path file = logDirectory.resolve(testClass.getName() + ".log");
-            run(shortTimeout(), Map.of(), logsCommand, ProcessBuilder.Redirect.appendTo(file.toFile()));
+            runner.run(shortTimeout(), Map.of(), logsCommand, ProcessBuilder.Redirect.appendTo(file.toFile()));
         } catch (IOException | RuntimeException e) {
             System.err.println("Could not save the logs of " + testClass.getName() + ": " + e);
         }
         // run sets the flag again when it is interrupted, and the down command would fail at once with it set.
         boolean interrupted = Thread.interrupted();
         try {
-            run(shortTimeout(), Map.of(), downCommand);
+            runner.run(shortTimeout(), Map.of(), downCommand, ProcessBuilder.Redirect.INHERIT);
         } finally {
             if (interrupted) {
                 Thread.currentThread().interrupt();
