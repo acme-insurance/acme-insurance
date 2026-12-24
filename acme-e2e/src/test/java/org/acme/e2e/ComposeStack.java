@@ -201,6 +201,50 @@ final class ComposeStack {
         process.destroyForcibly();
     }
 
+    /**
+     * Starts only the given services and waits until they are healthy. Nothing is built.
+     */
+    static void upServices(String... services) {
+        List<String> arguments = new ArrayList<>(List.of("up", "-d", "--wait"));
+        arguments.addAll(List.of(services));
+        compose(upTimeout(), Map.of("OPENAI_API_KEY", "fake-key-for-e2e"), arguments.toArray(String[]::new));
+    }
+
+    /**
+     * Stops and removes the containers, and keeps the volumes.
+     */
+    static void downKeepingVolumes() {
+        compose(shortTimeout(), Map.of(), "down");
+    }
+
+    /**
+     * Removes the containers and the volumes, so the next start is on an empty volume.
+     */
+    static void removeVolumes() {
+        compose(shortTimeout(), Map.of(), "down", "-v");
+    }
+
+    /**
+     * Runs a SQL query in a database of the PostgreSQL service, and returns its rows, one line each, columns separated by
+     * a pipe.
+     */
+    static List<String> query(String database, String sql) {
+        Path output = null;
+        try {
+            output = Files.createTempFile("psql", ".out");
+            run(shortTimeout(), Map.of("OPENAI_API_KEY", "fake-key-for-e2e"),
+                    composeCommand("exec", "-T", "postgres", "psql", "-U", "acme", "-d", database, "-tA", "-c", sql),
+                    ProcessBuilder.Redirect.to(output.toFile()));
+            return Files.readAllLines(output).stream().filter(line -> !line.isBlank()).toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } finally {
+            if (output != null) {
+                output.toFile().delete();
+            }
+        }
+    }
+
     private static void compose(Duration timeout, Map<String, String> environment, String... arguments) {
         run(timeout, environment, composeCommand(arguments));
     }
