@@ -1,6 +1,6 @@
 # 13. Policy facts through change data capture
 
-Status: proposed
+Status: accepted
 
 ## Context
 

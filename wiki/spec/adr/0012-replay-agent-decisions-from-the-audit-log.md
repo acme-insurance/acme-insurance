@@ -1,6 +1,6 @@
 # 12. Replay agent calls from the audit log as evaluations
 
-Status: proposed
+Status: accepted
 
 ## Context
 
