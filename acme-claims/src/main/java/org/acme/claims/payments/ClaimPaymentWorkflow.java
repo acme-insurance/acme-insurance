@@ -15,6 +15,7 @@ import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
@@ -54,7 +55,7 @@ public class ClaimPaymentWorkflow extends Flow {
      * An instance in progress. {@code settled} completes when the instance ends, fails or starts to wait for the
      * correction, whichever comes first. {@code listening} is set once the listener of the correction is registered.
      */
-    private record Run(UUID id, WorkflowInstance instance, CompletableFuture<Void> settled, AtomicBoolean waiting,
+    record Run(UUID id, WorkflowInstance instance, CompletableFuture<Void> settled, AtomicBoolean waiting,
             AtomicReference<Thread> thread, AtomicBoolean listening) {
     }
 
@@ -154,7 +155,7 @@ public class ClaimPaymentWorkflow extends Flow {
     /**
      * Stops a timed-out instance: its thread is interrupted, and the steps that start after a step returns do nothing.
      */
-    private void cancel(UUID claimId, Run run) {
+    void cancel(UUID claimId, Run run) {
         cancelledRuns.put(claimId, run);
         removeRun(claimId, run);
         Thread thread = run.thread().get();
@@ -177,13 +178,23 @@ public class ClaimPaymentWorkflow extends Flow {
     }
 
     /**
-     * Finds the id of the timed-out instance of a claim that has not ended yet.
+     * Finds the ids of the timed-out instances of a claim that have not ended yet.
      *
      * @param claimId the claim to pay
-     * @return the instance id, empty when none is cancelled
+     * @return the instance ids, empty when none is cancelled
      */
-    Optional<UUID> cancelledRunId(UUID claimId) {
-        return Optional.ofNullable(cancelledRuns.get(claimId)).map(Run::id);
+    Set<UUID> cancelledRunIds(UUID claimId) {
+        return Optional.ofNullable(cancelledRuns.get(claimId)).map(Run::id).map(Set::of).orElse(Set.of());
+    }
+
+    /**
+     * Finds the instance in progress for a claim.
+     *
+     * @param claimId the claim to pay
+     * @return the run, empty when none is registered
+     */
+    Optional<Run> runOf(UUID claimId) {
+        return Optional.ofNullable(runs.get(claimId));
     }
 
     /**

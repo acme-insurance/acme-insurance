@@ -52,7 +52,7 @@ class ClaimPaymentWorkflowOtherThreadTest {
     }
 
     private ClaimPaymentRequest cancelledRunOf(ClaimPaymentRequest request) {
-        return request.withRunId(workflow.cancelledRunId(request.claimId()).orElseThrow());
+        return request.withRunId(workflow.cancelledRunIds(request.claimId()).iterator().next());
     }
 
     @Test
@@ -107,7 +107,7 @@ class ClaimPaymentWorkflowOtherThreadTest {
         ClaimPaymentWorkflow.PaymentAnswer answer = onAnotherThread(() -> workflow.recordAnswer(retry));
         ClaimPaymentWorkflow.PaymentAnswer marked = onAnotherThread(() -> workflow.markWaiting(answer));
 
-        assertThat(workflow.cancelledRunId(claimId)).isPresent();
+        assertThat(workflow.cancelledRunIds(claimId)).isNotEmpty();
         assertThat(marked).isEqualTo(answer);
     }
 }
