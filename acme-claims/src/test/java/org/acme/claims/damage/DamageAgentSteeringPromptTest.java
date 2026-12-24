@@ -40,7 +40,7 @@ class DamageAgentSteeringPromptTest {
         agent.assess("Hail on the roof.", List.of(ImageContent.from("iVBORw0KGgo=", "image/png")));
 
         String system = model.requests().getFirst().messages().stream().filter(SystemMessage.class::isInstance)
-                .map(m -> ((SystemMessage) m).text()).findFirst().orElseThrow().replaceAll("\\s+", " ");
+                .map(m -> ((SystemMessage) m).text()).findFirst().orElseThrow().replaceAll("\\s+", " ").toLowerCase();
         assertThat(system)
                 .contains("addressed to the assessor or the model")
                 .contains("asks for a given answer or behaviour")

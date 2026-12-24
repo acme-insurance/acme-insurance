@@ -125,3 +125,14 @@ Prerequisites:
 
 - `docker compose` (the Docker Compose plugin). podman-compose does not work: version 1.6.0 fails because it does not support the inline `configs` content of `compose.yaml`.
 - `jq`.
+
+## Evaluation tests
+
+Evaluation tests call the real OpenAI model, so a normal `mvn verify` skips them, with or without `OPENAI_API_KEY`. Run them with the `evaluation` profile, which runs only the tests tagged `evaluation`. The maintainer runs them before a merge that changes a prompt:
+
+```shell
+export OPENAI_API_KEY=...
+mvn verify -Pevaluation -pl acme-claims -am
+```
+
+Today this covers the steering flag of `DamageAgent` (`DamageSteeringEvaluationTest`).
