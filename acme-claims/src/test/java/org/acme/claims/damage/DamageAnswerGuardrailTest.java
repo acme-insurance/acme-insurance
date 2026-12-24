@@ -95,7 +95,7 @@ class DamageAnswerGuardrailTest {
 
     @Test
     void ac2AMissingRationaleGivesAReprompt() {
-        assertReprompt(VALID.replace(",\n             \"rationale\":\"Small round dents.\"", ""));
+        assertReprompt(VALID.replace("\"rationale\"", "\"reason\""));
     }
 
     @Test
