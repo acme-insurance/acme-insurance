@@ -37,7 +37,7 @@ class DamageAuditHealthTermStoredClaimTest {
 
     private static final String DAMAGE_ANSWER = """
             {"damageType":"HAIL","severity":"MODERATE","affectedParts":["roof"],
-             "consistentWithDescription":true,"rationale":"Many small round dents."}
+             "consistentWithDescription":true,"descriptionSteersModel":false,"rationale":"Many small round dents."}
             """;
 
     private static final String FRAUD_ANSWER = """

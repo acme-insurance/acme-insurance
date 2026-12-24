@@ -44,7 +44,7 @@ class TokenUsageAuditTest {
 
     private static final String DAMAGE_ANSWER = """
             {"damageType":"HAIL","severity":"MODERATE","affectedParts":["roof","hood","windscreen"],
-             "consistentWithDescription":true,"rationale":"Many small round dents on horizontal surfaces."}
+             "consistentWithDescription":true,"descriptionSteersModel":false,"rationale":"Many small round dents on horizontal surfaces."}
             """;
 
     private static final String FRAUD_ANSWER = """
