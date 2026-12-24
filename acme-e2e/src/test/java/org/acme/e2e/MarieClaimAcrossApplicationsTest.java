@@ -205,20 +205,41 @@ class MarieClaimAcrossApplicationsTest {
         ScriptResult result = tokenCost(Duration.ofMinutes(5), "--input-price", "1", "--output-price", "2");
 
         assertThat(result.exitCode()).as(result.output()).isZero();
-        String total = result.output().lines().filter(line -> line.startsWith("Total")).findFirst().orElseThrow();
-        assertThat(total.trim().split("\\s+")).contains(String.valueOf(calls), String.valueOf(input),
-                String.valueOf(output), cost.toPlainString());
+        // The label, calls, input, output, no usage and EUR columns. The fake model reports a usage for every call.
+        assertThat(totalFields(result)).containsExactly("Total", String.valueOf(calls), String.valueOf(input),
+                String.valueOf(output), "0", cost.toPlainString());
     }
 
     @Test
     @Order(12)
-    void costAc3AStoppedCrmEndsWithAFailureAndIsNamed() throws Exception {
+    void costAc3WithoutPricesTheTotalHasNoCostColumn() throws Exception {
+        long calls = model.requests().size();
+
+        ScriptResult result = tokenCost(Duration.ofMinutes(5));
+
+        assertThat(result.exitCode()).as(result.output()).isZero();
+        assertThat(totalFields(result)).containsExactly("Total", String.valueOf(calls),
+                String.valueOf(calls * FakeOpenAiServer.INPUT_TOKENS),
+                String.valueOf(calls * FakeOpenAiServer.OUTPUT_TOKENS), "0");
+    }
+
+    @Test
+    @Order(13)
+    void costAc4AStoppedCrmEndsWithAFailureAndIsNamed() throws Exception {
         ComposeStack.stop("acme-crm");
 
         ScriptResult result = tokenCost(Duration.ofMinutes(5));
 
         assertThat(result.exitCode()).isNotZero();
         assertThat(result.output()).contains("CRM");
+    }
+
+    /**
+     * The fields of the {@code Total} line, in the order of the columns.
+     */
+    private static List<String> totalFields(ScriptResult result) {
+        String total = result.output().lines().filter(line -> line.startsWith("Total")).findFirst().orElseThrow();
+        return List.of(total.trim().split("\\s+"));
     }
 
     /**
