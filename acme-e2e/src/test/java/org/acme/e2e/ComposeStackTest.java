@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -171,5 +172,35 @@ class ComposeStackTest {
             interrupted = Thread.interrupted();
         }
         assertThat(interrupted).isTrue();
+    }
+
+    /**
+     * AC1 of the timeout of each command: up uses the long timeout.
+     */
+    @Test
+    void upPassesTheUpTimeout() {
+        List<Duration> timeouts = new ArrayList<>();
+        ComposeStack.up("http://localhost:1", Map.of(), (timeout, environment, command, output) -> timeouts.add(timeout));
+        assertThat(timeouts).containsExactly(ComposeStack.upTimeout());
+    }
+
+    /**
+     * AC2 of the timeout of each command: restartClaims uses the short timeout.
+     */
+    @Test
+    void restartClaimsPassesTheShortTimeout() {
+        List<Duration> timeouts = new ArrayList<>();
+        ComposeStack.restartClaims((timeout, environment, command, output) -> timeouts.add(timeout));
+        assertThat(timeouts).containsExactly(ComposeStack.shortTimeout());
+    }
+
+    /**
+     * AC3 of the timeout of each command: down uses the short timeout for the logs and for the removal.
+     */
+    @Test
+    void downPassesTheShortTimeout() {
+        List<Duration> timeouts = new ArrayList<>();
+        ComposeStack.down(ComposeStackTest.class, (timeout, environment, command, output) -> timeouts.add(timeout));
+        assertThat(timeouts).hasSize(2).containsOnly(ComposeStack.shortTimeout());
     }
 }

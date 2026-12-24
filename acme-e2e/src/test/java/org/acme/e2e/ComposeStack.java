@@ -24,6 +24,15 @@ final class ComposeStack {
     static final Duration SHORT_TIMEOUT = Duration.ofMinutes(2);
     static final String TIMEOUT_PROPERTY = "acme.e2e.compose.timeout";
 
+    /**
+     * Runs one command. A test gives its own to record the timeout instead of starting a process.
+     */
+    @FunctionalInterface
+    interface Runner {
+
+        void run(Duration timeout, Map<String, String> environment, List<String> command, ProcessBuilder.Redirect output);
+    }
+
     private ComposeStack() {
     }
 
@@ -44,6 +53,27 @@ final class ComposeStack {
         environment.put("QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL", openAiBaseUrl);
         environment.put("OPENAI_API_KEY", "fake-key-for-e2e");
         compose(upTimeout(), environment, "up", "-d", "--build", "--wait");
+    }
+
+    /**
+     * Same as {@link #up(String, Map)}, with the given runner.
+     */
+    static void up(String openAiBaseUrl, Map<String, String> extraEnvironment, Runner runner) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Same as {@link #restartClaims()}, with the given runner.
+     */
+    static void restartClaims(Runner runner) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Same as {@link #down(Class)}, with the given runner.
+     */
+    static void down(Class<?> testClass, Runner runner) {
+        throw new UnsupportedOperationException();
     }
 
     /**
