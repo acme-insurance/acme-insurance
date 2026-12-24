@@ -147,11 +147,14 @@ class HailOfferFailureTest {
         publish(message, outboxId);
         await().atMost(Duration.ofSeconds(60)).untilAsserted(() -> assertThat(
                 deadLettersContaining(claimId.toString())).isNotEmpty());
+        QuarkusTransaction.requiringNew().run(() -> HailOfferEntity.delete("claimId", claimId));
+        model.answerWith(() -> ANSWER);
         publish(message, outboxId);
         awaitAcknowledged(claimId);
 
         assertThat(interactionsOf(claimId)).hasSize(1);
-        assertThat(offersOf(claimId)).hasSize(1);
+        assertThat(offersOf(claimId)).singleElement()
+                .satisfies(offer -> assertThat(offer.text).isEqualTo("Add hail protection to your car policy."));
     }
 
     /**
