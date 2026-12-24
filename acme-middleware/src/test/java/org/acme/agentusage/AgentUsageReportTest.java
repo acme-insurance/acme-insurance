@@ -28,9 +28,13 @@ class AgentUsageReportTest {
     }
 
     private static void insert(String actor, String action, String details, Instant at) {
+        insert("subject-" + UUID.randomUUID(), actor, action, details, at);
+    }
+
+    private static void insert(String subject, String actor, String action, String details, Instant at) {
         QuarkusTransaction.requiringNew().run(() -> {
             AuditEntryEntity row = new AuditEntryEntity();
-            row.subject = "subject-" + UUID.randomUUID();
+            row.subject = subject;
             row.actor = actor;
             row.action = action;
             row.details = details;
@@ -103,5 +107,19 @@ class AgentUsageReportTest {
         Instant from = windowStart();
 
         assertThat(report.between(from, from.plusSeconds(60))).isEqualTo(List.of());
+    }
+
+    @Test
+    void ac4TokensOfASubjectSumOnlyItsAgentCallsAndEntriesWithoutUsageCountAsZero() {
+        String subject = "claim-" + UUID.randomUUID();
+        Instant at = windowStart();
+        insert(subject, "FraudAgent", "agent-call", usage(100, 10), at);
+        insert(subject, "DamageAgent", "agent-call", usage(7, 3), at);
+        insert(subject, "DamageAgent", "agent-call", "{\"model\":\"m\",\"tokenUsage\":null}", at);
+        insert(subject, "ClaimRouter", "routing", usage(1000, 1000), at);
+        insert("claim-" + UUID.randomUUID(), "FraudAgent", "agent-call", usage(500, 500), at);
+
+        assertThat(report.tokensOf(subject)).isEqualTo(120);
+        assertThat(report.tokensOf("claim-" + UUID.randomUUID())).isZero();
     }
 }

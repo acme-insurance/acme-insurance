@@ -57,4 +57,9 @@ public class PersistentAgentUsageReport implements AgentUsageReport {
                         ((Number) row[2]).longValue(), ((Number) row[3]).longValue(), ((Number) row[4]).longValue()))
                 .toList();
     }
+
+    @Override
+    public long tokensOf(String subject) {
+        throw new UnsupportedOperationException();
+    }
 }

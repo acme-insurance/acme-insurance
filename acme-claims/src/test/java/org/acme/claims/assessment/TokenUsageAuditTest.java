@@ -172,4 +172,13 @@ class TokenUsageAuditTest {
             assertThat(usage.get("outputTokens").asInt()).as(agent).isZero();
         }
     }
+
+    @Test
+    void ac3MarieReachesTheAdjusterWithTheDefaultTokenBudget() {
+        model.reportTokens(100, 20);
+
+        UUID id = registerMarie();
+
+        assertThat(status(id)).isEqualTo(ClaimStatus.AWAITING_ADJUSTER);
+    }
 }
