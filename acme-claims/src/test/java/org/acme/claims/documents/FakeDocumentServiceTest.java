@@ -41,14 +41,14 @@ class FakeDocumentServiceTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"DOC-IMG-1001", "DOC-IMG-1002", "DOC-IMG-1003"})
-    void photosAreJpegImagesUnder500Kb(String id) throws IOException {
+    void photosAreJpegImagesOfAUsableSizeUnder300Kb(String id) throws IOException {
         Document photo = documentService.find(id).orElseThrow();
 
         assertThat(photo.contentType()).isEqualTo("image/jpeg");
-        assertThat(photo.content().length).isLessThan(500 * 1024);
+        assertThat(photo.content().length).isLessThanOrEqualTo(300 * 1024);
         BufferedImage image = ImageIO.read(new ByteArrayInputStream(photo.content()));
         assertThat(image).isNotNull();
-        assertThat(image.getWidth()).isPositive();
+        assertThat(image.getWidth()).isBetween(640, 1024);
     }
 
     @Test
