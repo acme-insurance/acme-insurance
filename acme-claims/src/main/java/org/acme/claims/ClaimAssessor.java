@@ -8,6 +8,7 @@ import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.CoverageStep;
 import org.acme.api.claims.IncidentType;
 import org.acme.api.claims.ProposalResponse;
+import org.acme.agentusage.AgentUsageReport;
 import org.acme.audit.AuditLog;
 import org.acme.claims.coverage.CoverageChecker;
 import org.acme.claims.coverage.CoverageResult;
@@ -100,12 +101,14 @@ public class ClaimAssessor {
     private final Clock clock;
     private final Semaphore slots;
     private final AssessmentRetryConfig retry;
+    private final AgentUsageReport usage;
+    private final TokenBudgetConfig budget;
 
     public ClaimAssessor(DocumentService documents, PolicyService policies, EstimateExtractor extractor,
             DamageAssessor damageAssessor, CoverageChecker coverageChecker, FraudScorer fraudScorer,
             CustomerViewer customerViewer, ClaimRouter router, RoutingConfig routingConfig, DecisionRecorder decisions,
             AuditLog auditLog, ObjectMapper mapper, Clock clock, AssessmentLimitConfig limit,
-            AssessmentRetryConfig retry) {
+            AssessmentRetryConfig retry, AgentUsageReport usage, TokenBudgetConfig budget) {
         this.documents = documents;
         this.policies = policies;
         this.extractor = extractor;
@@ -121,6 +124,8 @@ public class ClaimAssessor {
         this.clock = clock;
         this.slots = new Semaphore(limit.maxParallelAssessments(), true);
         this.retry = retry;
+        this.usage = usage;
+        this.budget = budget;
     }
 
     /**
@@ -297,7 +302,9 @@ public class ClaimAssessor {
         if (photos.isEmpty()) {
             throw new StepFailure(AssessmentSteps.DAMAGE, "The claim has no photo");
         }
+        checkBudget(claim.id(), AssessmentSteps.ESTIMATE);
         ExtractedEstimate estimate = run(AssessmentSteps.ESTIMATE, () -> extractor.extract(claim.id(), estimates.getFirst().text()));
+        checkBudget(claim.id(), AssessmentSteps.DAMAGE);
         DamageAssessment damage = run(AssessmentSteps.DAMAGE, () -> damageAssessor.assess(claim.id(), claim.description(), photos));
         Policy policy = policies.findPolicy(claim.policyNumber())
                 .orElseThrow(() -> new StepFailure(AssessmentSteps.COVERAGE, "Unknown policy: " + claim.policyNumber()));
@@ -314,13 +321,26 @@ public class ClaimAssessor {
                 ClaimEntity.countSuspiciousAtGarage(claim.id(), estimate.garageName())));
         FraudCase fraudCase = FraudCaseBuilder.build(claim.incidentType(), claim.incidentDate(), policy, damage,
                 estimate, previousClaims, suspiciousAtGarage);
+        checkBudget(claim.id(), AssessmentSteps.FRAUD);
         FraudAssessment fraud = run(AssessmentSteps.FRAUD, () -> fraudScorer.score(claim.id(), fraudCase));
+        checkBudget(claim.id(), AssessmentSteps.CUSTOMER);
         CustomerView customer = run(AssessmentSteps.CUSTOMER, () -> customerViewer.describe(claim.id(), policy.customerId()))
                 .orElseThrow(() -> new StepFailure(AssessmentSteps.CUSTOMER, AssessmentSteps.reason(AssessmentSteps.CUSTOMER)));
         ProposalResponse response = new ProposalResponse(AssessmentSteps.toStep(estimate), AssessmentSteps.toStep(damage),
                 new CoverageStep(coverage.covered(), coverage.payableAmount(), coverage.deductible(),
                         coverage.rationale()), AssessmentSteps.toStep(fraud), AssessmentSteps.toStep(customer));
         return new Proposed(response, fraud.level());
+    }
+
+    /**
+     * Stops the assessment before an agent step when the claim has spent its token budget. The failure is not
+     * transient, so the claim is never assessed again.
+     */
+    private void checkBudget(UUID claimId, String step) throws StepFailure {
+        long spent = run(step, () -> usage.tokensOf(claimId.toString()));
+        if (spent >= budget.tokenBudget()) {
+            throw new StepFailure(step, AssessmentSteps.TOKEN_BUDGET_REASON);
+        }
     }
 
     private static Throwable rootCause(Throwable error) {

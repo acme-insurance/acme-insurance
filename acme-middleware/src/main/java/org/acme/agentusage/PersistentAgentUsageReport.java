@@ -32,6 +32,14 @@ public class PersistentAgentUsageReport implements AgentUsageReport {
             order by actor
             """;
 
+    private static final String SUBJECT_QUERY = """
+            select coalesce(sum(coalesce((usage ->> 'inputTokens')::bigint, 0)
+                              + coalesce((usage ->> 'outputTokens')::bigint, 0)), 0)
+            from (select case when details is json then (details::jsonb -> 'tokenUsage') end as usage
+                  from audit_log
+                  where action = :action and subject = :subject) entries
+            """;
+
     private final EntityManager entityManager;
 
     /**
@@ -59,7 +67,11 @@ public class PersistentAgentUsageReport implements AgentUsageReport {
     }
 
     @Override
+    @Transactional
     public long tokensOf(String subject) {
-        throw new UnsupportedOperationException();
+        return ((Number) entityManager.createNativeQuery(SUBJECT_QUERY)
+                .setParameter("action", ACTION)
+                .setParameter("subject", subject)
+                .getSingleResult()).longValue();
     }
 }

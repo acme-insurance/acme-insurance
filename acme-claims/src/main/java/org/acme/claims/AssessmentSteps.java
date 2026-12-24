@@ -53,6 +53,11 @@ public final class AssessmentSteps {
      */
     public static final String PROPOSAL = "proposal";
 
+    /**
+     * Failure reason of a claim that has spent its token budget.
+     */
+    public static final String TOKEN_BUDGET_REASON = "The token budget of the claim is spent";
+
     private static final Map<String, String> REASONS = Map.of(
             DOCUMENTS, "The documents could not be read",
             ESTIMATE, "The estimate could not be extracted",
