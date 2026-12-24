@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * Agent usage report computed by the database from the audit log table. The token fields are read from the
- * {@code tokenUsage} object of the entry details, in the form of {@code TokenUsageDetails}. An entry whose details are not valid JSON counts as a
+ * {@code model} and the {@code tokenUsage} object of the entry details, in the form of {@code TokenUsageDetails}. An entry whose details are not valid JSON counts as a
  * call without usage.
  */
 @ApplicationScoped
@@ -19,17 +19,19 @@ public class PersistentAgentUsageReport implements AgentUsageReport {
 
     private static final String QUERY = """
             select actor,
+                   model,
                    count(*),
                    coalesce(sum((usage ->> 'inputTokens')::bigint), 0),
                    coalesce(sum((usage ->> 'outputTokens')::bigint), 0),
                    count(*) filter (where (usage ->> 'inputTokens') is null
                                       and (usage ->> 'outputTokens') is null)
             from (select actor,
+                         case when details is json then details::jsonb ->> 'model' end as model,
                          case when details is json then (details::jsonb -> 'tokenUsage') end as usage
                   from audit_log
                   where action = :action and recordedAt >= :from and recordedAt < :to) entries
-            group by actor
-            order by actor
+            group by actor, model
+            order by actor, model
             """;
 
     private final EntityManager entityManager;
@@ -53,8 +55,8 @@ public class PersistentAgentUsageReport implements AgentUsageReport {
                 .setParameter("to", to)
                 .getResultList();
         return rows.stream()
-                .map(row -> new AgentUsage((String) row[0], null, ((Number) row[1]).longValue(),
-                        ((Number) row[2]).longValue(), ((Number) row[3]).longValue(), ((Number) row[4]).longValue()))
+                .map(row -> new AgentUsage((String) row[0], (String) row[1], ((Number) row[2]).longValue(),
+                        ((Number) row[3]).longValue(), ((Number) row[4]).longValue(), ((Number) row[5]).longValue()))
                 .toList();
     }
 }
