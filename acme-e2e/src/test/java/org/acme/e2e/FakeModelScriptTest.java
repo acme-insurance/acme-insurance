@@ -33,7 +33,7 @@ class FakeModelScriptTest {
     private static final HttpClient CLIENT = HttpClient.newHttpClient();
 
     /**
-     * The prompt of each of the five agents answers with the matching canned file.
+     * The prompt of each of the six agents answers with the matching canned file.
      */
     @Test
     void ac1EachAgentPromptGetsItsCannedAnswer() throws Exception {
@@ -45,6 +45,7 @@ class FakeModelScriptTest {
             assertThat(content(model.chat("You score how suspicious a claim is"))).isEqualTo(canned("fraud"));
             assertThat(content(model.chat("You say what a customer is worth"))).isEqualTo(canned("customer"));
             assertThat(content(model.chat("You write a retention offer"))).isEqualTo(canned("offer"));
+            assertThat(content(model.chat("You rate the risk of an insurance policy after a loss"))).isEqualTo(canned("risk"));
         }
     }
 

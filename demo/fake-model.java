@@ -111,6 +111,9 @@ class FakeModel {
         if (request.contains("retention offer")) {
             return "offer";
         }
+        if (request.contains("rate the risk of an insurance policy")) {
+            return "risk";
+        }
         return null;
     }
 

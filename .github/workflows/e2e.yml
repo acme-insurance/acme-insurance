@@ -26,6 +26,8 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
+      # FakeModelScriptTest starts demo/fake-model.java with JBang.
+      - uses: jbangdev/setup-jbang@v0.1.1
       # The images copy target/quarkus-app, so the applications are packaged first. CI already ran the unit tests.
       - run: mvn -B -T 4 -DskipTests install
       - run: mvn -B -Pe2e -pl acme-e2e verify
