@@ -12,6 +12,9 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 import org.acme.api.claims.ClaimResponse;
@@ -91,6 +94,53 @@ class HailstormDemoTest {
                 ComposeStack.down(getClass());
             }
         }
+    }
+
+    @Test
+    void ac4TheAdjusterQueueAnswersWithinOneSecondWhileTheModelIsSlow() throws Exception {
+        List<QueueCall> calls = new CopyOnWriteArrayList<>();
+        try (FakeOpenAiServer model = new FakeOpenAiServer()) {
+            model.delay(Duration.ofSeconds(2));
+            try {
+                ComposeStack.up(modelUrl(model));
+
+                ScriptResult result;
+                try (ScheduledExecutorService reader = Executors.newSingleThreadScheduledExecutor()) {
+                    reader.scheduleAtFixedRate(() -> calls.add(readAdjusterQueue()), 0, 1, TimeUnit.SECONDS);
+                    // The script ends when no claim is REGISTERED or ASSESSING. Closing the executor stops the reads.
+                    result = script();
+                }
+
+                assertThat(result.exitCode()).as(result.output()).isZero();
+                assertThat(statuses()).hasSize(STORM).doesNotContainAnyElementsOf(ASSESSING);
+                assertThat(calls).as("reads during the storm").hasSizeGreaterThan(10);
+                assertThat(calls).allSatisfy(call -> {
+                    assertThat(call.status()).isEqualTo(200);
+                    assertThat(call.duration()).isLessThanOrEqualTo(Duration.ofSeconds(1));
+                });
+            } finally {
+                ComposeStack.down(getClass());
+            }
+        }
+    }
+
+    /**
+     * One read of the adjuster queue: the HTTP status, {@code -1} when the call failed, and how long the call took.
+     */
+    private record QueueCall(int status, Duration duration) {
+    }
+
+    private QueueCall readAdjusterQueue() {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(CLAIMS + "/adjuster/claims?page=0"))
+                .timeout(Duration.ofSeconds(30)).build();
+        long start = System.nanoTime();
+        int status;
+        try {
+            status = http.send(request, HttpResponse.BodyHandlers.ofString()).statusCode();
+        } catch (Exception e) {
+            status = -1;
+        }
+        return new QueueCall(status, Duration.ofNanos(System.nanoTime() - start));
     }
 
     private static String modelUrl(FakeOpenAiServer model) {
