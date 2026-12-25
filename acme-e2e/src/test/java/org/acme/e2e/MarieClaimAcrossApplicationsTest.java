@@ -186,7 +186,7 @@ class MarieClaimAcrossApplicationsTest {
     @Test
     @Order(10)
     void costAc1TheOutputHasALineForEachAgentOfTheThreeApplications() throws Exception {
-        ScriptResult result = tokenCost(Duration.ofMinutes(5), "--input-price", "1", "--output-price", "2");
+        ScriptResult result = tokenCost(Duration.ofMinutes(5));
 
         assertThat(result.exitCode()).as(result.output()).isZero();
         assertThat(result.output()).contains("RiskAgent", "OfferAgent", "FraudAgent", "DamageAgent", "EstimateAgent");
@@ -198,29 +198,23 @@ class MarieClaimAcrossApplicationsTest {
         long calls = model.requests().size();
         long input = calls * FakeOpenAiServer.INPUT_TOKENS;
         long output = calls * FakeOpenAiServer.OUTPUT_TOKENS;
-        // 1 and 2 EUR per million tokens, rounded to the cent.
-        BigDecimal cost = BigDecimal.valueOf(input).add(BigDecimal.valueOf(output).multiply(BigDecimal.TWO))
-                .movePointLeft(6).setScale(2, java.math.RoundingMode.HALF_UP);
-
-        ScriptResult result = tokenCost(Duration.ofMinutes(5), "--input-price", "1", "--output-price", "2");
+        ScriptResult result = tokenCost(Duration.ofMinutes(5));
 
         assertThat(result.exitCode()).as(result.output()).isZero();
         // The label, calls, input, output, no usage and EUR columns. The fake model reports a usage for every call.
+        // The Compose stack sets no model price, so the lines have no cost and the total is 0.00.
         assertThat(totalFields(result)).containsExactly("Total", String.valueOf(calls), String.valueOf(input),
-                String.valueOf(output), "0", cost.toPlainString());
+                String.valueOf(output), "0", "0.00");
     }
 
     @Test
     @Order(12)
-    void costAc3WithoutPricesTheTotalHasNoCostColumn() throws Exception {
-        long calls = model.requests().size();
-
+    void costAc3AModelWithoutPriceShowsADashOnItsLines() throws Exception {
         ScriptResult result = tokenCost(Duration.ofMinutes(5));
 
         assertThat(result.exitCode()).as(result.output()).isZero();
-        assertThat(totalFields(result)).containsExactly("Total", String.valueOf(calls),
-                String.valueOf(calls * FakeOpenAiServer.INPUT_TOKENS),
-                String.valueOf(calls * FakeOpenAiServer.OUTPUT_TOKENS), "0");
+        assertThat(result.output().lines().filter(line -> line.contains("FraudAgent")).findFirst().orElseThrow())
+                .endsWith("-");
     }
 
     @Test
