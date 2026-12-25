@@ -2,21 +2,23 @@ package org.acme.api.policy;
 
 import java.time.LocalDate;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 /**
  * A row of the {@code policies} table of the Policy database, as Debezium Server writes it to {@link #TOPIC}. The
  * {@code medical_notes} column is not captured, so it is not a field.
  */
 public record PolicyRecord(
         String number,
-        String customerId,
+        @JsonProperty("customer_id") String customerId,
         String type,
         String region,
-        LocalDate startDate,
-        LocalDate endDate,
+        @JsonProperty("start_date") LocalDate startDate,
+        @JsonProperty("end_date") LocalDate endDate,
         int deductible,
         int limit,
-        long sourceLsn,
-        long sourceTsMs) {
+        @JsonProperty("source_lsn") long sourceLsn,
+        @JsonProperty("source_ts_ms") long sourceTsMs) {
 
     /**
      * The topic of the policy changes: the topic prefix {@code acme_policy}, then the table name.
