@@ -5,7 +5,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The assessment doubles, plus an assessor whose start can fail on demand. The scheduler is off, so only the test runs the job.
+ * The assessment doubles, plus an assessor whose start can fail on demand and a usage report whose read can fail on demand. The scheduler is off, so only the test runs the job.
  */
 public class RegisteredClaimProfile extends AssessmentProfile {
 
@@ -13,6 +13,7 @@ public class RegisteredClaimProfile extends AssessmentProfile {
     public Set<Class<?>> getEnabledAlternatives() {
         Set<Class<?>> alternatives = new HashSet<>(super.getEnabledAlternatives());
         alternatives.add(FailingStartAssessor.class);
+        alternatives.add(FailingUsageReport.class);
         return alternatives;
     }
 
