@@ -53,7 +53,7 @@ public class FraudSampleLoader implements SampleLoader<FraudAssessment> {
         for (JsonNode entry : entries) {
             try {
                 samples.add(sample(entry));
-            } catch (JacksonException | IllegalArgumentException | NullPointerException e) {
+            } catch (JacksonException | IllegalArgumentException e) {
                 skipped++;
             }
         }
