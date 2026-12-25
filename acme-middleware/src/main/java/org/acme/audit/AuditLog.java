@@ -1,5 +1,6 @@
 package org.acme.audit;
 
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -26,4 +27,15 @@ public interface AuditLog {
      * @return the entries in the order they were recorded, empty when there are none
      */
     List<AuditEntry> entriesOf(String subject);
+
+    /**
+     * Lists the {@code agent-call} entries of one actor recorded in a time window.
+     *
+     * @param actor the agent name
+     * @param from the start of the window, included
+     * @param to the end of the window, excluded
+     * @param limit the most entries to return, at least 1
+     * @return the entries, oldest first, empty when there are none
+     */
+    List<AgentCall> agentCalls(String actor, Instant from, Instant to, int limit);
 }

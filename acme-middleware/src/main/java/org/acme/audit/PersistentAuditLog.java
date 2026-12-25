@@ -17,6 +17,8 @@ public class PersistentAuditLog implements AuditLog {
      */
     static final int MAX_LENGTH = 200;
 
+    private static final String AGENT_CALL = "agent-call";
+
     @Override
     @Transactional
     public void record(String subject, String actor, String action, String details) {
@@ -40,6 +42,14 @@ public class PersistentAuditLog implements AuditLog {
     public List<AuditEntry> entriesOf(String subject) {
         return AuditEntryEntity.listBySubject(subject).stream()
                 .map(row -> new AuditEntry(row.subject, row.actor, row.action, row.details, row.recordedAt))
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public List<AgentCall> agentCalls(String actor, Instant from, Instant to, int limit) {
+        return AuditEntryEntity.listWindow(AGENT_CALL, actor, from, to, limit).stream()
+                .map(row -> new AgentCall(row.id, row.subject, row.actor, row.recordedAt, row.details))
                 .toList();
     }
 

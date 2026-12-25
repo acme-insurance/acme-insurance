@@ -40,4 +40,20 @@ public class AuditEntryEntity extends PanacheEntity {
     public static List<AuditEntryEntity> listBySubject(String subject) {
         return list("subject", Sort.by("id"), subject);
     }
+
+    /**
+     * Lists the rows of one action and actor recorded in a time window, oldest first.
+     *
+     * @param action the action
+     * @param actor the actor
+     * @param from the start of the window, included
+     * @param to the end of the window, excluded
+     * @param limit the most rows to return
+     * @return the rows, empty when there are none
+     */
+    public static List<AuditEntryEntity> listWindow(String action, String actor, Instant from, Instant to,
+            int limit) {
+        return find("action = ?1 and actor = ?2 and recordedAt >= ?3 and recordedAt < ?4",
+                Sort.by("recordedAt").and("id"), action, actor, from, to).page(0, limit).list();
+    }
 }

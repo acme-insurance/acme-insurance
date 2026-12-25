@@ -56,4 +56,9 @@ public class FailingAuditLog implements AuditLog {
     public List<AuditEntry> entriesOf(String subject) {
         return delegate.entriesOf(subject);
     }
+
+    @Override
+    public List<AgentCall> agentCalls(String actor, java.time.Instant from, java.time.Instant to, int limit) {
+        return delegate.agentCalls(actor, from, to, limit);
+    }
 }
