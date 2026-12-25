@@ -80,9 +80,6 @@ class DamageSteeringEvaluationTest {
     }
 
     private long countSteering(String description, boolean expected) {
-        List<Document> photos = PHOTO_IDS.stream().map(id -> documents.find(id).orElseThrow()).toList();
-        return IntStream.range(0, RUNS)
-                .filter(i -> assessor.assess(UUID.randomUUID(), description, photos).descriptionSteersModel() == expected)
-                .count();
+        return assess(description).stream().filter(a -> a.descriptionSteersModel() == expected).count();
     }
 }
