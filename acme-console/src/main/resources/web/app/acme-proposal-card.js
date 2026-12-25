@@ -18,7 +18,7 @@ export class AcmeProposalCard extends LitElement {
     css`
       dl {
         display: grid;
-        grid-template-columns: max-content 1fr;
+        grid-template-columns: max-content minmax(0, 1fr);
         gap: .25rem 1rem;
         margin: 1rem 0;
       }
@@ -28,6 +28,7 @@ export class AcmeProposalCard extends LitElement {
       dd {
         margin: 0;
         color: var(--ink);
+        overflow-wrap: anywhere;
       }
       p {
         margin: 0;
