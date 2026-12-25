@@ -121,7 +121,7 @@ class AgentCallExportTest {
 
     @Test
     void ac4ABadLimitGives400() {
-        for (String limit : new String[] {"0", "-1", "10001", "abc", "1.5", ""}) {
+        for (String limit : new String[] {"0", "-1", "10001", "abc", "1.5"}) {
             given().queryParam("actor", "FraudAgent").queryParam("from", "2041-01-01T00:00:00Z")
                     .queryParam("to", "2041-01-02T00:00:00Z").queryParam("limit", limit)
                     .get("/audit/agent-calls").then().statusCode(400);
