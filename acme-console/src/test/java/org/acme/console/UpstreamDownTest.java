@@ -37,6 +37,11 @@ class UpstreamDownTest {
     }
 
     @Test
+    void forwardsToAnotherApplicationWhileOneIsDown() {
+        given().when().get("/api/crm/customers/1").then().statusCode(200);
+    }
+
+    @Test
     void answers502WithinTheTimeoutWhenTheApplicationIsSlow() {
         long start = System.nanoTime();
 
