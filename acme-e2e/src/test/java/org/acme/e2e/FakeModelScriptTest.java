@@ -90,8 +90,8 @@ class FakeModelScriptTest {
         ExecutorService executor = executor(2);
         try (FakeModel model = FakeModel.start(List.of("-Dfake.model.delay=PT1S"))) {
             long start = System.nanoTime();
-            CompletableFuture<Call> first = CompletableFuture.supplyAsync(() -> model.timedChat("Extract the data of the garage estimate"));
-            CompletableFuture<Call> second = CompletableFuture.supplyAsync(() -> model.timedChat("Extract the data of the garage estimate"));
+            CompletableFuture<Call> first = CompletableFuture.supplyAsync(() -> model.timedChat("Extract the data of the garage estimate"), executor);
+            CompletableFuture<Call> second = CompletableFuture.supplyAsync(() -> model.timedChat("Extract the data of the garage estimate"), executor);
             Call firstCall = first.join();
             Call secondCall = second.join();
             long totalMillis = Duration.ofNanos(System.nanoTime() - start).toMillis();
@@ -115,7 +115,7 @@ class FakeModelScriptTest {
         try (FakeModel model = FakeModel.start(List.of("-Dfake.model.delay=PT1S", "-Dquarkus.thread-pool.max-threads=2"))) {
             long start = System.nanoTime();
             List<CompletableFuture<Call>> calls = java.util.stream.IntStream.range(0, 6)
-                    .mapToObj(i -> CompletableFuture.supplyAsync(() -> model.timedChat("Extract the data of the garage estimate")))
+                    .mapToObj(i -> CompletableFuture.supplyAsync(() -> model.timedChat("Extract the data of the garage estimate"), executor))
                     .toList();
             List<Call> done = calls.stream().map(CompletableFuture::join).toList();
             long totalMillis = Duration.ofNanos(System.nanoTime() - start).toMillis();
