@@ -99,7 +99,8 @@ class DamageAgentHealthTest {
     void ac2ADescriptionWithoutHealthTermIsSentUnchanged() {
         agent.assess("Hail damaged the roof and the hood.", List.of(ImageContent.from(PHOTO, "image/png")));
 
-        String prompt = model.requests().getFirst().messages().toString();
+        String prompt = model.requests().getFirst().messages().stream()
+                .filter(dev.langchain4j.data.message.UserMessage.class::isInstance).toList().toString();
         assertThat(prompt).contains("Hail damaged the roof and the hood.").doesNotContain("[redacted]");
     }
 
