@@ -80,7 +80,14 @@ final class ComposeStack {
      * Stops one container of the stack, for example {@code acme-crm}.
      */
     static void stop(String service) {
-        compose(shortTimeout(), Map.of(), "stop", service);
+        stop(service, ComposeStack::run);
+    }
+
+    /**
+     * Same as {@link #stop(String)}, with the given runner.
+     */
+    static void stop(String service, Runner runner) {
+        runner.run(shortTimeout(), Map.of(), composeCommand("stop", service), ProcessBuilder.Redirect.INHERIT);
     }
 
     /**
