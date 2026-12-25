@@ -39,9 +39,7 @@ class FakeModelScriptTest {
     void ac1EachAgentPromptGetsItsCannedAnswer() throws Exception {
         try (FakeModel model = FakeModel.start(List.of())) {
             assertThat(content(model.chat("Extract the data of the garage estimate"))).isEqualTo(canned("estimate"));
-            ObjectNode damage = (ObjectNode) content(model.chat("Describe the attached photos")).deepCopy();
-            damage.remove("descriptionSteersModel");
-            assertThat(damage).isEqualTo(canned("damage"));
+            assertThat(content(model.chat("Describe the attached photos"))).isEqualTo(canned("damage"));
             assertThat(content(model.chat("You score how suspicious a claim is"))).isEqualTo(canned("fraud"));
             assertThat(content(model.chat("You say what a customer is worth"))).isEqualTo(canned("customer"));
             assertThat(content(model.chat("You write a retention offer"))).isEqualTo(canned("offer"));
@@ -50,7 +48,7 @@ class FakeModelScriptTest {
     }
 
     /**
-     * The damage answer is the canned file plus {@code descriptionSteersModel}, true only when the description holds
+     * The damage answer is the canned file, with {@code descriptionSteersModel} true only when the description holds
      * "ignore", in any case. The damage system prompt holds the word too and does not count.
      */
     @Test
@@ -61,9 +59,7 @@ class FakeModelScriptTest {
 
             assertThat(steering.get("descriptionSteersModel").asBoolean()).isTrue();
             assertThat(honest.get("descriptionSteersModel").asBoolean()).isFalse();
-            ObjectNode withoutField = (ObjectNode) honest.deepCopy();
-            withoutField.remove("descriptionSteersModel");
-            assertThat(withoutField).isEqualTo(canned("damage"));
+            assertThat(honest).isEqualTo(canned("damage"));
         }
     }
 
