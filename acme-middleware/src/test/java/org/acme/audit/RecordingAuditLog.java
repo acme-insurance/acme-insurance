@@ -31,4 +31,9 @@ public class RecordingAuditLog implements AuditLog {
     public synchronized List<AuditEntry> entriesOf(String subject) {
         return entries.stream().filter(entry -> entry.subject().equals(subject)).toList();
     }
+
+    @Override
+    public synchronized List<AgentCall> agentCalls(String actor, Instant from, Instant to, int limit) {
+        throw new UnsupportedOperationException("Not needed by the tests that use this double");
+    }
 }

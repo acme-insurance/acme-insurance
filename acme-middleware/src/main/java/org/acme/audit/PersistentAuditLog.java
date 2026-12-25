@@ -43,6 +43,12 @@ public class PersistentAuditLog implements AuditLog {
                 .toList();
     }
 
+    @Override
+    @Transactional
+    public List<AgentCall> agentCalls(String actor, Instant from, Instant to, int limit) {
+        throw new UnsupportedOperationException("Not implemented yet");
+    }
+
     private static void requireText(String value, String name) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(name + " must not be blank");
