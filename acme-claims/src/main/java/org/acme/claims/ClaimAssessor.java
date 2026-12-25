@@ -337,7 +337,15 @@ public class ClaimAssessor {
      * transient, so the claim is never assessed again.
      */
     private void checkBudget(UUID claimId, String step) throws StepFailure {
-        long spent = run(step, () -> usage.tokensOf(claimId.toString()));
+        long spent;
+        try {
+            spent = usage.tokensOf(claimId.toString());
+        } catch (RuntimeException e) {
+            LOG.warnf("Claim %s token usage could not be read before step %s: %s (root cause %s)", claimId, step,
+                    e.getClass().getName(), rootCause(e).getClass().getName());
+            throw new StepFailure(step, AssessmentSteps.TOKEN_USAGE_UNREADABLE_REASON,
+                    AssessmentRetry.isTransient(e));
+        }
         if (spent >= budget.tokenBudget()) {
             throw new StepFailure(step, AssessmentSteps.TOKEN_BUDGET_REASON);
         }
