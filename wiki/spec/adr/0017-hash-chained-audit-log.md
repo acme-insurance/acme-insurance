@@ -1,6 +1,6 @@
 # 17. A hash-chained audit log
 
-Status: proposed
+Status: accepted
 
 ## Context
 

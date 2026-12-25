@@ -1,6 +1,6 @@
 # 14. Agent calls through shared middleware
 
-Status: proposed
+Status: accepted
 
 ## Context
 

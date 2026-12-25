@@ -1,6 +1,6 @@
 # 15. Resumable assessments
 
-Status: proposed
+Status: accepted
 
 ## Context
 

@@ -1,6 +1,6 @@
 # 16. Traces and metrics with OpenTelemetry
 
-Status: proposed
+Status: accepted
 
 ## Context
 
