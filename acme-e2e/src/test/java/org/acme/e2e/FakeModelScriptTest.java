@@ -15,6 +15,10 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -30,6 +34,7 @@ class FakeModelScriptTest {
     private static final Path SCRIPT = ROOT.resolve("demo").resolve("fake-model.java");
     private static final Path CANNED = Path.of("src", "test", "resources", "canned");
     private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final String EXECUTOR_THREAD = "fake-model-test-";
     private static final HttpClient CLIENT = HttpClient.newHttpClient();
 
     /**
@@ -82,17 +87,21 @@ class FakeModelScriptTest {
      */
     @Test
     void ac4TheDelayAppliesToEachRequestAndRequestsOverlap() throws Exception {
+        ExecutorService executor = executor(2);
         try (FakeModel model = FakeModel.start(List.of("-Dfake.model.delay=PT1S"))) {
             long start = System.nanoTime();
-            CompletableFuture<Long> first = CompletableFuture.supplyAsync(() -> model.timedChat("Extract the data of the garage estimate"));
-            CompletableFuture<Long> second = CompletableFuture.supplyAsync(() -> model.timedChat("Extract the data of the garage estimate"));
-            long firstMillis = first.join();
-            long secondMillis = second.join();
+            CompletableFuture<Call> first = CompletableFuture.supplyAsync(() -> model.timedChat("Extract the data of the garage estimate"), executor);
+            CompletableFuture<Call> second = CompletableFuture.supplyAsync(() -> model.timedChat("Extract the data of the garage estimate"), executor);
+            Call firstCall = first.join();
+            Call secondCall = second.join();
             long totalMillis = Duration.ofNanos(System.nanoTime() - start).toMillis();
 
-            assertThat(firstMillis).isGreaterThanOrEqualTo(1000);
-            assertThat(secondMillis).isGreaterThanOrEqualTo(1000);
+            assertThat(firstCall.millis()).isGreaterThanOrEqualTo(1000);
+            assertThat(secondCall.millis()).isGreaterThanOrEqualTo(1000);
             assertThat(totalMillis).isLessThan(2000);
+            assertThat(List.of(firstCall.thread(), secondCall.thread())).allMatch(t -> t.startsWith(EXECUTOR_THREAD));
+        } finally {
+            executor.shutdownNow();
         }
     }
 
@@ -102,16 +111,30 @@ class FakeModelScriptTest {
      */
     @Test
     void ac5MoreRequestsThanWorkerThreadsStillOverlap() throws Exception {
+        ExecutorService executor = executor(6);
         try (FakeModel model = FakeModel.start(List.of("-Dfake.model.delay=PT1S", "-Dquarkus.thread-pool.max-threads=2"))) {
             long start = System.nanoTime();
-            List<CompletableFuture<Long>> calls = java.util.stream.IntStream.range(0, 6)
-                    .mapToObj(i -> CompletableFuture.supplyAsync(() -> model.timedChat("Extract the data of the garage estimate")))
+            List<CompletableFuture<Call>> calls = java.util.stream.IntStream.range(0, 6)
+                    .mapToObj(i -> CompletableFuture.supplyAsync(() -> model.timedChat("Extract the data of the garage estimate"), executor))
                     .toList();
-            calls.forEach(CompletableFuture::join);
+            List<Call> done = calls.stream().map(CompletableFuture::join).toList();
             long totalMillis = Duration.ofNanos(System.nanoTime() - start).toMillis();
 
             assertThat(totalMillis).isLessThan(2000);
+            assertThat(done).allMatch(c -> c.thread().startsWith(EXECUTOR_THREAD));
+            assertThat(done.stream().map(Call::thread).distinct()).hasSize(6);
+        } finally {
+            executor.shutdownNow();
         }
+    }
+
+    private static ExecutorService executor(int threads) {
+        AtomicInteger counter = new AtomicInteger();
+        ThreadFactory factory = task -> new Thread(task, EXECUTOR_THREAD + counter.incrementAndGet());
+        return Executors.newFixedThreadPool(threads, factory);
+    }
+
+    private record Call(long millis, String thread) {
     }
 
     private static JsonNode canned(String name) throws IOException {
@@ -188,14 +211,14 @@ class FakeModelScriptTest {
             return post(MAPPER.writeValueAsString(body));
         }
 
-        long timedChat(String prompt) {
+        Call timedChat(String prompt) {
             long start = System.nanoTime();
             try {
                 assertThat(chat(prompt).statusCode()).isEqualTo(200);
             } catch (Exception e) {
                 throw new IllegalStateException(e);
             }
-            return Duration.ofNanos(System.nanoTime() - start).toMillis();
+            return new Call(Duration.ofNanos(System.nanoTime() - start).toMillis(), Thread.currentThread().getName());
         }
 
         private HttpResponse<String> post(String json) throws Exception {
