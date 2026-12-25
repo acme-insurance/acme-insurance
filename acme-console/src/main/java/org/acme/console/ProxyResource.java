@@ -2,6 +2,7 @@ package org.acme.console;
 
 import io.quarkus.rest.client.reactive.QuarkusRestClientBuilder;
 import io.quarkus.logging.Log;
+import org.jboss.resteasy.reactive.client.api.QuarkusRestClientProperties;
 import io.smallrye.common.annotation.RunOnVirtualThread;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.ws.rs.DELETE;
@@ -39,6 +40,9 @@ public class ProxyResource {
                     .baseUri(upstream.baseUrl(config))
                     .connectTimeout(config.timeout().toMillis(), TimeUnit.MILLISECONDS)
                     .readTimeout(config.timeout().toMillis(), TimeUnit.MILLISECONDS)
+                    // A kept-alive connection stays tied to the address it was opened with, so a restarted application
+                    // at a new address would never be reached while the page keeps calling.
+                    .property(QuarkusRestClientProperties.KEEP_ALIVE_ENABLED, false)
                     .build(UpstreamClient.class));
         }
     }
