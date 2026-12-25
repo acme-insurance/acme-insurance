@@ -79,12 +79,41 @@ class LlmEstimateExtractorTest {
     void extractsMariesEstimate() {
         ExtractedEstimate result = extractor(() -> MARIE).extract(CLAIM, ESTIMATE);
 
-        assertThat(result.garageName()).isEqualTo("Carrosserie Martin");
+        assertThat(result.garageName()).isEqualTo("CARROSSERIE MARTIN - Lyon");
         assertThat(result.vehiclePlate()).isEqualTo("AB-123-CD");
         assertThat(result.currency()).isEqualTo("EUR");
         assertThat(result.total()).isEqualByComparingTo(new BigDecimal("5100.00"));
         assertThat(result.lineItems()).isEqualTo(MARIE.lineItems());
         assertThat(result.consistent()).isTrue();
+    }
+
+    private static EstimateAnswer answerWithGarage(String garage) {
+        EstimateAnswer m = MARIE;
+        return new EstimateAnswer(garage, m.vehiclePlate(), m.currency(), m.total(), m.lineItems());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "CARROSSERIE MARTIN", "Carrosserie Martin", "CARROSSERIE MARTIN - Lyon" })
+    void ac1TheGarageNameIsTheWholeLineOfTheEstimate(String answered) {
+        ExtractedEstimate result = extractor(() -> answerWithGarage(answered)).extract(CLAIM, ESTIMATE);
+
+        assertThat(result.garageName()).isEqualTo("CARROSSERIE MARTIN - Lyon");
+    }
+
+    @Test
+    void ac2TheFirstLineThatHoldsTheNameWinsAndOuterSpacesGo() {
+        String estimate = "  Carrosserie Martin - Lyon  \nCARROSSERIE MARTIN - Paris\nTOTAL: 5,100.00 EUR";
+
+        ExtractedEstimate result = extractor(() -> answerWithGarage(" carrosserie martin ")).extract(CLAIM, estimate);
+
+        assertThat(result.garageName()).isEqualTo("Carrosserie Martin - Lyon");
+    }
+
+    @Test
+    void ac3ANameOnNoLineStaysAsTheModelAnswered() {
+        ExtractedEstimate result = extractor(() -> answerWithGarage("Garage Dupont")).extract(CLAIM, ESTIMATE);
+
+        assertThat(result.garageName()).isEqualTo("Garage Dupont");
     }
 
     @Test
