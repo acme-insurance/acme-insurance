@@ -119,7 +119,7 @@ The script:
 "Why were these hail claims from one garage paid?" The script answers with the totals, then with the reason behind one claim. It reads `GET /claims/decided` with the garage and `incidentType=HAIL`.
 
 ```bash
-demo/regulator.sh "Carrosserie Martin"
+demo/regulator.sh "Carrosserie Martin - Lyon"
 ```
 
 The script prints:
@@ -130,7 +130,7 @@ The script prints:
 
 When the garage has no decided hail claim, the script says so and exits with 1. A wrong number of arguments gives exit code 2.
 
-`RegulatorDemoTest` in `acme-e2e` files three hail claims whose canned estimate names "Carrosserie Martin", approves them, and runs the script (`mvn verify -Pe2e`).
+`RegulatorDemoTest` in `acme-e2e` files three hail claims whose canned estimate names "Carrosserie Martin - Lyon", approves them, and runs the script (`mvn verify -Pe2e`).
 
 ## What the storm cost in tokens (`token-cost.sh`)
 

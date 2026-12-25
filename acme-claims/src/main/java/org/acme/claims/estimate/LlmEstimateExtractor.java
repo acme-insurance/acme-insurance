@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -69,7 +70,7 @@ public class LlmEstimateExtractor implements EstimateExtractor {
         try (TokenUsageScope tokens = TokenUsageScope.open()) {
             ExtractedEstimate estimate;
             try {
-                estimate = map(callAgent(estimateText));
+                estimate = map(callAgent(estimateText), estimateText);
             } catch (RuntimeException e) {
                 audit(claimId, estimateText, AssessmentSteps.reason(AssessmentSteps.ESTIMATE), start,
                         tokens.usage());
@@ -106,7 +107,7 @@ public class LlmEstimateExtractor implements EstimateExtractor {
         }
     }
 
-    private static ExtractedEstimate map(EstimateAnswer answer) {
+    private static ExtractedEstimate map(EstimateAnswer answer, String estimateText) {
         if (answer == null || answer.lineItems() == null) {
             throw new IllegalArgumentException("The answer or its line items are missing");
         }
@@ -124,9 +125,20 @@ public class LlmEstimateExtractor implements EstimateExtractor {
             throw new IllegalArgumentException("total is missing");
         }
         boolean consistent = answer.total().subtract(sum).abs().compareTo(TOLERANCE) <= 0;
-        return new ExtractedEstimate(text(answer.garageName(), "garageName"),
+        return new ExtractedEstimate(garageName(text(answer.garageName(), "garageName"), estimateText),
                 text(answer.vehiclePlate(), "vehiclePlate"), lineItems, answer.total(),
                 text(answer.currency(), "currency"), consistent);
+    }
+
+    /**
+     * The first line of the estimate that holds the answered name, ignoring case and outer spaces, without its outer
+     * spaces. The model answer when no line holds it. The town on that line keeps two garages of one name apart.
+     */
+    private static String garageName(String answered, String estimateText) {
+        String wanted = answered.strip().toLowerCase(Locale.ROOT);
+        return estimateText.lines().map(String::strip)
+                .filter(line -> line.toLowerCase(Locale.ROOT).contains(wanted))
+                .findFirst().orElse(answered);
     }
 
     private static String text(String value, String field) {
