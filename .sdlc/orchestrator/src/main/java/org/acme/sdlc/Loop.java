@@ -4,6 +4,7 @@ import org.acme.sdlc.Pipeline.Decision;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.TreeSet;
@@ -63,7 +64,8 @@ final class Loop {
 
     /**
      * plan gives every item's decision as GitHub reports it now; run runs one stage and returns its result.
-     * A stage that ends without changing its item's labels or counters is not run again: it would loop forever.
+     * A stage that ends without changing its item's labels or counters is not run again before another stage has run
+     * on the item: it would loop forever.
      * Up to parallelism stages run at once, never two on the same item; the loop plans again each time one ends.
      * plan is only called from the calling thread, run from other threads when parallelism is above one.
      */
@@ -71,7 +73,8 @@ final class Loop {
         if (parallelism < 1) {
             throw new IllegalArgumentException("parallelism must be at least 1, was " + parallelism);
         }
-        var tried = new HashSet<String>();
+        // The last run of each item: an item that another stage moved back to an earlier state runs again.
+        var lastRun = new HashMap<Integer, String>();
         var ran = new ArrayList<Ran>();
         var running = new HashSet<Integer>();
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -79,7 +82,8 @@ final class Loop {
             while (true) {
                 var decisions = plan.get();
                 var next = decisions.stream()
-                        .filter(d -> d.stage() != null && !tried.contains(key(d)) && !running.contains(d.item().number()))
+                        .filter(d -> d.stage() != null && !key(d).equals(lastRun.get(d.item().number()))
+                                && !running.contains(d.item().number()))
                         .sorted(Pipeline.ORDER).limit(parallelism - running.size()).toList();
                 if (next.isEmpty() && running.isEmpty()) {
                     var pending = decisions.stream().filter(d -> !d.finished())
@@ -90,7 +94,7 @@ final class Loop {
                     return new Report(ran, pending);
                 }
                 for (var decision : next) {
-                    tried.add(key(decision));
+                    lastRun.put(decision.item().number(), key(decision));
                     running.add(decision.item().number());
                     done.submit(() -> new Ran(decision, result(run, decision)));
                 }

@@ -67,6 +67,24 @@ class LoopTest {
                 .contains("implement ran without changing its state");
     }
 
+    /** The maintainer approves the proposal while the loop runs, and applying it sends the issue back to triage. */
+    @Test
+    void anItemThatComesBackToAnEarlierStateAfterAnotherStageRunsAgain() {
+        var triage = new Pipeline.Decision(issue(3, "sdlc:needs-triage"), "triage", "admitted by a maintainer");
+        var apply = new Pipeline.Decision(issue(3, "sdlc:proposal-pending"), "apply-proposal", "approved");
+        var ready = new Pipeline.Decision(issue(3, "sdlc:ready"), null, "waiting for #4 to be done");
+        var steps = List.of(triage, apply, triage, ready);
+
+        var report = Loop.drain(() -> List.of(steps.get(runs.size())), d -> {
+            runs.add(d.stage());
+            return "done";
+        });
+
+        assertThat(runs).containsExactly("triage", "apply-proposal", "triage");
+        assertThat(report.pending()).singleElement().extracting(Loop.Pending::task).asString()
+                .isEqualTo("none: waiting for #4 to be done");
+    }
+
     @Test
     void aFailingRunIsReportedAndNotRetried() {
         items.put(3, issue(3, "sdlc:ready"));
