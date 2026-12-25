@@ -1,9 +1,11 @@
 package org.acme.claims.replay;
 
+import java.util.UUID;
 import java.util.function.Function;
 
 import io.quarkiverse.langchain4j.testing.evaluation.Parameters;
 import org.acme.claims.fraud.FraudAssessment;
+import org.acme.claims.fraud.FraudCase;
 import org.acme.claims.fraud.FraudScorer;
 
 /**
@@ -28,6 +30,6 @@ public class FraudReplay {
      * @return the function from a sample's parameters to the new assessment
      */
     public Function<Parameters, FraudAssessment> function() {
-        throw new UnsupportedOperationException();
+        return parameters -> scorer.score(parameters.get(1, UUID.class), parameters.get(0, FraudCase.class));
     }
 }

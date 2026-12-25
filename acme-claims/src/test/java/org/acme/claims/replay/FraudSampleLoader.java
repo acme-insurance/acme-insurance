@@ -1,15 +1,27 @@
 package org.acme.claims.replay;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
+import io.quarkiverse.langchain4j.testing.evaluation.EvaluationSample;
+import io.quarkiverse.langchain4j.testing.evaluation.Parameters;
+import io.quarkiverse.langchain4j.testing.evaluation.SampleLoadException;
 import io.quarkiverse.langchain4j.testing.evaluation.SampleLoader;
 import io.quarkiverse.langchain4j.testing.evaluation.Samples;
 import org.acme.claims.fraud.FraudAssessment;
+import org.acme.claims.fraud.FraudCase;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Turns an export of {@code GET /audit/agent-calls?actor=FraudAgent} into samples.
  */
 public class FraudSampleLoader implements SampleLoader<FraudAssessment> {
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
 
     /**
      * The samples of an export and the number of entries that could not be read.
@@ -27,16 +39,46 @@ public class FraudSampleLoader implements SampleLoader<FraudAssessment> {
      * @return the samples and the skipped count
      */
     public Export read(Path file) {
-        throw new UnsupportedOperationException();
+        JsonNode entries;
+        try {
+            entries = MAPPER.readTree(file.toFile());
+        } catch (JacksonException e) {
+            throw new SampleLoadException("The export is not valid JSON: " + file, e);
+        }
+        if (!entries.isArray()) {
+            throw new SampleLoadException("The export must be a JSON array: " + file);
+        }
+        List<EvaluationSample<FraudAssessment>> samples = new ArrayList<>();
+        int skipped = 0;
+        for (JsonNode entry : entries) {
+            try {
+                samples.add(sample(entry));
+            } catch (JacksonException | IllegalArgumentException | NullPointerException e) {
+                skipped++;
+            }
+        }
+        return new Export(new Samples<>(samples), skipped);
+    }
+
+    private static EvaluationSample<FraudAssessment> sample(JsonNode entry) {
+        UUID claimId = UUID.fromString(entry.path("subject").asString());
+        JsonNode details = entry.path("details");
+        FraudCase input = MAPPER.treeToValue(details.path("input"), FraudCase.class);
+        FraudAssessment output = MAPPER.treeToValue(details.path("output"), FraudAssessment.class);
+        if (input == null || output == null || output.level() == null) {
+            throw new IllegalArgumentException("Input or output missing");
+        }
+        return EvaluationSample.<FraudAssessment> builder().withName(claimId.toString())
+                .withParameters(Parameters.of(input, claimId)).withExpectedOutput(output).build();
     }
 
     @Override
     public boolean supports(String source) {
-        throw new UnsupportedOperationException();
+        return source.endsWith(".json");
     }
 
     @Override
     public Samples<FraudAssessment> load(String source, Class<FraudAssessment> type) {
-        throw new UnsupportedOperationException();
+        return read(Path.of(source)).samples();
     }
 }
