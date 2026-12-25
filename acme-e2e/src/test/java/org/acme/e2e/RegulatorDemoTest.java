@@ -29,13 +29,13 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Runs {@code demo/regulator.sh} on the Compose stack, with the fake model server. Three hail claims, whose canned
- * estimate names "Carrosserie Martin", are filed and approved in {@code @BeforeAll}. Each test then runs the script.
+ * estimate names "Carrosserie Martin - Lyon", are filed and approved in {@code @BeforeAll}. Each test then runs the script.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class RegulatorDemoTest {
 
     private static final String CLAIMS = "http://localhost:8080";
-    private static final String GARAGE = "Carrosserie Martin";
+    private static final String GARAGE = "Carrosserie Martin - Lyon";
     private static final String RATIONALE = "The repair estimate is fair.";
     private static final int CLAIM_COUNT = 3;
     private static final BigDecimal AMOUNT = new BigDecimal("4800.00");

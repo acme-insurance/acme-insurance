@@ -23,6 +23,7 @@ final class ComposeStack {
     static final Duration UP_TIMEOUT = Duration.ofMinutes(10);
     static final Duration SHORT_TIMEOUT = Duration.ofMinutes(2);
     static final String TIMEOUT_PROPERTY = "acme.e2e.compose.timeout";
+    private static final String FAKE_OPENAI_KEY = "fake-key-for-e2e";
 
     /**
      * Runs one command. A test gives its own to record the timeout instead of starting a process.
@@ -58,7 +59,7 @@ final class ComposeStack {
         // The applications refuse to start without a key. The fake model server ignores its value.
         Map<String, String> environment = new HashMap<>(extraEnvironment);
         environment.put("QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL", openAiBaseUrl);
-        environment.put("OPENAI_API_KEY", "fake-key-for-e2e");
+        environment.put("OPENAI_API_KEY", FAKE_OPENAI_KEY);
         runner.run(upTimeout(), environment, composeCommand("up", "-d", "--build", "--wait"), ProcessBuilder.Redirect.INHERIT);
     }
 
@@ -214,7 +215,7 @@ final class ComposeStack {
     static void upServices(String... services) {
         List<String> arguments = new ArrayList<>(List.of("up", "-d", "--wait"));
         arguments.addAll(List.of(services));
-        compose(upTimeout(), Map.of("OPENAI_API_KEY", "fake-key-for-e2e"), arguments.toArray(String[]::new));
+        compose(upTimeout(), Map.of("OPENAI_API_KEY", FAKE_OPENAI_KEY), arguments.toArray(String[]::new));
     }
 
     /**
@@ -239,7 +240,7 @@ final class ComposeStack {
         Path output = null;
         try {
             output = Files.createTempFile("psql", ".out");
-            run(shortTimeout(), Map.of("OPENAI_API_KEY", "fake-key-for-e2e"),
+            run(shortTimeout(), Map.of("OPENAI_API_KEY", FAKE_OPENAI_KEY),
                     composeCommand("exec", "-T", "postgres", "psql", "-U", "acme", "-d", database, "-tA", "-c", sql),
                     ProcessBuilder.Redirect.to(output.toFile()));
             return Files.readAllLines(output).stream().filter(line -> !line.isBlank()).toList();
