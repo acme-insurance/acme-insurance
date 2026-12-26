@@ -73,6 +73,33 @@ public class ClaimAssessor {
             String rationale, Instant policyCommitTime) {
     }
 
+    private record DamageInput(String description, List<DocumentKey> photos) {
+        static DamageInput of(String description, List<Document> photos) {
+            return new DamageInput(description, photos.stream().map(DocumentKey::of).toList());
+        }
+    }
+
+    private record DocumentKey(String id, String contentType, String contentHash) {
+        static DocumentKey of(Document document) {
+            return new DocumentKey(document.id(), document.contentType(),
+                    java.util.HexFormat.of().formatHex(sha256(document.content())));
+        }
+    }
+
+    private record PolicyKey(org.acme.claims.policy.PolicyType type, LocalDate startDate, LocalDate endDate) {
+    }
+
+    private record CustomerInput(String customerId, List<PolicyKey> policies) {
+    }
+
+    private static byte[] sha256(byte[] content) {
+        try {
+            return java.security.MessageDigest.getInstance("SHA-256").digest(content);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     private record RoutingDetails(ClaimStatus status, List<String> reasons) {
     }
 
@@ -109,12 +136,13 @@ public class ClaimAssessor {
     private final AssessmentRetryConfig retry;
     private final AgentUsageReport usage;
     private final TokenBudgetConfig budget;
+    private final StepAnswers answers;
 
     public ClaimAssessor(DocumentService documents, PolicyService policies, PolicyFreshness freshness, EstimateExtractor extractor,
             DamageAssessor damageAssessor, CoverageChecker coverageChecker, FraudScorer fraudScorer,
             CustomerViewer customerViewer, ClaimRouter router, RoutingConfig routingConfig, DecisionRecorder decisions,
             AuditLog auditLog, ObjectMapper mapper, Clock clock, AssessmentLimitConfig limit,
-            AssessmentRetryConfig retry, AgentUsageReport usage, TokenBudgetConfig budget) {
+            AssessmentRetryConfig retry, AgentUsageReport usage, TokenBudgetConfig budget, StepAnswers answers) {
         this.documents = documents;
         this.policies = policies;
         this.freshness = freshness;
@@ -133,6 +161,7 @@ public class ClaimAssessor {
         this.retry = retry;
         this.usage = usage;
         this.budget = budget;
+        this.answers = answers;
     }
 
     /**
@@ -200,6 +229,7 @@ public class ClaimAssessor {
             QuarkusTransaction.requiringNew().run(() -> {
                 finish(claimId, status, json, routing.reasons(), null, null, proposal.estimate().garageName(),
                         proposed.fraudLevel());
+                StoredAnswer.deleteOf(claimId);
                 ClaimEntity.<ClaimEntity>findById(claimId).reserveAmount = proposal.coverage().payableAmount();
                 auditRouting(claimId, status, routing.reasons());
                 if (!routing.toAdjuster()) {
@@ -239,6 +269,7 @@ public class ClaimAssessor {
             }
             finish(claimId, ClaimStatus.ASSESSMENT_FAILED, null, List.of(), failure.step, failure.getMessage(), null,
                     null);
+            StoredAnswer.deleteOf(claimId);
             return false;
         });
         if (retried) {
@@ -310,9 +341,13 @@ public class ClaimAssessor {
             throw new StepFailure(AssessmentSteps.DAMAGE, "The claim has no photo");
         }
         checkBudget(claim.id(), AssessmentSteps.ESTIMATE);
-        ExtractedEstimate estimate = run(AssessmentSteps.ESTIMATE, () -> extractor.extract(claim.id(), estimates.getFirst().text()));
+        ExtractedEstimate estimate = run(AssessmentSteps.ESTIMATE, () -> answers.reuseOrRun(claim.id(),
+                AssessmentSteps.ESTIMATE, estimates.getFirst().text(), ExtractedEstimate.class,
+                () -> extractor.extract(claim.id(), estimates.getFirst().text())));
         checkBudget(claim.id(), AssessmentSteps.DAMAGE);
-        DamageAssessment damage = run(AssessmentSteps.DAMAGE, () -> damageAssessor.assess(claim.id(), claim.description(), photos));
+        DamageAssessment damage = run(AssessmentSteps.DAMAGE, () -> answers.reuseOrRun(claim.id(),
+                AssessmentSteps.DAMAGE, DamageInput.of(claim.description(), photos), DamageAssessment.class,
+                () -> damageAssessor.assess(claim.id(), claim.description(), photos)));
         Policy policy = policies.findPolicy(claim.policyNumber())
                 .orElseThrow(() -> new StepFailure(AssessmentSteps.COVERAGE, "Unknown policy: " + claim.policyNumber()));
         CoverageResult coverage = run(AssessmentSteps.COVERAGE, () -> coverageChecker.check(policy, claim.incidentDate(),
@@ -329,14 +364,23 @@ public class ClaimAssessor {
         FraudCase fraudCase = FraudCaseBuilder.build(claim.incidentType(), claim.incidentDate(), policy, damage,
                 estimate, previousClaims, suspiciousAtGarage);
         checkBudget(claim.id(), AssessmentSteps.FRAUD);
-        FraudAssessment fraud = run(AssessmentSteps.FRAUD, () -> fraudScorer.score(claim.id(), fraudCase));
+        FraudAssessment fraud = run(AssessmentSteps.FRAUD, () -> answers.reuseOrRun(claim.id(),
+                AssessmentSteps.FRAUD, fraudCase, FraudAssessment.class, () -> fraudScorer.score(claim.id(), fraudCase)));
         checkBudget(claim.id(), AssessmentSteps.CUSTOMER);
-        CustomerView customer = run(AssessmentSteps.CUSTOMER, () -> customerViewer.describe(claim.id(), policy.customerId()))
+        CustomerView customer = run(AssessmentSteps.CUSTOMER, () -> customer(claim.id(), policy.customerId()))
                 .orElseThrow(() -> new StepFailure(AssessmentSteps.CUSTOMER, AssessmentSteps.reason(AssessmentSteps.CUSTOMER)));
         ProposalResponse response = new ProposalResponse(AssessmentSteps.toStep(estimate), AssessmentSteps.toStep(damage),
                 new CoverageStep(coverage.covered(), coverage.payableAmount(), coverage.deductible(),
                         coverage.rationale()), AssessmentSteps.toStep(fraud), AssessmentSteps.toStep(customer));
         return new Proposed(response, fraud.level());
+    }
+
+    private Optional<CustomerView> customer(UUID claimId, String customerId) {
+        List<PolicyKey> held = policies.policiesOf(customerId).stream()
+                .map(p -> new PolicyKey(p.type(), p.startDate(), p.endDate())).toList();
+        return Optional.ofNullable(answers.reuseOrRun(claimId, AssessmentSteps.CUSTOMER,
+                new CustomerInput(customerId, held), CustomerView.class,
+                () -> customerViewer.describe(claimId, customerId).orElse(null)));
     }
 
     /**

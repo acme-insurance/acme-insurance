@@ -48,9 +48,10 @@ public class FailingStartAssessor extends ClaimAssessor {
             DamageAssessor damageAssessor, CoverageChecker coverageChecker, FraudScorer fraudScorer,
             CustomerViewer customerViewer, ClaimRouter router, RoutingConfig routingConfig, DecisionRecorder decisions,
             AuditLog auditLog, ObjectMapper mapper, Clock clock, AssessmentLimitConfig limit,
-            AssessmentRetryConfig retry, AgentUsageReport usage, TokenBudgetConfig budget) {
+            AssessmentRetryConfig retry, AgentUsageReport usage, TokenBudgetConfig budget,
+            org.acme.claims.StepAnswers answers) {
         super(documents, policies, freshness, extractor, damageAssessor, coverageChecker, fraudScorer, customerViewer, router,
-                routingConfig, decisions, auditLog, mapper, clock, limit, retry, usage, budget);
+                routingConfig, decisions, auditLog, mapper, clock, limit, retry, usage, budget, answers);
     }
 
     /**

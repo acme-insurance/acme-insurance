@@ -10,6 +10,7 @@ import org.acme.api.claims.IncidentType;
 import org.acme.claims.ClaimAssessor;
 import org.acme.claims.ClaimEntity;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -42,6 +43,7 @@ class StoredAnswersPolicyChangeTest {
     @Inject
     StubPolicyService policies;
 
+    @BeforeEach
     @AfterEach
     void reset() {
         estimates.reset();

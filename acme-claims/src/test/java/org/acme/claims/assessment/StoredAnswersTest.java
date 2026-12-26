@@ -150,7 +150,7 @@ class StoredAnswersTest {
         assertThat(calls("Extract the data of the garage estimate")).isEqualTo(1);
         assertThat(calls("attached photos")).isEqualTo(1);
         assertThat(calls("score how suspicious")).isEqualTo(2);
-        assertThat(done.proposalJson).contains("Carrosserie Martin").contains("Many small round dents");
+        assertThat(done.proposalJson).contains("CARROSSERIE MARTIN").contains("Many small round dents");
     }
 
     @Test
