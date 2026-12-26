@@ -29,17 +29,19 @@ class ConsumerGroupOffsetTest {
 
     @Test
     void ac1_groupAcmeCrmCommitsOffsetsOnTheApprovedAndRejectedTopics() {
+        String approvedCustomer = "C-" + UUID.randomUUID();
+        String rejectedCustomer = "C-" + UUID.randomUUID();
         publish("claim-approved", """
-                {"claimId":"%s","policyNumber":"P-1","customerId":"C-8001","amount":4800,"currency":"EUR",
-                "approvedAt":"2026-12-01T10:15:30Z"}""".formatted(UUID.randomUUID()));
+                {"claimId":"%s","policyNumber":"P-1","customerId":"%s","amount":4800,"currency":"EUR",
+                "approvedAt":"2026-12-01T10:15:30Z"}""".formatted(UUID.randomUUID(), approvedCustomer));
         publish("claim-rejected", """
-                {"claimId":"%s","policyNumber":"P-1","customerId":"C-8002","rejectedAt":"2026-12-01T10:15:30Z"}"""
-                .formatted(UUID.randomUUID()));
+                {"claimId":"%s","policyNumber":"P-1","customerId":"%s","rejectedAt":"2026-12-01T10:15:30Z"}"""
+                .formatted(UUID.randomUUID(), rejectedCustomer));
 
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> {
-            assertThat(QuarkusTransaction.requiringNew().call(() -> InteractionEntity.listByCustomerId("C-8001")))
+            assertThat(QuarkusTransaction.requiringNew().call(() -> InteractionEntity.listByCustomerId(approvedCustomer)))
                     .hasSize(1);
-            assertThat(QuarkusTransaction.requiringNew().call(() -> InteractionEntity.listByCustomerId("C-8002")))
+            assertThat(QuarkusTransaction.requiringNew().call(() -> InteractionEntity.listByCustomerId(rejectedCustomer)))
                     .hasSize(1);
             Map<TopicPartition, OffsetAndMetadata> committed = committedOffsets();
             assertThat(committed).anySatisfy((tp, offset) -> {
