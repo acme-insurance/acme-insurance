@@ -41,6 +41,14 @@ public class TableProgress extends PanacheEntity {
      * @param tsMs      the commit time of the change, in epoch milliseconds
      */
     public static void advance(String tableName, long lsn, long tsMs) {
-        throw new UnsupportedOperationException();
+        Optional<TableProgress> existing = findByTable(tableName);
+        if (existing.isPresent() && existing.get().sourceLsn >= lsn) {
+            return;
+        }
+        TableProgress progress = existing.orElseGet(TableProgress::new);
+        progress.tableName = tableName;
+        progress.sourceLsn = lsn;
+        progress.sourceTsMs = tsMs;
+        progress.persist();
     }
 }
