@@ -6,6 +6,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
 
 import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.guardrail.config.OutputGuardrailsConfig;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
@@ -84,7 +85,10 @@ class ValidatedAnswerGuardrailTest {
 
         assertThat(offer).isEqualTo(new Offer("Fixed", 10));
         assertThat(model.requests).hasSize(2);
-        assertThat(model.requests.get(1).messages().toString()).contains("text");
+        List<ChatMessage> messages = model.requests.get(1).messages();
+        String lastMessage = ((dev.langchain4j.data.message.UserMessage) messages.get(messages.size() - 1))
+                .singleText();
+        assertThat(lastMessage).contains("These fields are invalid: text.").doesNotContain("price");
     }
 
     @Test
