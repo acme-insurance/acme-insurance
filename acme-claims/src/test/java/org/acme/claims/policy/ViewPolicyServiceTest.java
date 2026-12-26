@@ -4,10 +4,13 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -115,6 +118,15 @@ class ViewPolicyServiceTest {
                 new Coverage("THIRD_PARTY", LocalDate.of(2024, 5, 1)));
     }
 
+    private static final List<String> seededOfType = new ArrayList<>();
+
+    @AfterEach
+    void deleteSeededPolicies() {
+        List<String> numbers = List.copyOf(seededOfType);
+        seededOfType.clear();
+        QuarkusTransaction.requiringNew().run(() -> numbers.forEach(number -> PolicyRow.delete("number", number)));
+    }
+
     private static String seedPolicyOfType(String suffix, String type) {
         String customerId = "C-" + suffix;
         String number = "BAD-" + suffix;
@@ -131,6 +143,7 @@ class ViewPolicyServiceTest {
             policy.sourceLsn = 1;
             policy.persist();
         });
+        seededOfType.add(number);
         return number;
     }
 
