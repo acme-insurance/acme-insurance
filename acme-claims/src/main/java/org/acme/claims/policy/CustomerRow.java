@@ -49,6 +49,7 @@ public class CustomerRow extends PanacheEntity {
      * @param record the change event
      */
     public static void apply(CustomerRecord record) {
+        TableProgress.advance("customer", record.sourceLsn(), record.sourceTsMs());
         Optional<CustomerRow> existing = findByCustomerId(record.id());
         if (existing.isPresent() && existing.get().sourceLsn >= record.sourceLsn()) {
             return;

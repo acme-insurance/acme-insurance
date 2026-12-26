@@ -62,6 +62,7 @@ public class CoverageRow extends PanacheEntity {
      * @param record the change event
      */
     public static void apply(CoverageRecord record) {
+        TableProgress.advance("coverage", record.sourceLsn(), record.sourceTsMs());
         Optional<CoverageRow> existing = findByKey(record.policyNumber(), record.name());
         if (existing.isPresent() && existing.get().sourceLsn >= record.sourceLsn()) {
             return;
