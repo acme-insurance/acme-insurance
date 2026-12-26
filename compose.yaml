@@ -46,6 +46,9 @@ services:
   # Captures the Policy database into Kafka (ADR 0013). The same file is used by PolicyTopicTest.
   debezium:
     image: quay.io/debezium/server:3.2.0.Final
+    environment:
+      DEBEZIUM_SOURCE_DATABASE_USER: acme
+      DEBEZIUM_SOURCE_DATABASE_PASSWORD: acme
     volumes:
       - ./debezium/application.properties:/debezium/config/application.properties:ro
       - debezium-data:/debezium/data
