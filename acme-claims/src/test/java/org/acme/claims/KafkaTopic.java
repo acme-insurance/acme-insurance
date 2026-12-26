@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 /**
  * Reads a Kafka topic from the beginning, on the broker of the Dev Services. Test helper.
@@ -32,6 +33,18 @@ public final class KafkaTopic {
      * @return the records with that key, empty when there are none
      */
     public static List<ConsumerRecord<String, String>> recordsWithKey(String topic, String key) {
+        return records(topic, record -> key.equals(record.key()));
+    }
+
+    /**
+     * Reads what the topic holds now, like {@link #recordsWithKey}, and keeps the records that match.
+     *
+     * @param topic   the topic name
+     * @param matches tells which records to return
+     * @return the matching records, empty when there are none
+     */
+    public static List<ConsumerRecord<String, String>> records(String topic,
+            Predicate<ConsumerRecord<String, String>> matches) {
         Map<String, Object> config = Map.of(
                 ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
                 ConfigProvider.getConfig().getValue("kafka.bootstrap.servers", String.class),
@@ -56,7 +69,7 @@ public final class KafkaTopic {
                 }
                 for (ConsumerRecord<String, String> record : consumer.poll(Duration.ofMillis(100))) {
                     long end = ends.get(new TopicPartition(topic, record.partition()));
-                    if (key.equals(record.key()) && record.offset() < end) {
+                    if (record.offset() < end && matches.test(record)) {
                         found.add(record);
                     }
                 }
