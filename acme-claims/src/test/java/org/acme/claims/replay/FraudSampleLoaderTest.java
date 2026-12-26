@@ -67,4 +67,26 @@ class FraudSampleLoaderTest {
         assertThat(loader.supports(file.toString())).isTrue();
         assertThat(loader.load(file.toString(), FraudAssessment.class)).hasSize(1);
     }
+
+    @Test
+    void ac1CountsAnEntryWhoseOutputIsATextAsSkipped(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve("export.json");
+        Files.writeString(file, "[" + entry(FIRST, "LOW") + "," + unreadableEntry(BROKEN) + "]");
+
+        FraudSampleLoader.Export export = new FraudSampleLoader().read(file);
+
+        assertThat(export.samples()).hasSize(1);
+        assertThat(export.skipped()).isEqualTo(1);
+    }
+
+    @Test
+    void ac2CountsAnEntryWithoutSubjectAsSkipped(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve("export.json");
+        Files.writeString(file, "[" + entry(FIRST, "LOW").replace("\"subject\":\"" + FIRST + "\",", "") + "]");
+
+        FraudSampleLoader.Export export = new FraudSampleLoader().read(file);
+
+        assertThat(export.samples()).isEmpty();
+        assertThat(export.skipped()).isEqualTo(1);
+    }
 }
