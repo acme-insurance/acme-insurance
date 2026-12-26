@@ -20,6 +20,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * {@link EstimateExtractor} backed by the {@link EstimateAgent} AI Service. The agent bounds the call with its timeout.
+ * The health terms of the estimate are redacted before the model and the audit entry see it.
  * It checks the answer and turns every failure into an {@link EstimateExtractionException}.
  */
 @ApplicationScoped
@@ -67,10 +68,11 @@ public class LlmEstimateExtractor implements EstimateExtractor {
     }
 
     @Override
-    public ExtractedEstimate extract(UUID claimId, String estimateText) {
-        if (estimateText == null || estimateText.isBlank()) {
+    public ExtractedEstimate extract(UUID claimId, String rawText) {
+        if (rawText == null || rawText.isBlank()) {
             throw new EstimateExtractionException("The estimate text is null or blank");
         }
+        String estimateText = redactor.redact(rawText);
         long start = System.nanoTime();
         try (TokenUsageScope tokens = TokenUsageScope.open()) {
             ExtractedEstimate estimate;
