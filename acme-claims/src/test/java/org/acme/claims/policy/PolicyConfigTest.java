@@ -17,4 +17,20 @@ class PolicyConfigTest {
 
         assertThat(config.deadLetterTopic()).isEqualTo("acme.policy.dead-letter");
     }
+
+    @Test
+    void ac3TheSourceDefaultsToTheFake() {
+        PolicyConfig config = new SmallRyeConfigBuilder().withMapping(PolicyConfig.class).build()
+                .getConfigMapping(PolicyConfig.class);
+
+        assertThat(config.source()).isEqualTo(PolicySource.FAKE);
+    }
+
+    @Test
+    void theSourceViewSelectsTheView() {
+        PolicyConfig config = new SmallRyeConfigBuilder().withMapping(PolicyConfig.class)
+                .withDefaultValue("acme.policy.source", "view").build().getConfigMapping(PolicyConfig.class);
+
+        assertThat(config.source()).isEqualTo(PolicySource.VIEW);
+    }
 }
