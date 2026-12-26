@@ -50,7 +50,18 @@ public class ViewPolicyService implements PolicyService {
         List<Coverage> coverages = CoverageRow.listForPolicy(row.number).stream()
                 .sorted(Comparator.comparing((CoverageRow cover) -> cover.since).thenComparing(cover -> cover.name))
                 .map(cover -> new Coverage(cover.name, cover.since)).toList();
-        return new Policy(row.number, row.customerId, PolicyType.valueOf(row.type), row.startDate, row.endDate,
+        return new Policy(row.number, row.customerId, typeOf(row), row.startDate, row.endDate,
                 BigDecimal.valueOf(row.deductible), BigDecimal.valueOf(row.coverLimit), coverages, row.region, null);
+    }
+
+    private static PolicyType typeOf(PolicyRow row) {
+        if (row.type == null) {
+            throw new IllegalStateException("Policy " + row.number + " has no type in the read tables");
+        }
+        try {
+            return PolicyType.valueOf(row.type);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException("Policy " + row.number + " has an unknown type in the read tables", e);
+        }
     }
 }
