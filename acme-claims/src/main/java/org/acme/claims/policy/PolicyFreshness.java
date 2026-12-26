@@ -40,7 +40,8 @@ public class PolicyFreshness {
     }
 
     /**
-     * Reports the freshness of the customer, policy and coverage tables, in this order.
+     * Reports the freshness of the customer, policy and coverage tables, in this order. The position of a table is the
+     * newer of its recorded progress, which a delete moves, and its newest row.
      *
      * @return one entry per table
      */
@@ -48,12 +49,22 @@ public class PolicyFreshness {
     public List<TableFreshness> tables() {
         Instant now = clock.instant();
         return List.of(
-                of("customer", now, CustomerRow.<CustomerRow>find(LAST_CHANGE_FIRST).firstResultOptional()
-                        .map(row -> row.sourceTsMs)),
-                of("policy", now, PolicyRow.<PolicyRow>find(LAST_CHANGE_FIRST).firstResultOptional()
-                        .map(row -> row.sourceTsMs)),
-                of("coverage", now, CoverageRow.<CoverageRow>find(LAST_CHANGE_FIRST).firstResultOptional()
-                        .map(row -> row.sourceTsMs)));
+                of("customer", now, newest("customer", CustomerRow.<CustomerRow>find(LAST_CHANGE_FIRST)
+                        .firstResultOptional().map(row -> new Position(row.sourceLsn, row.sourceTsMs)))),
+                of("policy", now, newest("policy", PolicyRow.<PolicyRow>find(LAST_CHANGE_FIRST)
+                        .firstResultOptional().map(row -> new Position(row.sourceLsn, row.sourceTsMs)))),
+                of("coverage", now, newest("coverage", CoverageRow.<CoverageRow>find(LAST_CHANGE_FIRST)
+                        .firstResultOptional().map(row -> new Position(row.sourceLsn, row.sourceTsMs)))));
+    }
+
+    private record Position(long lsn, long tsMs) {
+    }
+
+    private static Optional<Long> newest(String table, Optional<Position> newestRow) {
+        Optional<Position> progress = TableProgress.findByTable(table)
+                .map(row -> new Position(row.sourceLsn, row.sourceTsMs));
+        return progress.filter(p -> newestRow.isEmpty() || p.lsn() >= newestRow.get().lsn())
+                .or(() -> newestRow).map(Position::tsMs);
     }
 
     private static TableFreshness of(String table, Instant now, Optional<Long> commitMillis) {

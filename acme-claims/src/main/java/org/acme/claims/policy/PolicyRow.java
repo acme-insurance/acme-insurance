@@ -70,6 +70,7 @@ public class PolicyRow extends PanacheEntity {
      * @param record the change event
      */
     public static void apply(PolicyRecord record) {
+        TableProgress.advance("policy", record.sourceLsn(), record.sourceTsMs());
         Optional<PolicyRow> existing = findByNumber(record.number());
         if (existing.isPresent() && existing.get().sourceLsn >= record.sourceLsn()) {
             return;
