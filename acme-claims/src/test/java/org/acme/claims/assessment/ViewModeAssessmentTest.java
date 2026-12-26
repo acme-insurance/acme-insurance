@@ -5,6 +5,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
+import org.acme.api.claims.AuditEntryResponse;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.claims.ClaimCleanup;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +38,8 @@ import static org.awaitility.Awaitility.await;
 class ViewModeAssessmentTest {
 
     private static final long LSN = Long.MAX_VALUE / 2;
+
+    private static final Instant COMMIT = Instant.parse("2026-11-20T08:15:30.123Z");
 
     @Inject
     PolicyService policies;
@@ -79,6 +83,7 @@ class ViewModeAssessmentTest {
             policy.deductible = 300;
             policy.coverLimit = 18000;
             policy.sourceLsn = LSN;
+            policy.sourceTsMs = COMMIT.toEpochMilli();
             policy.persist();
             cover("THIRD_PARTY", LocalDate.of(2024, 5, 1));
             cover("COMPREHENSIVE", LocalDate.of(2026, 10, 30));
@@ -117,5 +122,26 @@ class ViewModeAssessmentTest {
         assertThat(claim.status()).isEqualTo(ClaimStatus.AWAITING_ADJUSTER);
         assertThat(claim.proposal().coverage().covered()).isTrue();
         assertThat(claim.proposal().coverage().payableAmount()).isEqualByComparingTo(new BigDecimal("4800.00"));
+    }
+
+    @Test
+    void ac3TheCoverageAuditEntryHoldsTheCommitTimeOfThePolicy() {
+        seedMarie();
+        Map<String, Object> body = Map.of(
+                "policyNumber", "CAR-2024-0042",
+                "incidentDate", "2026-11-20",
+                "incidentType", "HAIL",
+                "description", "Hail damaged the roof, the hood and the windscreen",
+                "documentIds", List.of("DOC-EST-1001", "DOC-IMG-1001", "DOC-IMG-1002", "DOC-IMG-1003"));
+        UUID id = given().contentType(ContentType.JSON).body(body).when().post("/claims").as(ClaimResponse.class).id();
+        await().atMost(Duration.ofSeconds(15)).pollInterval(Duration.ofMillis(50)).untilAsserted(() ->
+                assertThat(read(id).status()).isNotIn(ClaimStatus.REGISTERED, ClaimStatus.ASSESSING));
+
+        List<AuditEntryResponse> trail = List.of(given().when().get("/claims/{id}/audit", id).then().statusCode(200)
+                .extract().as(AuditEntryResponse[].class));
+
+        AuditEntryResponse coverage = trail.stream().filter(entry -> entry.action().equals("coverage")).findFirst()
+                .orElseThrow();
+        assertThat(coverage.details()).contains("\"policyCommitTime\":\"" + COMMIT + "\"");
     }
 }
