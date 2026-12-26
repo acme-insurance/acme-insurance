@@ -4,6 +4,7 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -27,6 +28,8 @@ class PolicyFreshnessTest {
     @Inject
     PolicyChanges changes;
 
+    // Also before each test: other classes share the database and leave rows and progress behind.
+    @BeforeEach
     @AfterEach
     void clean() {
         QuarkusTransaction.requiringNew().run(() -> {
