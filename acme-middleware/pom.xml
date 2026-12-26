@@ -113,6 +113,9 @@
                             <fileSets>
                                 <fileSet>
                                     <directory>${project.build.testOutputDirectory}</directory>
+                                    <excludes>
+                                        <exclude>org/acme/agentcall/**</exclude>
+                                    </excludes>
                                 </fileSet>
                             </fileSets>
                             <indexDir>${project.build.testOutputDirectory}/META-INF</indexDir>
@@ -140,6 +143,12 @@
                         <goals>
                             <goal>test-jar</goal>
                         </goals>
+                        <configuration>
+                            <excludes>
+                                <!-- Test AI Service and stub model of the module: other modules have their own. -->
+                                <exclude>org/acme/agentcall/**</exclude>
+                            </excludes>
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>

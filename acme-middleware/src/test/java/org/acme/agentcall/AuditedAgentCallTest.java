@@ -118,7 +118,7 @@ class AuditedAgentCallTest {
         agent.repeatWithPhoto(subject, "hello", "photo-bytes");
 
         JsonNode details = onlyEntry(subject);
-        assertThat(details.get("input").get("text").asString()).isEqualTo("hello");
+        assertThat(details.get("input").asString()).isEqualTo("hello");
         assertThat(details.toString()).doesNotContain("photo-bytes").doesNotContain(subject);
         assertThat(model.lastRequest().messages().toString()).doesNotContain(subject);
     }

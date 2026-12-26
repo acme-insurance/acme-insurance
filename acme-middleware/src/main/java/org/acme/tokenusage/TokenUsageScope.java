@@ -14,6 +14,8 @@ public final class TokenUsageScope implements AutoCloseable {
     private final TokenUsageScope previous;
     private Integer inputTokens;
     private Integer outputTokens;
+    private String requestedModel;
+    private String servedModel;
 
     private TokenUsageScope(TokenUsageScope previous) {
         this.previous = previous;
@@ -44,6 +46,25 @@ public final class TokenUsageScope implements AutoCloseable {
         }
     }
 
+    /**
+     * Keeps the model names of one model exchange in the scope open on the current thread. Does nothing without a
+     * scope. The first name kept stays; a {@code null} or blank name is ignored.
+     *
+     * @param requested the model name of the request, may be {@code null}
+     * @param served the model name of the response, may be {@code null}
+     */
+    static void reportModels(String requested, String served) {
+        TokenUsageScope scope = CURRENT.get();
+        if (scope != null) {
+            scope.requestedModel = keep(scope.requestedModel, requested);
+            scope.servedModel = keep(scope.servedModel, served);
+        }
+    }
+
+    private static String keep(String kept, String reported) {
+        return kept != null || reported == null || reported.isBlank() ? kept : reported;
+    }
+
     private static Integer sum(Integer total, Integer reported) {
         if (reported == null) {
             return total;
@@ -58,6 +79,24 @@ public final class TokenUsageScope implements AutoCloseable {
      */
     public TokenUsageDetails usage() {
         return inputTokens == null && outputTokens == null ? null : new TokenUsageDetails(inputTokens, outputTokens);
+    }
+
+    /**
+     * Returns the model name of the first request.
+     *
+     * @return the name, or {@code null} when no request named a model
+     */
+    public String requestedModel() {
+        return requestedModel;
+    }
+
+    /**
+     * Returns the model name of the first response.
+     *
+     * @return the name, or {@code null} when no response named a model
+     */
+    public String servedModel() {
+        return servedModel;
     }
 
     @Override

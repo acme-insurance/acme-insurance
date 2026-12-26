@@ -1,20 +1,168 @@
 package org.acme.agentcall;
 
+import java.lang.annotation.Annotation;
+import java.lang.reflect.Method;
+import java.lang.reflect.Parameter;
+import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Deque;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import org.acme.audit.AuditLog;
+import org.acme.llm.LlmConfig;
+import org.acme.promptversion.PromptVersions;
+import org.acme.tokenusage.TokenUsageDetails;
+import org.acme.tokenusage.TokenUsageScope;
+
+import dev.langchain4j.service.V;
 import jakarta.annotation.Priority;
 import jakarta.interceptor.AroundInvoke;
 import jakarta.interceptor.Interceptor;
 import jakarta.interceptor.InvocationContext;
+import tools.jackson.databind.ObjectMapper;
 
 /**
- * Records the calls of the methods marked {@link AuditedAgentCall}.
+ * Records the calls of the methods marked {@link AuditedAgentCall} (ADR 0014). It runs outside Fault Tolerance, so a
+ * timeout is recorded too. Every failure leaves as an {@link AgentCallException}.
  */
 @AuditedAgentCall
 @Interceptor
 @Priority(Interceptor.Priority.PLATFORM_AFTER)
 public class AuditedAgentCallInterceptor {
 
+    static final String ACTION = "agent-call";
+    static final String FAILED_REASON = "The model call failed or timed out";
+    static final String CALL_FAILED = "The agent call failed";
+    static final String NOT_RECORDED = "The agent call could not be recorded in the audit log";
+
+    private record Failure(String failed) {
+    }
+
+    private record Details(String model, String servedModel, String promptVersion, Object input, Object output,
+            long durationMs, TokenUsageDetails tokenUsage, String traceId) {
+    }
+
+    private final AuditLog auditLog;
+    private final LlmConfig config;
+    private final PromptVersions promptVersions;
+    private final ObjectMapper mapper;
+
+    /**
+     * Creates the interceptor.
+     *
+     * @param auditLog where the calls are recorded
+     * @param config LLM configuration, for the model name when the request does not name one
+     * @param promptVersions computes the prompt version of the agent
+     * @param mapper writes the details of the audit entry
+     */
+    public AuditedAgentCallInterceptor(AuditLog auditLog, LlmConfig config, PromptVersions promptVersions,
+            ObjectMapper mapper) {
+        this.auditLog = auditLog;
+        this.config = config;
+        this.promptVersions = promptVersions;
+        this.mapper = mapper;
+    }
+
+    /**
+     * Calls the agent, records the call and returns the answer.
+     *
+     * @param context the intercepted call
+     * @return the answer of the agent
+     * @throws AgentCallException when the call failed or could not be recorded
+     */
     @AroundInvoke
-    Object around(InvocationContext context) throws Exception {
-        throw new UnsupportedOperationException("Not implemented");
+    Object around(InvocationContext context) {
+        Method method = agentMethod(context.getMethod());
+        Parameter[] parameters = method.getParameters();
+        Object[] arguments = context.getParameters();
+        String subject = subjectOf(method, parameters, arguments);
+        Object input = inputOf(parameters, arguments);
+        long start = System.nanoTime();
+        try (TokenUsageScope tokens = TokenUsageScope.open()) {
+            Object answer;
+            try {
+                answer = context.proceed();
+            } catch (Exception e) {
+                record(method, subject, input, new Failure(FAILED_REASON), start, tokens);
+                throw new AgentCallException(CALL_FAILED, e);
+            }
+            record(method, subject, input, answer, start, tokens);
+            return answer;
+        }
+    }
+
+    /**
+     * Records the call. The exception of a failed write carries no message of the model or of the log.
+     */
+    private void record(Method method, String subject, Object input, Object output, long startNanos,
+            TokenUsageScope tokens) {
+        try {
+            Class<?> agent = method.getDeclaringClass();
+            String model = tokens.requestedModel() != null ? tokens.requestedModel() : config.modelName();
+            long durationMs = Duration.ofNanos(System.nanoTime() - startNanos).toMillis();
+            String details = mapper.writeValueAsString(new Details(model, tokens.servedModel(),
+                    promptVersions.of(agent), input, output, durationMs, tokens.usage(), null));
+            auditLog.record(subject, agent.getSimpleName(), ACTION, details);
+        } catch (RuntimeException e) {
+            throw new AgentCallException(NOT_RECORDED);
+        }
+    }
+
+    /**
+     * Finds the method on the AI Service interface. The call arrives on the generated class, which has no
+     * parameter annotations.
+     */
+    private static Method agentMethod(Method invoked) {
+        Deque<Class<?>> types = new ArrayDeque<>();
+        types.add(invoked.getDeclaringClass());
+        while (!types.isEmpty()) {
+            Class<?> type = types.poll();
+            if (type.isInterface()) {
+                try {
+                    return type.getDeclaredMethod(invoked.getName(), invoked.getParameterTypes());
+                } catch (NoSuchMethodException e) {
+                    // Not declared here: look in the parents.
+                }
+            }
+            types.addAll(Arrays.asList(type.getInterfaces()));
+            if (type.getSuperclass() != null) {
+                types.add(type.getSuperclass());
+            }
+        }
+        return invoked;
+    }
+
+    private static String subjectOf(Method method, Parameter[] parameters, Object[] arguments) {
+        for (int i = 0; i < parameters.length; i++) {
+            if (parameters[i].isAnnotationPresent(AuditSubject.class)) {
+                return arguments[i] == null ? null : arguments[i].toString();
+            }
+        }
+        throw new IllegalStateException(method + " is an audited agent call without an @AuditSubject parameter");
+    }
+
+    /**
+     * The recorded input: the single remaining argument, or all of them by name.
+     */
+    private static Object inputOf(Parameter[] parameters, Object[] arguments) {
+        Map<String, Object> input = new LinkedHashMap<>();
+        for (int i = 0; i < parameters.length; i++) {
+            if (!parameters[i].isAnnotationPresent(AuditSubject.class)
+                    && !parameters[i].isAnnotationPresent(NotAudited.class)) {
+                input.put(nameOf(parameters[i]), arguments[i]);
+            }
+        }
+        return input.size() == 1 ? input.values().iterator().next() : input;
+    }
+
+    private static String nameOf(Parameter parameter) {
+        for (Annotation annotation : parameter.getAnnotations()) {
+            if (annotation instanceof V v) {
+                return v.value();
+            }
+        }
+        return parameter.getName();
     }
 }
