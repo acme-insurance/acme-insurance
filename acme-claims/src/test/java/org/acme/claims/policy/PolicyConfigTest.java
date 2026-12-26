@@ -12,7 +12,8 @@ class PolicyConfigTest {
 
     @Test
     void ac3TheSourceDefaultsToTheFake() {
-        PolicyConfig config = new SmallRyeConfigBuilder().withMapping(PolicyConfig.class).build()
+        PolicyConfig config = new SmallRyeConfigBuilder().withMapping(PolicyConfig.class)
+                .withDefaultValue("acme.policy.dead-letter-topic", "dlt").build()
                 .getConfigMapping(PolicyConfig.class);
 
         assertThat(config.source()).isEqualTo(PolicySource.FAKE);
@@ -21,6 +22,7 @@ class PolicyConfigTest {
     @Test
     void theSourceViewSelectsTheView() {
         PolicyConfig config = new SmallRyeConfigBuilder().withMapping(PolicyConfig.class)
+                .withDefaultValue("acme.policy.dead-letter-topic", "dlt")
                 .withDefaultValue("acme.policy.source", "view").build().getConfigMapping(PolicyConfig.class);
 
         assertThat(config.source()).isEqualTo(PolicySource.VIEW);

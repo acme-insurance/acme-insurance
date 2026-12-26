@@ -10,6 +10,12 @@ import io.smallrye.config.WithDefault;
 public interface PolicyConfig {
 
     /**
+     * The topic that receives a Policy change event that cannot be read or applied. It has no default here: the channels
+     * of the Policy topics read the value set in {@code application.properties}.
+     */
+    String deadLetterTopic();
+
+    /**
      * The implementation behind {@link PolicyService}: {@code fake} or {@code view}.
      */
     @WithDefault("fake")
