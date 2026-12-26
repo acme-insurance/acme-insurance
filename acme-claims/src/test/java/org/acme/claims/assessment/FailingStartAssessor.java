@@ -15,6 +15,7 @@ import org.acme.claims.damage.DamageAssessor;
 import org.acme.claims.documents.DocumentService;
 import org.acme.claims.estimate.EstimateExtractor;
 import org.acme.claims.fraud.FraudScorer;
+import org.acme.claims.policy.PolicyFreshness;
 import org.acme.claims.policy.PolicyService;
 import org.acme.claims.routing.ClaimRouter;
 import org.acme.claims.routing.RoutingConfig;
@@ -43,12 +44,12 @@ public class FailingStartAssessor extends ClaimAssessor {
 
     private volatile UUID failingClaim;
 
-    public FailingStartAssessor(DocumentService documents, PolicyService policies, EstimateExtractor extractor,
+    public FailingStartAssessor(DocumentService documents, PolicyService policies, PolicyFreshness freshness, EstimateExtractor extractor,
             DamageAssessor damageAssessor, CoverageChecker coverageChecker, FraudScorer fraudScorer,
             CustomerViewer customerViewer, ClaimRouter router, RoutingConfig routingConfig, DecisionRecorder decisions,
             AuditLog auditLog, ObjectMapper mapper, Clock clock, AssessmentLimitConfig limit,
             AssessmentRetryConfig retry, AgentUsageReport usage, TokenBudgetConfig budget) {
-        super(documents, policies, extractor, damageAssessor, coverageChecker, fraudScorer, customerViewer, router,
+        super(documents, policies, freshness, extractor, damageAssessor, coverageChecker, fraudScorer, customerViewer, router,
                 routingConfig, decisions, auditLog, mapper, clock, limit, retry, usage, budget);
     }
 

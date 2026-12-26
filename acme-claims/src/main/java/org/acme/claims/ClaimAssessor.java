@@ -1,5 +1,6 @@
 package org.acme.claims;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.OptimisticLockException;
@@ -26,6 +27,7 @@ import org.acme.claims.fraud.FraudCaseBuilder;
 import org.acme.api.claims.FraudLevel;
 import org.acme.claims.fraud.FraudScorer;
 import org.acme.claims.policy.Policy;
+import org.acme.claims.policy.PolicyFreshness;
 import org.acme.claims.policy.PolicyService;
 import org.acme.claims.routing.ClaimRouter;
 import org.acme.claims.routing.RoutingConfig;
@@ -35,10 +37,12 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.Clock;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
 
@@ -64,8 +68,9 @@ public class ClaimAssessor {
     private record Proposed(ProposalResponse response, FraudLevel fraudLevel) {
     }
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private record CoverageDetails(boolean covered, BigDecimal payableAmount, BigDecimal deductible,
-            String rationale) {
+            String rationale, Instant policyCommitTime) {
     }
 
     private record RoutingDetails(ClaimStatus status, List<String> reasons) {
@@ -88,6 +93,7 @@ public class ClaimAssessor {
 
     private final DocumentService documents;
     private final PolicyService policies;
+    private final PolicyFreshness freshness;
     private final EstimateExtractor extractor;
     private final DamageAssessor damageAssessor;
     private final CoverageChecker coverageChecker;
@@ -104,13 +110,14 @@ public class ClaimAssessor {
     private final AgentUsageReport usage;
     private final TokenBudgetConfig budget;
 
-    public ClaimAssessor(DocumentService documents, PolicyService policies, EstimateExtractor extractor,
+    public ClaimAssessor(DocumentService documents, PolicyService policies, PolicyFreshness freshness, EstimateExtractor extractor,
             DamageAssessor damageAssessor, CoverageChecker coverageChecker, FraudScorer fraudScorer,
             CustomerViewer customerViewer, ClaimRouter router, RoutingConfig routingConfig, DecisionRecorder decisions,
             AuditLog auditLog, ObjectMapper mapper, Clock clock, AssessmentLimitConfig limit,
             AssessmentRetryConfig retry, AgentUsageReport usage, TokenBudgetConfig budget) {
         this.documents = documents;
         this.policies = policies;
+        this.freshness = freshness;
         this.extractor = extractor;
         this.damageAssessor = damageAssessor;
         this.coverageChecker = coverageChecker;
@@ -261,10 +268,10 @@ public class ClaimAssessor {
         decisions.record(ClaimEntity.findById(claimId), ClaimOutcome.APPROVED, amount, AUTOMATIC, rationale);
     }
 
-    private void auditCoverage(UUID claimId, CoverageResult coverage) {
+    private void auditCoverage(UUID claimId, CoverageResult coverage, Optional<Instant> commitTime) {
         auditLog.record(claimId.toString(), "CoverageChecker", "coverage", mapper.writeValueAsString(
                 new CoverageDetails(coverage.covered(), coverage.payableAmount(), coverage.deductible(),
-                        coverage.rationale())));
+                        coverage.rationale(), commitTime.orElse(null))));
     }
 
     private Snapshot start(UUID claimId) {
@@ -311,7 +318,7 @@ public class ClaimAssessor {
         CoverageResult coverage = run(AssessmentSteps.COVERAGE, () -> coverageChecker.check(policy, claim.incidentDate(),
                 claim.incidentType(), estimate.total()));
         run(AssessmentSteps.COVERAGE, () -> {
-            auditCoverage(claim.id(), coverage);
+            auditCoverage(claim.id(), coverage, freshness.commitTimeOf(claim.policyNumber()));
             return coverage;
         });
         int previousClaims = run(AssessmentSteps.FRAUD, () -> QuarkusTransaction.requiringNew().call(() ->
