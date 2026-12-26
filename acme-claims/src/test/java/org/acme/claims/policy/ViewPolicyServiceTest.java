@@ -10,6 +10,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * {@link ViewPolicyService} reads Marie's facts from the read tables. Every test uses its own ids.
@@ -102,5 +103,50 @@ class ViewPolicyServiceTest {
 
         assertThat(view.findPolicy(number).orElseThrow().coverages()).containsExactly(
                 new Coverage("THIRD_PARTY", LocalDate.of(2024, 5, 1)));
+    }
+
+    private static String seedPolicyOfType(String suffix, String type) {
+        String customerId = "C-" + suffix;
+        String number = "BAD-" + suffix;
+        QuarkusTransaction.requiringNew().run(() -> {
+            PolicyRow policy = new PolicyRow();
+            policy.number = number;
+            policy.customerId = customerId;
+            policy.type = type;
+            policy.region = "FR-69";
+            policy.startDate = LocalDate.of(2024, 5, 1);
+            policy.endDate = LocalDate.of(2027, 4, 30);
+            policy.deductible = 300;
+            policy.coverLimit = 18000;
+            policy.sourceLsn = 1;
+            policy.persist();
+        });
+        return number;
+    }
+
+    @Test
+    void ac1ANullTypeNamesThePolicyNumber() {
+        String number = seedPolicyOfType(UUID.randomUUID().toString(), null);
+
+        assertThatThrownBy(() -> view.findPolicy(number))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(number);
+    }
+
+    @Test
+    void ac2AnUnknownTypeNamesThePolicyNumber() {
+        String suffix = UUID.randomUUID().toString();
+        String number = seedPolicyOfType(suffix, "SPACESHIP");
+
+        assertThatThrownBy(() -> view.policiesOf("C-" + suffix))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(number);
+    }
+
+    @Test
+    void ac3AValidTypeIsStillReturned() {
+        String number = seedPolicyOfType(UUID.randomUUID().toString(), "HOME");
+
+        assertThat(view.findPolicy(number).orElseThrow().type()).isEqualTo(PolicyType.HOME);
     }
 }
