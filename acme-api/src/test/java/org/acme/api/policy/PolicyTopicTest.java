@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.UUID;
 
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
@@ -42,18 +43,18 @@ import tools.jackson.databind.ObjectMapper;
 class PolicyTopicTest {
 
     private static final Path ROOT = Path.of("..").toAbsolutePath().normalize();
-    private static final String SEED_POLICY = "CAR-2024-0042";
+    static final String SEED_POLICY = "CAR-2024-0042";
 
-    private static Network network;
-    private static PostgreSQLContainer postgres;
-    private static KafkaContainer kafka;
-    private static GenericContainer<?> debezium;
-    private static List<ConsumerRecord<String, String>> records;
-    private static List<ConsumerRecord<String, String>> customerRecords;
-    private static List<ConsumerRecord<String, String>> coverageRecords;
+    static Network network;
+    static PostgreSQLContainer postgres;
+    static KafkaContainer kafka;
+    static GenericContainer<?> debezium;
+    static List<ConsumerRecord<String, String>> records;
+    static List<ConsumerRecord<String, String>> customerRecords;
+    static List<ConsumerRecord<String, String>> coverageRecords;
 
     @Inject
-    ObjectMapper mapper;
+    protected ObjectMapper mapper;
 
     @BeforeAll
     static void start() {
@@ -108,10 +109,10 @@ class PolicyTopicTest {
         network.close();
     }
 
-    private static List<ConsumerRecord<String, String>> readTopic(String topic, int minimum) {
+    static List<ConsumerRecord<String, String>> readTopic(String topic, int minimum) {
         Properties properties = new Properties();
         properties.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers());
-        properties.put(ConsumerConfig.GROUP_ID_CONFIG, "policy-topic-test-" + topic);
+        properties.put(ConsumerConfig.GROUP_ID_CONFIG, "policy-topic-test-" + topic + "-" + UUID.randomUUID());
         properties.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
         properties.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class.getName());
         properties.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class.getName());
@@ -151,7 +152,7 @@ class PolicyTopicTest {
     }
 
     /**
-     * AC3.
+     * AC3, and AC2 of the delete marker.
      */
     @Test
     void aRecordReadsIntoPolicyRecord() {
@@ -168,6 +169,7 @@ class PolicyTopicTest {
         assertThat(policy.limit()).isEqualTo(18000);
         assertThat(policy.sourceLsn()).isPositive();
         assertThat(policy.sourceTsMs()).isPositive();
+        assertThat(policy.deleted()).isFalse();
     }
 
     /**
@@ -207,6 +209,7 @@ class PolicyTopicTest {
         assertThat(coverage.since()).isEqualTo(LocalDate.of(2026, 10, 30));
         assertThat(coverage.sourceLsn()).isPositive();
         assertThat(coverage.sourceTsMs()).isPositive();
+        assertThat(coverage.deleted()).isFalse();
 
         String customerJson = customerRecords.stream().filter(r -> "\"C-1001\"".equals(r.key()))
                 .findFirst().orElseThrow().value();
@@ -217,5 +220,6 @@ class PolicyTopicTest {
         assertThat(customer.customerSince()).isEqualTo(LocalDate.of(2014, 3, 1));
         assertThat(customer.sourceLsn()).isPositive();
         assertThat(customer.sourceTsMs()).isPositive();
+        assertThat(customer.deleted()).isFalse();
     }
 }
