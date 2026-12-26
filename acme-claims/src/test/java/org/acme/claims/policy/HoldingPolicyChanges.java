@@ -1,0 +1,120 @@
+package org.acme.claims.policy;
+
+import jakarta.annotation.Priority;
+import jakarta.enterprise.inject.Alternative;
+import jakarta.inject.Singleton;
+import jakarta.transaction.Transactional;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * Test double for {@link PolicyChanges}: the real implementation, except that it can hold the policy event with one
+ * chosen key until the test releases it. It counts the policy calls that run at the same time, records the highest
+ * count, and records the start and the end of every call in order. Unless the test armed it, it only observes. It is
+ * a singleton because the real class has no no-args constructor, so it cannot be a client proxy.
+ */
+@Alternative
+@Priority(1)
+@Singleton
+public class HoldingPolicyChanges extends PolicyChanges {
+
+    private final AtomicInteger running = new AtomicInteger();
+    private final AtomicInteger highest = new AtomicInteger();
+    private final List<String> log = new ArrayList<>();
+    private volatile String heldKey;
+    private volatile CountDownLatch held = new CountDownLatch(1);
+    private volatile CountDownLatch release = new CountDownLatch(1);
+
+    public HoldingPolicyChanges(ObjectMapper mapper) {
+        super(mapper);
+    }
+
+    /**
+     * Clears the records, and holds the next policy event that has this key until {@link #release()}.
+     *
+     * @param key the Kafka key of the event to hold
+     */
+    public void holdEventWithKey(String key) {
+        release();
+        synchronized (log) {
+            log.clear();
+        }
+        running.set(0);
+        highest.set(0);
+        held = new CountDownLatch(1);
+        release = new CountDownLatch(1);
+        heldKey = key;
+    }
+
+    /**
+     * Waits until the held event is being handled.
+     */
+    public void awaitHeld() throws InterruptedException {
+        held.await();
+    }
+
+    /**
+     * Whether the held event is being handled now.
+     */
+    public boolean isHolding() {
+        return held.getCount() == 0 && release.getCount() > 0;
+    }
+
+    /**
+     * Lets the held event go, and holds nothing from now on. Safe to call more than once.
+     */
+    public void release() {
+        heldKey = null;
+        release.countDown();
+    }
+
+    /**
+     * The highest number of policy calls that ran at the same time since {@link #holdEventWithKey}.
+     */
+    public int highestConcurrency() {
+        return highest.get();
+    }
+
+    /**
+     * The starts and ends of the calls, in the order they happened, as {@code start:<key>} and {@code end:<key>}.
+     */
+    public List<String> log() {
+        synchronized (log) {
+            return List.copyOf(log);
+        }
+    }
+
+    @Override
+    @Transactional
+    public void applyPolicy(String key, String value) {
+        int now = running.incrementAndGet();
+        highest.accumulateAndGet(now, Math::max);
+        record("start:" + key);
+        try {
+            if (key != null && key.equals(heldKey)) {
+                heldKey = null;
+                held.countDown();
+                try {
+                    release.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Interrupted while holding an event", e);
+                }
+            }
+            super.applyPolicy(key, value);
+        } finally {
+            record("end:" + key);
+            running.decrementAndGet();
+        }
+    }
+
+    private void record(String entry) {
+        synchronized (log) {
+            log.add(entry);
+        }
+    }
+}
