@@ -6,6 +6,10 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * A row of the {@code customers} table of the Policy database, as Debezium Server writes it to {@link #TOPIC}.
+ *
+ * <p>
+ * On a delete, {@code deleted} is true and only {@code id}, {@code sourceLsn} and {@code sourceTsMs} hold. The other
+ * fields are empty defaults: do not use them.
  */
 public record CustomerRecord(
         String id,

@@ -9,6 +9,7 @@ import java.sql.SQLException;
 import java.util.List;
 
 import io.quarkus.test.junit.QuarkusTest;
+import jakarta.enterprise.inject.Typed;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
 
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Test;
  * {@link PolicyTopicTest}.
  */
 @QuarkusTest
+@Typed(PolicyDeleteTopicTest.class)
 class PolicyDeleteTopicTest extends PolicyTopicTest {
 
     private static final String KEY = "{\"policy_number\":\"CAR-2024-0042\",\"name\":\"HAIL\"}";

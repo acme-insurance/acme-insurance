@@ -6,6 +6,10 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * A row of the {@code coverages} table of the Policy database, as Debezium Server writes it to {@link #TOPIC}.
+ *
+ * <p>
+ * On a delete, {@code deleted} is true and only {@code policyNumber} and {@code name}, {@code sourceLsn} and {@code sourceTsMs} hold. The other
+ * fields are empty defaults: do not use them.
  */
 public record CoverageRecord(
         @JsonProperty("policy_number") String policyNumber,
