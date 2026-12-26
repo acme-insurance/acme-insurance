@@ -3,6 +3,7 @@ package org.acme.claims.policy;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -20,6 +21,15 @@ class ViewPolicyServiceTest {
 
     @Inject
     ViewPolicyService view;
+
+    /**
+     * AC1: no bad-type row is left in the database once the tests of this class are done.
+     */
+    @AfterAll
+    static void noBadTypeRowIsLeft() {
+        long left = QuarkusTransaction.requiringNew().call(() -> PolicyRow.count("number like ?1", "BAD-%"));
+        assertThat(left).isZero();
+    }
 
     private static String seedMarie(String suffix) {
         String customerId = "C-" + suffix;
