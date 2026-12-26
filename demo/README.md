@@ -71,6 +71,26 @@ Without the variable, the fake bank accepts the payment. The script then stops w
 
 `BankRejectionDemoTest` in `acme-e2e` runs the script with `--no-pause` on a stack started with the variable, and on a stack started without it (`mvn verify -Pe2e`).
 
+## Fresh facts: Claims uses a policy change seconds later (`fresh-facts.sh`)
+
+A policy changes in the Policy database and Claims uses the new facts without calling Policy (ADR 0013). The stack runs in `view` mode, the default of `compose.yaml`.
+
+```bash
+demo/fresh-facts.sh
+```
+
+The script:
+
+1. shows the coverages of Marie's policy `CAR-2024-0042` in the read table of Claims (`coverage_read`);
+2. removes her `COMPREHENSIVE` (hail) coverage in `acme_policy`, with `docker compose exec` and `psql`;
+3. waits until Claims no longer sees the coverage, and prints how long it took;
+4. files a hail claim and waits for `AWAITING_ADJUSTER`: the coverage is denied, and the routing reasons of the adjuster queue say `coverage denied`;
+5. puts the coverage back in `acme_policy`.
+
+The coverage is also put back when a step fails. A wait lasts `ACME_DEMO_TIMEOUT_SECONDS` seconds at most (default 120). When the change does not reach Claims, for example with Debezium stopped, the script says that the change did not reach Claims and exits with 1. `--no-pause` skips the pauses.
+
+`FreshFactsDemoTest` in `acme-e2e` runs the script with `--no-pause`, and once more with Debezium stopped (`mvn verify -Pe2e`).
+
 ## Why was this claim routed
 
 `demo/why.sh <claim id>` answers "why was this claim routed to a person, and who decided?" from the audit trail of Claims (`GET /claims/{id}/audit`). It needs `bash`, `curl` and `jq`.
