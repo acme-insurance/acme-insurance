@@ -18,7 +18,8 @@ public record PolicyRecord(
         int deductible,
         int limit,
         @JsonProperty("source_lsn") long sourceLsn,
-        @JsonProperty("source_ts_ms") long sourceTsMs) {
+        @JsonProperty("source_ts_ms") long sourceTsMs,
+        @JsonProperty("__deleted") boolean deleted) {
 
     /**
      * The topic of the policy changes: the topic prefix {@code acme_policy}, then the table name.
