@@ -35,7 +35,9 @@ jobs:
         if: failure()
         with:
           name: e2e-reports
-          path: acme-e2e/target/surefire-reports/
+          path: |
+            acme-e2e/target/surefire-reports/
+            acme-e2e/target/compose-logs/
       # A failed scheduled run opens an e2e-failure issue assigned to the maintainer, who gets it by email, or comments
       # on the one already open. The SDLC pipeline ignores the issue: it has no sdlc: label.
       - name: Open or update the failure issue
