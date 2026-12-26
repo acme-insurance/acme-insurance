@@ -3,6 +3,7 @@ package org.acme.claims.policy;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Typed;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -18,6 +19,7 @@ import java.util.stream.Collectors;
  * In-process fake of the policy administration system, loaded from JSON sample files.
  */
 @ApplicationScoped
+@Typed(FakePolicyService.class)
 public class FakePolicyService implements PolicyService {
 
     private final Map<String, Customer> customers;
