@@ -43,7 +43,7 @@ public class CoverageRow extends PanacheEntity {
      * @return the row, empty when there is none
      */
     public static Optional<CoverageRow> findByKey(String policyNumber, String name) {
-        throw new UnsupportedOperationException();
+        return find("policyNumber = ?1 and name = ?2", policyNumber, name).firstResultOptional();
     }
 
     /**
@@ -53,7 +53,7 @@ public class CoverageRow extends PanacheEntity {
      * @return the rows, empty when there are none
      */
     public static List<CoverageRow> listForPolicy(String policyNumber) {
-        throw new UnsupportedOperationException();
+        return list("policyNumber", policyNumber);
     }
 
     /**
@@ -62,6 +62,20 @@ public class CoverageRow extends PanacheEntity {
      * @param record the change event
      */
     public static void apply(CoverageRecord record) {
-        throw new UnsupportedOperationException();
+        Optional<CoverageRow> existing = findByKey(record.policyNumber(), record.name());
+        if (existing.isPresent() && existing.get().sourceLsn >= record.sourceLsn()) {
+            return;
+        }
+        if (record.deleted()) {
+            existing.ifPresent(CoverageRow::delete);
+            return;
+        }
+        CoverageRow row = existing.orElseGet(CoverageRow::new);
+        row.policyNumber = record.policyNumber();
+        row.name = record.name();
+        row.since = record.since();
+        row.sourceLsn = record.sourceLsn();
+        row.sourceTsMs = record.sourceTsMs();
+        row.persist();
     }
 }

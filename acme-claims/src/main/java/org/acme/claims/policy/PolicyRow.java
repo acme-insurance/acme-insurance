@@ -50,7 +50,7 @@ public class PolicyRow extends PanacheEntity {
      * @return the row, empty when there is none
      */
     public static Optional<PolicyRow> findByNumber(String number) {
-        throw new UnsupportedOperationException();
+        return find("number", number).firstResultOptional();
     }
 
     /**
@@ -59,6 +59,25 @@ public class PolicyRow extends PanacheEntity {
      * @param record the change event
      */
     public static void apply(PolicyRecord record) {
-        throw new UnsupportedOperationException();
+        Optional<PolicyRow> existing = findByNumber(record.number());
+        if (existing.isPresent() && existing.get().sourceLsn >= record.sourceLsn()) {
+            return;
+        }
+        if (record.deleted()) {
+            existing.ifPresent(PolicyRow::delete);
+            return;
+        }
+        PolicyRow row = existing.orElseGet(PolicyRow::new);
+        row.number = record.number();
+        row.customerId = record.customerId();
+        row.type = record.type();
+        row.region = record.region();
+        row.startDate = record.startDate();
+        row.endDate = record.endDate();
+        row.deductible = record.deductible();
+        row.coverLimit = record.limit();
+        row.sourceLsn = record.sourceLsn();
+        row.sourceTsMs = record.sourceTsMs();
+        row.persist();
     }
 }

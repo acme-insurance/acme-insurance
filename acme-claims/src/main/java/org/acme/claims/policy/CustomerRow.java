@@ -40,7 +40,7 @@ public class CustomerRow extends PanacheEntity {
      * @return the row, empty when there is none
      */
     public static Optional<CustomerRow> findByCustomerId(String customerId) {
-        throw new UnsupportedOperationException();
+        return find("customerId", customerId).firstResultOptional();
     }
 
     /**
@@ -49,6 +49,21 @@ public class CustomerRow extends PanacheEntity {
      * @param record the change event
      */
     public static void apply(CustomerRecord record) {
-        throw new UnsupportedOperationException();
+        Optional<CustomerRow> existing = findByCustomerId(record.id());
+        if (existing.isPresent() && existing.get().sourceLsn >= record.sourceLsn()) {
+            return;
+        }
+        if (record.deleted()) {
+            existing.ifPresent(CustomerRow::delete);
+            return;
+        }
+        CustomerRow row = existing.orElseGet(CustomerRow::new);
+        row.customerId = record.id();
+        row.firstName = record.firstName();
+        row.lastName = record.lastName();
+        row.customerSince = record.customerSince();
+        row.sourceLsn = record.sourceLsn();
+        row.sourceTsMs = record.sourceTsMs();
+        row.persist();
     }
 }
