@@ -127,4 +127,39 @@ class AgentCallExportTest {
                     .get("/audit/agent-calls").then().statusCode(400);
         }
     }
+
+    @Test
+    void ac1AnEmptyLimitCountsAsAbsent() {
+        Instant from = windowStart();
+        String actor = "EmptyLimit-" + UUID.randomUUID();
+        QuarkusTransaction.requiringNew().run(() -> {
+            for (int i = 0; i < 1001; i++) {
+                AuditEntryEntity row = new AuditEntryEntity();
+                row.subject = "subject-" + i;
+                row.actor = actor;
+                row.action = "agent-call";
+                row.details = "{\"n\":" + i + "}";
+                row.recordedAt = from.plusSeconds(i);
+                row.persist();
+            }
+        });
+
+        var rows = given().queryParam("actor", actor).queryParam("from", from.toString())
+                .queryParam("to", from.plusSeconds(2000).toString()).get("/audit/agent-calls?limit=")
+                .then().statusCode(200).extract().jsonPath();
+
+        assertThat(rows.getList("$")).hasSize(1000);
+    }
+
+    @Test
+    void ac2AnActorLongerThan200CharactersGives400() {
+        given().queryParam("actor", "a".repeat(201)).queryParam("from", "2041-01-01T00:00:00Z")
+                .queryParam("to", "2041-01-02T00:00:00Z").get("/audit/agent-calls").then().statusCode(400);
+    }
+
+    @Test
+    void ac3AnActorOf200CharactersIsAccepted() {
+        Instant from = windowStart();
+        assertThat(export("a".repeat(200), from, from.plusSeconds(60), null).getList("$")).isEmpty();
+    }
 }

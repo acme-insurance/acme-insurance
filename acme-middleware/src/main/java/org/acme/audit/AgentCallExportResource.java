@@ -41,7 +41,7 @@ public class AgentCallExportResource {
     /**
      * Lists the {@code agent-call} entries of one actor in a time window.
      *
-     * @param actor the agent name, required
+     * @param actor the agent name, required, at most 200 characters
      * @param from the start of the window (ISO instant), included, required
      * @param to the end of the window (ISO instant), excluded, required, after {@code from}
      * @param limit the most entries to return, from 1 to 10000, 1000 when absent
@@ -52,6 +52,9 @@ public class AgentCallExportResource {
             @QueryParam("to") String to, @QueryParam("limit") String limit) {
         if (actor == null || actor.isBlank()) {
             throw new BadRequestException("actor is required");
+        }
+        if (actor.length() > PersistentAuditLog.MAX_LENGTH) {
+            throw new BadRequestException("actor must not be longer than " + PersistentAuditLog.MAX_LENGTH + " characters");
         }
         Instant start = parseInstant(from, "from");
         Instant end = parseInstant(to, "to");
@@ -76,7 +79,7 @@ public class AgentCallExportResource {
      * Parses by hand: a failed conversion of a typed query parameter would give a 404.
      */
     private static int parseLimit(String value) {
-        if (value == null) {
+        if (value == null || value.isEmpty()) {
             return DEFAULT_LIMIT;
         }
         try {
