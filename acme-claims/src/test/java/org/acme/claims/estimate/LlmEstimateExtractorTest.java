@@ -15,6 +15,7 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.acme.audit.RecordingAuditLog;
+import org.acme.claims.damage.HealthTermRedactor;
 import org.acme.llm.LlmConfig;
 import org.acme.promptversion.HashedPromptVersions;
 import tools.jackson.databind.ObjectMapper;
@@ -55,7 +56,7 @@ class LlmEstimateExtractorTest {
         EstimateAgent agent = text -> answer.get();
         LlmConfig config = TestLlmConfig.of(timeout);
         return new LlmEstimateExtractor(agent, config, new RecordingAuditLog(), new HashedPromptVersions(),
-                new ObjectMapper());
+                new ObjectMapper(), new HealthTermRedactor(() -> List.of()));
     }
 
     @Test

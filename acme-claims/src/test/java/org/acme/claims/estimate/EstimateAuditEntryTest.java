@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.acme.audit.AuditEntry;
 import org.acme.audit.RecordingAuditLog;
 import org.acme.claims.AssessmentSteps;
+import org.acme.claims.damage.HealthTermRedactor;
 import org.acme.llm.TestLlmConfig;
 import org.acme.promptversion.HashedPromptVersions;
 import org.acme.promptversion.PromptVersions;
@@ -36,7 +37,7 @@ class EstimateAuditEntryTest {
 
     private EstimateExtractor extractor(EstimateAgent agent) {
         return new LlmEstimateExtractor(agent, TestLlmConfig.of(Duration.ofSeconds(5)), auditLog, versions,
-                mapper);
+                mapper, new HealthTermRedactor(() -> List.of()));
     }
 
     private JsonNode onlyDetails() {
