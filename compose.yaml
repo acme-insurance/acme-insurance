@@ -43,6 +43,18 @@ services:
       timeout: 10s
       retries: 20
 
+  # Captures the Policy database into Kafka (ADR 0013). The same file is used by PolicyTopicTest.
+  debezium:
+    image: quay.io/debezium/server:3.2.0.Final
+    volumes:
+      - ./debezium/application.properties:/debezium/config/application.properties:ro
+      - debezium-data:/debezium/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
   acme-claims:
     build: acme-claims
     ports:
@@ -157,3 +169,4 @@ configs:
 volumes:
   postgres-data:
   kafka-data:
+  debezium-data:
