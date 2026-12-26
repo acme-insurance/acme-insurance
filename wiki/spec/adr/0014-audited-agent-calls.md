@@ -52,7 +52,7 @@ This amends ADR 0006 (where the call is recorded and wrapped) and ADR 0012 (the 
 - A new agent needs its interface, its answer record and one annotation to be audited.
 - The annotation works on injected beans only. Eight Claims test classes that create an `Llm...` class by hand must change.
 - `demo/why.sh` no longer shows a rationale for the estimate, because code writes that sentence, not the agent.
-- Entries recorded before this change keep the old format. A replay reads new entries only.
+- Entries recorded before this change keep the old format. The fields of a successful fraud entry that a replay reads do not change, so a fraud replay reads both. For another agent, a replay reads new entries only.
 - With a limit on calls, Kafka messages wait longer. Each consumer must be checked against its limit on the age of unprocessed messages.
 - `acme-middleware` depends on Bean Validation.
 - AGENTS.md must follow: its rule on the `Llm...` class applies only to agents that need one.
