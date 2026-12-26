@@ -1,0 +1,106 @@
+package org.acme.claims.policy;
+
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.quarkus.test.junit.QuarkusTest;
+import jakarta.inject.Inject;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * {@link ViewPolicyService} reads Marie's facts from the read tables. Every test uses its own ids.
+ */
+@QuarkusTest
+class ViewPolicyServiceTest {
+
+    @Inject
+    ViewPolicyService view;
+
+    private static String seedMarie(String suffix) {
+        String customerId = "C-" + suffix;
+        String number = "CAR-" + suffix;
+        QuarkusTransaction.requiringNew().run(() -> {
+            CustomerRow customer = new CustomerRow();
+            customer.customerId = customerId;
+            customer.firstName = "Marie";
+            customer.lastName = "Laurent";
+            customer.customerSince = LocalDate.of(2014, 3, 1);
+            customer.sourceLsn = 1;
+            customer.persist();
+            PolicyRow policy = new PolicyRow();
+            policy.number = number;
+            policy.customerId = customerId;
+            policy.type = "CAR";
+            policy.region = "FR-69";
+            policy.startDate = LocalDate.of(2024, 5, 1);
+            policy.endDate = LocalDate.of(2027, 4, 30);
+            policy.deductible = 300;
+            policy.coverLimit = 18000;
+            policy.sourceLsn = 1;
+            policy.persist();
+            cover(number, "THIRD_PARTY", LocalDate.of(2024, 5, 1));
+            cover(number, "COMPREHENSIVE", LocalDate.of(2026, 10, 30));
+        });
+        return number;
+    }
+
+    private static void cover(String number, String name, LocalDate since) {
+        CoverageRow row = new CoverageRow();
+        row.policyNumber = number;
+        row.name = name;
+        row.since = since;
+        row.sourceLsn = 1;
+        row.persist();
+    }
+
+    @Test
+    void ac1MariePolicyHasBothCoveragesAndNoMedicalNotes() {
+        String number = seedMarie(UUID.randomUUID().toString());
+
+        Policy policy = view.findPolicy(number).orElseThrow();
+
+        assertThat(policy.type()).isEqualTo(PolicyType.CAR);
+        assertThat(policy.region()).isEqualTo("FR-69");
+        assertThat(policy.deductible()).isEqualByComparingTo(new BigDecimal("300"));
+        assertThat(policy.limit()).isEqualByComparingTo(new BigDecimal("18000"));
+        assertThat(policy.coverages()).containsExactly(
+                new Coverage("THIRD_PARTY", LocalDate.of(2024, 5, 1)),
+                new Coverage("COMPREHENSIVE", LocalDate.of(2026, 10, 30)));
+        assertThat(policy.medicalNotes()).isNull();
+    }
+
+    @Test
+    void ac1TheCustomerAndHerPoliciesAreRead() {
+        String suffix = UUID.randomUUID().toString();
+        String number = seedMarie(suffix);
+
+        assertThat(view.findCustomer("C-" + suffix)).hasValueSatisfying(customer -> {
+            assertThat(customer.firstName()).isEqualTo("Marie");
+            assertThat(customer.customerSince()).isEqualTo(LocalDate.of(2014, 3, 1));
+        });
+        assertThat(view.policiesOf("C-" + suffix)).extracting(Policy::number).containsExactly(number);
+    }
+
+    @Test
+    void anUnknownPolicyOrCustomerIsEmpty() {
+        assertThat(view.findPolicy("NOPE-" + UUID.randomUUID())).isEmpty();
+        assertThat(view.findCustomer("C-" + UUID.randomUUID())).isEmpty();
+        assertThat(view.policiesOf("C-" + UUID.randomUUID())).isEmpty();
+    }
+
+    @Test
+    void ac2APolicyWhoseCoverageWasRemovedIsReturnedWithoutIt() {
+        String number = seedMarie(UUID.randomUUID().toString());
+        assertThat(view.findPolicy(number).orElseThrow().coverages()).hasSize(2);
+
+        QuarkusTransaction.requiringNew().run(
+                () -> CoverageRow.findByKey(number, "COMPREHENSIVE").orElseThrow().delete());
+
+        assertThat(view.findPolicy(number).orElseThrow().coverages()).containsExactly(
+                new Coverage("THIRD_PARTY", LocalDate.of(2024, 5, 1)));
+    }
+}

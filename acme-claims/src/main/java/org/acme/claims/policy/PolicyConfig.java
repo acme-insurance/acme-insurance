@@ -15,4 +15,10 @@ public interface PolicyConfig {
      */
     @WithDefault("acme.policy.dead-letter")
     String deadLetterTopic();
+
+    /**
+     * The implementation behind {@link PolicyService}: {@code fake} or {@code view}.
+     */
+    @WithDefault("fake")
+    PolicySource source();
 }

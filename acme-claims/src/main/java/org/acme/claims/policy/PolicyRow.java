@@ -7,6 +7,7 @@ import jakarta.persistence.Table;
 import org.acme.api.policy.PolicyRecord;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -51,6 +52,16 @@ public class PolicyRow extends PanacheEntity {
      */
     public static Optional<PolicyRow> findByNumber(String number) {
         return find("number", number).firstResultOptional();
+    }
+
+    /**
+     * Lists the policies of a customer.
+     *
+     * @param customerId the customer id
+     * @return the rows, empty when there are none
+     */
+    public static List<PolicyRow> listForCustomer(String customerId) {
+        return list("customerId", customerId);
     }
 
     /**

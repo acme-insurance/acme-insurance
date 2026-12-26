@@ -74,6 +74,8 @@ services:
       ACME_PAYMENTS_FAKE_INVALID_IBAN_POLICIES: ${ACME_PAYMENTS_FAKE_INVALID_IBAN_POLICIES:-}
       # The most assessments Claims runs at the same time. The end-to-end test sets it.
       ACME_CLAIMS_MAX_PARALLEL_ASSESSMENTS: ${ACME_CLAIMS_MAX_PARALLEL_ASSESSMENTS:-10}
+      # Claims answers policy lookups from its read tables, filled from the Policy topics (ADR 0013).
+      ACME_POLICY_SOURCE: view
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
