@@ -10,10 +10,9 @@ import io.smallrye.config.WithDefault;
 public interface PolicyConfig {
 
     /**
-     * The topic that receives a Policy change event that cannot be read or applied. The channels of the Policy topics
-     * read this value in {@code application.properties}.
+     * The topic that receives a Policy change event that cannot be read or applied. It has no default here: the channels
+     * of the Policy topics read the value set in {@code application.properties}.
      */
-    @WithDefault("acme.policy.dead-letter")
     String deadLetterTopic();
 
     /**
