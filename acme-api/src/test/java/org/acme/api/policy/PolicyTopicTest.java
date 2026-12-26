@@ -3,6 +3,10 @@ package org.acme.api.policy;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -45,6 +49,8 @@ class PolicyTopicTest {
     private static KafkaContainer kafka;
     private static GenericContainer<?> debezium;
     private static List<ConsumerRecord<String, String>> records;
+    private static List<ConsumerRecord<String, String>> customerRecords;
+    private static List<ConsumerRecord<String, String>> coverageRecords;
 
     @Inject
     ObjectMapper mapper;
@@ -72,7 +78,26 @@ class PolicyTopicTest {
                 .waitingFor(Wait.forLogMessage(".*Snapshot completed.*|.*Snapshot ended.*", 1)
                         .withStartupTimeout(Duration.ofMinutes(3)));
         debezium.start();
-        records = readTopic();
+        records = readTopic(PolicyRecord.TOPIC, 3);
+        customerRecords = readTopic(CustomerRecord.TOPIC, 1);
+        insertCoverage();
+        // Six seed rows, then the inserted one.
+        coverageRecords = readTopic(CoverageRecord.TOPIC, 7);
+    }
+
+    private static void insertCoverage() {
+        try (Connection connection = DriverManager.getConnection(
+                postgres.getJdbcUrl().replace("/" + postgres.getDatabaseName(), "/acme_policy"),
+                postgres.getUsername(), postgres.getPassword());
+                PreparedStatement statement = connection.prepareStatement(
+                        "INSERT INTO coverages (policy_number, name, since) VALUES (?, ?, ?)")) {
+            statement.setString(1, SEED_POLICY);
+            statement.setString(2, "HAIL");
+            statement.setObject(3, LocalDate.of(2026, 12, 1));
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     @AfterAll
@@ -83,19 +108,19 @@ class PolicyTopicTest {
         network.close();
     }
 
-    private static List<ConsumerRecord<String, String>> readTopic() {
+    private static List<ConsumerRecord<String, String>> readTopic(String topic, int minimum) {
         Properties properties = new Properties();
         properties.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers());
-        properties.put(ConsumerConfig.GROUP_ID_CONFIG, "policy-topic-test");
+        properties.put(ConsumerConfig.GROUP_ID_CONFIG, "policy-topic-test-" + topic);
         properties.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
         properties.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class.getName());
         properties.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class.getName());
         List<ConsumerRecord<String, String>> read = new ArrayList<>();
         try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(properties)) {
-            consumer.subscribe(List.of(PolicyRecord.TOPIC));
+            consumer.subscribe(List.of(topic));
             Awaitility.await().atMost(Duration.ofMinutes(2)).until(() -> {
                 consumer.poll(Duration.ofMillis(500)).forEach(read::add);
-                return read.size() >= 3;
+                return read.size() >= minimum;
             });
         }
         return read;
@@ -143,5 +168,54 @@ class PolicyTopicTest {
         assertThat(policy.limit()).isEqualTo(18000);
         assertThat(policy.sourceLsn()).isPositive();
         assertThat(policy.sourceTsMs()).isPositive();
+    }
+
+    /**
+     * AC1.
+     */
+    @Test
+    void anInsertedCoverageIsOnTheCoverageTopicWithItsPosition() {
+        String key = "{\"policy_number\":\"CAR-2024-0042\",\"name\":\"HAIL\"}";
+        ConsumerRecord<String, String> inserted = coverageRecords.stream().filter(r -> key.equals(r.key()))
+                .findFirst().orElseThrow();
+        JsonNode value = mapper.readTree(inserted.value());
+
+        assertThat(value.get("name").asString()).isEqualTo("HAIL");
+        assertThat(value.get("source_lsn").asLong()).isPositive();
+        assertThat(value.get("source_ts_ms").asLong()).isPositive();
+    }
+
+    /**
+     * AC2.
+     */
+    @Test
+    void marieCustomerIsOnTheCustomerTopicKeyedByItsId() {
+        assertThat(customerRecords).filteredOn(r -> "\"C-1001\"".equals(r.key())).hasSize(1);
+    }
+
+    /**
+     * AC3.
+     */
+    @Test
+    void coverageAndCustomerRecordsReadIntoTheirAcmeApiRecords() {
+        String coverageJson = coverageRecords.stream()
+                .filter(r -> "{\"policy_number\":\"CAR-2024-0042\",\"name\":\"COMPREHENSIVE\"}".equals(r.key()))
+                .findFirst().orElseThrow().value();
+        CoverageRecord coverage = mapper.readValue(coverageJson, CoverageRecord.class);
+        assertThat(coverage.policyNumber()).isEqualTo(SEED_POLICY);
+        assertThat(coverage.name()).isEqualTo("COMPREHENSIVE");
+        assertThat(coverage.since()).isEqualTo(LocalDate.of(2026, 10, 30));
+        assertThat(coverage.sourceLsn()).isPositive();
+        assertThat(coverage.sourceTsMs()).isPositive();
+
+        String customerJson = customerRecords.stream().filter(r -> "\"C-1001\"".equals(r.key()))
+                .findFirst().orElseThrow().value();
+        CustomerRecord customer = mapper.readValue(customerJson, CustomerRecord.class);
+        assertThat(customer.id()).isEqualTo("C-1001");
+        assertThat(customer.firstName()).isEqualTo("Marie");
+        assertThat(customer.lastName()).isEqualTo("Laurent");
+        assertThat(customer.customerSince()).isEqualTo(LocalDate.of(2014, 3, 1));
+        assertThat(customer.sourceLsn()).isPositive();
+        assertThat(customer.sourceTsMs()).isPositive();
     }
 }
