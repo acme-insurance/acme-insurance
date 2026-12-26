@@ -56,8 +56,11 @@ claims_has_coverage() {
   grep -qx "$COVERAGE" <<<"$names"
 }
 
+# Succeeds only when psql works and the read table has no row for the coverage. A psql failure is not a "no".
 claims_lacks_coverage() {
-  ! claims_has_coverage
+  local names
+  names=$(claims_coverages) || return 1
+  ! grep -qx "$COVERAGE" <<<"$names"
 }
 
 # Puts the coverage back in the Policy database. Runs on exit, so a failed step does not leave the demo changed.
