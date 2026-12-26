@@ -1,0 +1,137 @@
+package org.acme.agentcall;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.List;
+import java.util.UUID;
+
+import org.acme.audit.AuditEntry;
+import org.acme.audit.AuditProfile;
+import org.acme.audit.FailingAuditLog;
+import org.acme.promptversion.PromptVersions;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.TestProfile;
+import jakarta.inject.Inject;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+@QuarkusTest
+@TestProfile(AuditProfile.class)
+class AuditedAgentCallTest {
+
+    @Inject
+    TestAgent agent;
+    @Inject
+    StubChatModel model;
+    @Inject
+    FailingAuditLog auditLog;
+    @Inject
+    PromptVersions promptVersions;
+    @Inject
+    ObjectMapper mapper;
+
+    @BeforeEach
+    void setUp() {
+        model.reset();
+        auditLog.reset();
+    }
+
+    @AfterAll
+    static void releaseModel() {
+        io.quarkus.arc.Arc.container().instance(StubChatModel.class).get().release();
+    }
+
+    private JsonNode onlyEntry(String subject) throws Exception {
+        List<AuditEntry> entries = auditLog.entriesOf(subject);
+        assertThat(entries).hasSize(1);
+        assertThat(entries.getFirst().actor()).isEqualTo("TestAgent");
+        assertThat(entries.getFirst().action()).isEqualTo("agent-call");
+        return mapper.readTree(entries.getFirst().details());
+    }
+
+    @Test
+    void ac1RecordsTheCallWithTheFieldsOfAdr0014() throws Exception {
+        String subject = UUID.randomUUID().toString();
+
+        TestAnswer answer = agent.repeat(subject, "hello");
+
+        assertThat(answer.text()).isEqualTo("ok");
+        JsonNode details = onlyEntry(subject);
+        assertThat(details.get("model").asString()).isEqualTo("gpt-4o-mini");
+        assertThat(details.get("servedModel").asString()).isEqualTo("gpt-4o-mini-2024-07-18");
+        assertThat(details.get("promptVersion").asString()).isEqualTo(promptVersions.of(TestAgent.class));
+        assertThat(details.get("input").asString()).isEqualTo("hello");
+        assertThat(details.get("output").get("text").asString()).isEqualTo("ok");
+        assertThat(details.get("durationMs").asLong()).isNotNegative();
+        assertThat(details.get("tokenUsage").get("inputTokens").asInt()).isEqualTo(11);
+        assertThat(details.get("tokenUsage").get("outputTokens").asInt()).isEqualTo(7);
+        assertThat(details.has("traceId")).isTrue();
+        assertThat(details.get("traceId").isNull()).isTrue();
+    }
+
+    @Test
+    void ac2ARecordsAFailedModelWithAFixedReason() throws Exception {
+        String subject = UUID.randomUUID().toString();
+        model.fail();
+
+        assertThatThrownBy(() -> agent.repeat(subject, "hello")).isInstanceOf(AgentCallException.class);
+
+        JsonNode details = onlyEntry(subject);
+        assertThat(details.get("output").get("failed").asString()).isNotBlank();
+        assertThat(details.toString()).doesNotContain("model secret message");
+    }
+
+    @Test
+    void ac2BRecordsACallThatTimesOut() throws Exception {
+        String subject = UUID.randomUUID().toString();
+        model.block();
+
+        assertThatThrownBy(() -> agent.repeat(subject, "hello")).isInstanceOf(AgentCallException.class);
+
+        JsonNode details = onlyEntry(subject);
+        assertThat(details.get("output").get("failed").asString()).isNotBlank();
+    }
+
+    @Test
+    void ac3AFailingAuditLogRaisesAnExceptionWithoutTheirMessages() {
+        String subject = UUID.randomUUID().toString();
+        auditLog.failOnWrite();
+
+        assertThatThrownBy(() -> agent.repeat(subject, "hello")).isInstanceOf(AgentCallException.class)
+                .hasMessageNotContaining("audit log cannot write").hasNoCause();
+
+        model.fail();
+        assertThatThrownBy(() -> agent.repeat(subject, "hello")).isInstanceOf(AgentCallException.class)
+                .hasMessageNotContaining("audit log cannot write").hasMessageNotContaining("model secret")
+                .hasNoCause();
+    }
+
+    @Test
+    void ac4ANotAuditedParameterAndTheSubjectStayOutOfTheEntryAndTheRequest() throws Exception {
+        String subject = UUID.randomUUID().toString();
+
+        agent.repeatWithPhoto(subject, "hello", "photo-bytes");
+
+        JsonNode details = onlyEntry(subject);
+        assertThat(details.get("input").get("text").asString()).isEqualTo("hello");
+        assertThat(details.toString()).doesNotContain("photo-bytes").doesNotContain(subject);
+        assertThat(model.lastRequest().messages().toString()).doesNotContain(subject);
+    }
+
+    @Test
+    void ac5RecordsTheRequestedModelAndTheServedModel() throws Exception {
+        String subject = UUID.randomUUID().toString();
+        model.servedModel("gpt-4o-mini-2024-07-18");
+
+        agent.repeat(subject, "hello");
+
+        JsonNode details = onlyEntry(subject);
+        assertThat(details.get("model").asString()).isEqualTo("gpt-4o-mini");
+        assertThat(details.get("servedModel").asString()).isEqualTo("gpt-4o-mini-2024-07-18");
+    }
+}
