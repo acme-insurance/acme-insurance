@@ -34,13 +34,17 @@ public class TableProgress extends PanacheEntity {
     }
 
     /**
-     * Moves the position and commit time of a table forward. A position that is not newer changes nothing.
+     * Moves the position and commit time of a table forward. A position that is not newer changes nothing. The
+     * transaction first takes a lock on the table name that is held until it ends, so two first changes of a table
+     * cannot both insert its row.
      *
      * @param tableName the table name
      * @param lsn       the source position of the change
      * @param tsMs      the commit time of the change, in epoch milliseconds
      */
     public static void advance(String tableName, long lsn, long tsMs) {
+        getEntityManager().createNativeQuery("select pg_advisory_xact_lock(hashtext(?1))")
+                .setParameter(1, "table_progress:" + tableName).getSingleResult();
         Optional<TableProgress> existing = findByTable(tableName);
         if (existing.isPresent() && existing.get().sourceLsn >= lsn) {
             return;
