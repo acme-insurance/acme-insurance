@@ -3,6 +3,7 @@ package org.acme.claims.policy;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -26,6 +27,9 @@ import static org.awaitility.Awaitility.await;
 class PolicyReadTablesTest {
 
     private static final Duration WAIT = Duration.ofSeconds(60);
+
+    @ConfigProperty(name = "acme.policy.dead-letter-topic")
+    String deadLetterTopic;
 
     private static <T> T read(Supplier<T> query) {
         return QuarkusTransaction.requiringNew().call(query::get);
@@ -201,7 +205,7 @@ class PolicyReadTablesTest {
 
         waitForMarker(nextNumber);
         await().atMost(WAIT).untilAsserted(() -> {
-            List<ConsumerRecord<String, String>> dead = org.acme.claims.KafkaTopic.records(DEAD_LETTER_TOPIC,
+            List<ConsumerRecord<String, String>> dead = org.acme.claims.KafkaTopic.records(deadLetterTopic,
                     record -> record.key() == null ? record.value() != null && record.value().contains(noKeyNumber)
                             : record.key().contains(id));
             assertThat(dead).extracting(ConsumerRecord::key).containsExactlyInAnyOrder(key(notJsonNumber),

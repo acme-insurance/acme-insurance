@@ -19,7 +19,6 @@ final class PolicyChangeMessages {
     static final String POLICY_TOPIC = "acme_policy.policies";
     static final String COVERAGE_TOPIC = "acme_policy.coverages";
     static final String CUSTOMER_TOPIC = "acme_policy.customers";
-    static final String DEAD_LETTER_TOPIC = "acme.policy.dead-letter";
 
     private PolicyChangeMessages() {
     }
