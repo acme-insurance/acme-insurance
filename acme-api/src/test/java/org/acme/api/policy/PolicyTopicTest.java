@@ -69,12 +69,14 @@ class PolicyTopicTest {
         kafka = new KafkaContainer("apache/kafka:4.2.0").withNetwork(network).withNetworkAliases("kafka");
         postgres.start();
         kafka.start();
-        // The configuration file is the one of compose.yaml. Only the Kafka address differs: the test broker listens on 9093.
+        // The configuration file is the one of compose.yaml. Only the Kafka address differs; the database user and password come from the environment, as in compose: the test broker listens on 9093.
         debezium = new GenericContainer<>("quay.io/debezium/server:3.2.0.Final")
                 .withNetwork(network)
                 .withFileSystemBind(ROOT.resolve("debezium/application.properties").toString(),
                         "/debezium/config/application.properties", BindMode.READ_ONLY)
                 .withEnv("DEBEZIUM_SINK_KAFKA_PRODUCER_BOOTSTRAP_SERVERS", "kafka:9093")
+                .withEnv("DEBEZIUM_SOURCE_DATABASE_USER", postgres.getUsername())
+                .withEnv("DEBEZIUM_SOURCE_DATABASE_PASSWORD", postgres.getPassword())
                 .waitingFor(Wait.forLogMessage(".*Snapshot completed.*|.*Snapshot ended.*", 1)
                         .withStartupTimeout(Duration.ofMinutes(3)));
         debezium.start();
