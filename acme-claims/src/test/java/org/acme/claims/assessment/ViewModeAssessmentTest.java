@@ -41,16 +41,27 @@ class ViewModeAssessmentTest {
     PolicyService policies;
 
     @BeforeEach
-    @AfterEach
     void clean() {
         ClaimCleanup.deleteAll();
     }
 
-    private static void seedMarie() {
+    @AfterEach
+    void cleanAfter() {
+        ClaimCleanup.deleteAll();
+        deleteMarie();
+    }
+
+    private static void deleteMarie() {
         QuarkusTransaction.requiringNew().run(() -> {
             CoverageRow.delete("policyNumber", "CAR-2024-0042");
             PolicyRow.delete("number", "CAR-2024-0042");
             CustomerRow.delete("customerId", "C-1001");
+        });
+    }
+
+    private static void seedMarie() {
+        deleteMarie();
+        QuarkusTransaction.requiringNew().run(() -> {
             CustomerRow customer = new CustomerRow();
             customer.customerId = "C-1001";
             customer.firstName = "Marie";
