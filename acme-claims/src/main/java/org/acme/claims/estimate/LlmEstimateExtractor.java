@@ -11,6 +11,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.acme.audit.AuditLog;
 import org.acme.claims.AssessmentSteps;
+import org.acme.claims.damage.HealthTermRedactor;
 import org.acme.llm.LlmConfig;
 import org.acme.tokenusage.TokenUsageDetails;
 import org.acme.tokenusage.TokenUsageScope;
@@ -19,6 +20,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * {@link EstimateExtractor} backed by the {@link EstimateAgent} AI Service. The agent bounds the call with its timeout.
+ * The health terms of the estimate are redacted before the model and the audit entry see it.
  * It checks the answer and turns every failure into an {@link EstimateExtractionException}.
  */
 @ApplicationScoped
@@ -41,6 +43,7 @@ public class LlmEstimateExtractor implements EstimateExtractor {
     private final AuditLog auditLog;
     private final PromptVersions promptVersions;
     private final ObjectMapper mapper;
+    private final HealthTermRedactor redactor;
 
     /**
      * Creates the extractor.
@@ -50,22 +53,26 @@ public class LlmEstimateExtractor implements EstimateExtractor {
      * @param auditLog where the call is recorded
      * @param promptVersions computes the prompt version of the agent
      * @param mapper writes the details of the audit entry
+     * @param redactor removes the health terms from the estimate before the model and the audit entry see it
      */
     @Inject
     public LlmEstimateExtractor(EstimateAgent agent, LlmConfig config,
-            AuditLog auditLog, PromptVersions promptVersions, ObjectMapper mapper) {
+            AuditLog auditLog, PromptVersions promptVersions, ObjectMapper mapper,
+            HealthTermRedactor redactor) {
         this.agent = agent;
         this.config = config;
         this.auditLog = auditLog;
         this.promptVersions = promptVersions;
         this.mapper = mapper;
+        this.redactor = redactor;
     }
 
     @Override
-    public ExtractedEstimate extract(UUID claimId, String estimateText) {
-        if (estimateText == null || estimateText.isBlank()) {
+    public ExtractedEstimate extract(UUID claimId, String rawText) {
+        if (rawText == null || rawText.isBlank()) {
             throw new EstimateExtractionException("The estimate text is null or blank");
         }
+        String estimateText = redactor.redact(rawText);
         long start = System.nanoTime();
         try (TokenUsageScope tokens = TokenUsageScope.open()) {
             ExtractedEstimate estimate;

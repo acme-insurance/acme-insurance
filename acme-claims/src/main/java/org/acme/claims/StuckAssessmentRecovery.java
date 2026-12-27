@@ -94,6 +94,7 @@ public class StuckAssessmentRecovery {
         claim.status = ClaimStatus.ASSESSMENT_FAILED;
         claim.failureStep = STEP;
         claim.failureReason = REASON;
+        StoredAnswer.deleteOf(id);
         LOG.warnf("Claim %s was still assessing after %s, failed", id, config.assessmentTimeout());
     }
 }
