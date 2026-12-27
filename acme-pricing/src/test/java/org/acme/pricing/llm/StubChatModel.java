@@ -9,6 +9,8 @@ import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.listener.ChatModelListener;
 import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.request.ChatRequestParameters;
+import org.acme.llm.LlmConfig;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.output.TokenUsage;
 import jakarta.annotation.Priority;
@@ -39,14 +41,23 @@ public class StubChatModel implements ChatModel {
 
     private final List<ChatModelListener> listeners;
 
+    private final String modelName;
+
     /**
      * Creates the stub.
      *
      * @param listeners the chat model listeners of the application
+     * @param config the LLM configuration, for the model name every request asks for
      */
     @Inject
-    public StubChatModel(Instance<ChatModelListener> listeners) {
+    public StubChatModel(Instance<ChatModelListener> listeners, LlmConfig config) {
         this.listeners = listeners.stream().toList();
+        this.modelName = config.modelName();
+    }
+
+    @Override
+    public ChatRequestParameters defaultRequestParameters() {
+        return ChatRequestParameters.builder().modelName(modelName).build();
     }
 
     /**
