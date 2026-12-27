@@ -163,7 +163,7 @@ demo/token-cost.sh --since 2026-11-20T09:00:00Z
 It prints one line per application, agent and model, with the calls, the input tokens, the output tokens and the cost in EUR, then a `Total` line. The `No usage` column counts the calls that reported no token usage: their tokens are not in the totals.
 
 * `--since` is the start of the window, an ISO instant in UTC such as `2026-11-20T09:00:00Z`. The default is one hour ago. The window ends now.
-* The cost is the `costEur` of the endpoint, computed from `acme.llm.prices`. A line whose model has no price shows `-`, and the total skips it. The options `--input-price` and `--output-price` are gone: they end with exit code 2.
+* The cost is the `costEur` of the endpoint, computed from `acme.llm.prices`, which `compose.yaml` sets for `gpt-4o-mini`. A line whose model has no price shows `-`, and the total skips it. The options `--input-price` and `--output-price` are gone: they end with exit code 2.
 * `CLAIMS_URL`, `PRICING_URL` and `CRM_URL` override the default local URLs.
 
 When an application does not answer, the script names it, still asks the other two, and ends with exit code 1. A wrong option gives exit code 2.

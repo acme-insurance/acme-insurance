@@ -1,5 +1,11 @@
 # "Prod" setup: the three applications and the demo console from their JVM build (run `mvn package` first), Kafka and PostgreSQL.
 # OPENAI_API_KEY is read from the shell environment only.
+# The prices of the models the applications call, in EUR per million tokens. The key is the model name, so GET /usage/tokens
+# gives a cost (acme.llm.prices). Set once here, used by the three applications.
+x-llm-prices: &llm-prices
+  ACME_LLM_PRICES__GPT-4O-MINI__INPUT_PER_MILLION: "0.15"
+  ACME_LLM_PRICES__GPT-4O-MINI__OUTPUT_PER_MILLION: "0.60"
+
 services:
   postgres:
     image: docker.io/library/postgres:17
@@ -63,6 +69,7 @@ services:
     ports:
       - "8080:8080"
     environment:
+      <<: *llm-prices
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/acme_claims
       QUARKUS_DATASOURCE_USERNAME: acme
       QUARKUS_DATASOURCE_PASSWORD: acme
@@ -95,6 +102,7 @@ services:
     ports:
       - "8085:8085"
     environment:
+      <<: *llm-prices
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/acme_pricing
       QUARKUS_DATASOURCE_USERNAME: acme
       QUARKUS_DATASOURCE_PASSWORD: acme
@@ -121,6 +129,7 @@ services:
     ports:
       - "8090:8090"
     environment:
+      <<: *llm-prices
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/acme_crm
       QUARKUS_DATASOURCE_USERNAME: acme
       QUARKUS_DATASOURCE_PASSWORD: acme
