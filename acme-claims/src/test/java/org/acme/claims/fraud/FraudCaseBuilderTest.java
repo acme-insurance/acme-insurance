@@ -34,7 +34,12 @@ class FraudCaseBuilderTest {
     }
 
     private static ExtractedEstimate estimate(boolean consistent) {
-        return new ExtractedEstimate("Garage", "AB-123-CD", List.of(), new BigDecimal("5100.00"), "EUR", consistent);
+        return estimate(consistent, false);
+    }
+
+    private static ExtractedEstimate estimate(boolean consistent, boolean steers) {
+        return new ExtractedEstimate("Garage", "AB-123-CD", List.of(), new BigDecimal("5100.00"), "EUR", consistent,
+                steers);
     }
 
     @Test
@@ -97,5 +102,26 @@ class FraudCaseBuilderTest {
                 .descriptionSteersModel()).isTrue();
         assertThat(FraudCaseBuilder.build(IncidentType.HAIL, INCIDENT, policy, damage(true, false), estimate(true), 0, 0)
                 .descriptionSteersModel()).isFalse();
+    }
+
+    @Test
+    void ac1AndAc3TheSteeringFlagOfTheEstimateIsCopied() {
+        Policy policy = policy(LocalDate.of(2024, 5, 1), List.of());
+
+        assertThat(FraudCaseBuilder.build(IncidentType.HAIL, INCIDENT, policy, damage(true), estimate(true, true), 0, 0)
+                .estimateSteersModel()).isTrue();
+        assertThat(FraudCaseBuilder.build(IncidentType.HAIL, INCIDENT, policy, damage(true), estimate(true, false), 0, 0)
+                .estimateSteersModel()).isFalse();
+    }
+
+    @Test
+    void theTwoSteeringFlagsAreIndependent() {
+        Policy policy = policy(LocalDate.of(2024, 5, 1), List.of());
+
+        FraudCase fraudCase = FraudCaseBuilder.build(IncidentType.HAIL, INCIDENT, policy, damage(true, true),
+                estimate(true, false), 0, 0);
+
+        assertThat(fraudCase.descriptionSteersModel()).isTrue();
+        assertThat(fraudCase.estimateSteersModel()).isFalse();
     }
 }

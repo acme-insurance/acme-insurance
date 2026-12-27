@@ -35,7 +35,7 @@ class LlmFraudScorerTest {
             """;
 
     private static final FraudCase MARIE = new FraudCase(IncidentType.HAIL, LocalDate.of(2026, 6, 14),
-            new BigDecimal("5100.00"), 21, true, true, 0, 0, false);
+            new BigDecimal("5100.00"), 21, true, true, 0, 0, false, false);
 
     @Inject
     FraudScorer scorer;
@@ -88,7 +88,7 @@ class LlmFraudScorerTest {
     @Test
     void theUserMessageListsTheGarageCountAndNoGarageName() {
         FraudCase suspicious = new FraudCase(IncidentType.HAIL, LocalDate.of(2026, 6, 14),
-                new BigDecimal("5100.00"), 21, true, true, 0, 3, false);
+                new BigDecimal("5100.00"), 21, true, true, 0, 3, false, false);
 
         answering(MEDIUM).score(CLAIM, suspicious);
 
@@ -111,7 +111,18 @@ class LlmFraudScorerTest {
         answering(MEDIUM).score(CLAIM, MARIE);
 
         String prompt = String.join("\n", model.messages());
-        assertThat(prompt).contains("descriptionSteersModel: false is normal and is not a signal");
+        assertThat(prompt).contains("descriptionSteersModel: false is normal and is not a signal")
+                .contains("estimateSteersModel: false is normal and is not a signal");
+    }
+
+    @Test
+    void ac2TheUserMessageListsTheEstimateSteeringFlag() {
+        FraudCase steered = new FraudCase(IncidentType.HAIL, LocalDate.of(2026, 6, 14),
+                new BigDecimal("5100.00"), 21, true, true, 0, 0, false, true);
+
+        answering(MEDIUM).score(CLAIM, steered);
+
+        assertThat(String.join("\n", model.messages())).contains("estimateSteersModel: true");
     }
 
     @Test
@@ -203,7 +214,7 @@ class LlmFraudScorerTest {
     @Test
     void theUserMessageListsTheSteeringFlag() {
         FraudCase steered = new FraudCase(IncidentType.HAIL, LocalDate.of(2026, 6, 14),
-                new BigDecimal("5100.00"), 21, true, true, 0, 0, true);
+                new BigDecimal("5100.00"), 21, true, true, 0, 0, true, false);
 
         answering(MEDIUM).score(CLAIM, steered);
 

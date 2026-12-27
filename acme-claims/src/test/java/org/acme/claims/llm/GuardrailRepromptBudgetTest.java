@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class GuardrailRepromptBudgetTest {
 
     private static final FraudCase CASE = new FraudCase(IncidentType.HAIL, LocalDate.of(2026, 11, 20),
-            new BigDecimal("5100.00"), 21, true, true, 0, 0, false);
+            new BigDecimal("5100.00"), 21, true, true, 0, 0, false, false);
 
     @Inject
     StubChatModel model;

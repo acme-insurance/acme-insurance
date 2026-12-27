@@ -38,6 +38,6 @@ public final class FraudCaseBuilder {
         int days = (int) Math.max(0, ChronoUnit.DAYS.between(lastCoverChange, incidentDate));
         return new FraudCase(incidentType, incidentDate, estimate.total(), days, damage.consistentWithDescription(),
                 estimate.consistent(), previousClaimsCount, suspiciousClaimsAtGarageCount,
-                damage.descriptionSteersModel());
+                damage.descriptionSteersModel(), estimate.textSteersModel());
     }
 }

@@ -27,7 +27,7 @@ class FraudSampleLoaderTest {
                  "input":{"incidentType":"HAIL","incidentDate":"2026-06-14","claimedAmount":5100.00,
                           "daysSinceLastCoverChange":21,"damageConsistentWithDescription":true,
                           "estimateConsistent":true,"previousClaimsCount":0,"suspiciousClaimsAtGarageCount":0,
-                          "descriptionSteersModel":false},
+                          "descriptionSteersModel":false,"estimateSteersModel":false},
                  "output":{"level":"%s","signals":["cover added 21 days before"],"rationale":"Recent cover change."}}}
                 """.formatted(claim, level);
     }

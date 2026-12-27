@@ -46,7 +46,7 @@ class VirtualThreadCallsTest {
             """;
 
     private static final FraudCase CASE = new FraudCase(IncidentType.HAIL, LocalDate.of(2026, 6, 14),
-            new BigDecimal("5100.00"), 21, true, true, 0, 0, false);
+            new BigDecimal("5100.00"), 21, true, true, 0, 0, false, false);
 
     private static final Duration TIMEOUT = Duration.ofMillis(300);
 
