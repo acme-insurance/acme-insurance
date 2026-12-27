@@ -33,6 +33,8 @@ class StuckAssessmentRecoveryTest {
             claim.description = "Hail damaged the roof";
             claim.status = status;
             claim.assessingSince = assessingSince;
+            // No attempt left: recovery fails the claim instead of assessing it again.
+            claim.assessmentAttempts = Integer.MAX_VALUE;
             claim.persist();
             return claim.id;
         });
