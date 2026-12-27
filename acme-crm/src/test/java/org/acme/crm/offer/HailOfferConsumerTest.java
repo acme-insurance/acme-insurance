@@ -111,6 +111,7 @@ class HailOfferConsumerTest {
         publish("claim-approved", message, outboxId);
         publish("claim-approved", approved(marker, "C-9004", "P-1", "null"));
 
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(offersOf(claimId)).hasSize(1));
         awaitInteraction("C-9004");
         assertThat(offersOf(claimId)).hasSize(1);
     }
