@@ -24,6 +24,8 @@ public final class OpenAiRecorder {
 
     private volatile String answer = "{}";
 
+    private volatile int status = 200;
+
     /**
      * Starts the server.
      *
@@ -42,7 +44,7 @@ public final class OpenAiRecorder {
                             "finish_reason", "stop", "message", java.util.Map.of("role", "assistant", "content",
                                     answer))))).getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
-            exchange.sendResponseHeaders(200, response.length);
+            exchange.sendResponseHeaders(status, response.length);
             exchange.getResponseBody().write(response);
             exchange.close();
         });
@@ -56,6 +58,15 @@ public final class OpenAiRecorder {
      */
     public void answerWith(String content) {
         answer = content;
+    }
+
+    /**
+     * Makes the next answers use an HTTP status.
+     *
+     * @param httpStatus the status, 500 for a server error
+     */
+    public void answerWithStatus(int httpStatus) {
+        status = httpStatus;
     }
 
     /**
