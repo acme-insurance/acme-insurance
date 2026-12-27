@@ -37,6 +37,14 @@ class LlmPriceCheckTest {
     }
 
     @Test
+    void ac1StartupFailsWhenTheInputPriceIsNegativeAndNamesTheConfigurationKey() {
+        LlmPriceCheck check = checkWith(new BigDecimal("-1"), BigDecimal.ZERO);
+
+        assertThatThrownBy(() -> check.onStart(new StartupEvent())).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("acme.llm.prices.\"gpt-4o-mini\".input-per-million");
+    }
+
+    @Test
     void ac2StartupPassesWhenAllPricesAreZeroOrMore() {
         LlmPriceCheck check = checkWith(BigDecimal.ZERO, BigDecimal.ZERO);
 
