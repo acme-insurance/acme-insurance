@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.acme.api.pricing.RiskLevel;
 import org.acme.audit.AuditEntry;
@@ -66,6 +67,7 @@ class RiskReassessmentTest {
     void resetModel() {
         model.reset();
         model.answerWith(() -> ANSWER);
+        model.reportTokens(120, 30);
     }
 
     @Test
@@ -124,6 +126,26 @@ class RiskReassessmentTest {
         assertThat(details.get("promptVersion").asString()).isEqualTo(promptVersions.of(RiskAgent.class));
         assertThat(details.get("input").get("region").asString()).isEqualTo("FR-69");
         assertThat(details.get("output").get("level").asString()).isEqualTo("MEDIUM");
+        assertThat(details.get("tokenUsage").get("inputTokens").asInt()).isEqualTo(120);
+        assertThat(details.get("tokenUsage").get("outputTokens").asInt()).isEqualTo(30);
+    }
+
+    @Test
+    void ac2ABlankRationaleThenAValidAnswerStoresTheRiskWithTheTokensOfBothRequests() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        model.answerWith(() -> calls.getAndIncrement() == 0 ? "{\"level\":\"LOW\",\"rationale\":\"  \"}" : ANSWER);
+        UUID claimId = UUID.randomUUID();
+
+        publish("risk-ac2b-" + claimId, claimId, "CUST-1008");
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(risks.ofClaim(claimId)).hasSize(1));
+        assertThat(risks.ofClaim(claimId).getFirst().level).isEqualTo(RiskLevel.MEDIUM);
+        List<AuditEntry> entries = auditLog.entriesOf(claimId.toString());
+        assertThat(entries).hasSize(1);
+        JsonNode usage = mapper.readTree(entries.getFirst().details()).get("tokenUsage");
+        assertThat(model.requests()).hasSize(2);
+        assertThat(usage.get("inputTokens").asInt()).isEqualTo(240);
+        assertThat(usage.get("outputTokens").asInt()).isEqualTo(60);
     }
 
     @Test

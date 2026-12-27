@@ -12,7 +12,7 @@ import jakarta.inject.Inject;
 import java.math.BigDecimal;
 import org.acme.api.claims.IncidentType;
 import org.acme.pricing.risk.RiskFacts;
-import org.acme.pricing.risk.RiskScorer;
+import org.acme.pricing.risk.RiskAgent;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -59,7 +59,7 @@ class StrictJsonSchemaTest {
             new BigDecimal("48000.00"), 1);
 
     @Inject
-    RiskScorer scorer;
+    RiskAgent agent;
 
     @Inject
     ObjectMapper mapper;
@@ -80,7 +80,7 @@ class StrictJsonSchemaTest {
     void ac1TheJsonSchemaOfTheRequestIsStrict() {
         openAi.answerWith(ANSWER);
 
-        scorer.score("subject-" + java.util.UUID.randomUUID(), FACTS);
+        agent.assess("subject-" + java.util.UUID.randomUUID(), FACTS);
 
         assertThat(openAi.bodies()).isNotEmpty();
         JsonNode schema = mapper.readTree(openAi.bodies().getFirst()).path("response_format")

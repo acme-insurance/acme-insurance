@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.UUID;
 
 import org.acme.api.claims.IncidentType;
+import org.acme.agentcall.AgentCallException;
 import org.acme.audit.AuditEntry;
 import org.acme.audit.AuditLog;
 import org.acme.pricing.llm.StubChatModel;
@@ -30,7 +31,7 @@ class RiskTokenUsageTest {
             1);
 
     @Inject
-    RiskScorer scorer;
+    RiskAgent agent;
 
     @Inject
     StubChatModel model;
@@ -64,7 +65,7 @@ class RiskTokenUsageTest {
     void ac1TheEntryHoldsTheTokensTheModelReported() {
         model.reportTokens(120, 30);
 
-        scorer.score(subject, MARIE);
+        agent.assess(subject, MARIE);
 
         JsonNode usage = details().get("tokenUsage");
         assertThat(usage.get("inputTokens").asInt()).isEqualTo(120);
@@ -73,7 +74,7 @@ class RiskTokenUsageTest {
 
     @Test
     void ac3AModelThatReportsNoUsageLeavesNullTokens() {
-        scorer.score(subject, MARIE);
+        agent.assess(subject, MARIE);
 
         JsonNode details = details();
         assertThat(details.has("tokenUsage")).isTrue();
@@ -85,12 +86,14 @@ class RiskTokenUsageTest {
         model.reportTokens(120, 30);
         model.answerWith(() -> "not a JSON answer");
 
-        assertThatThrownBy(() -> scorer.score(subject, MARIE)).isInstanceOf(RiskException.class);
+        assertThatThrownBy(() -> agent.assess(subject, MARIE)).isInstanceOf(AgentCallException.class);
 
         JsonNode details = details();
         assertThat(details.get("output").has("failed")).isTrue();
         JsonNode usage = details.get("tokenUsage");
-        assertThat(usage.get("inputTokens").asInt()).isEqualTo(120);
-        assertThat(usage.get("outputTokens").asInt()).isEqualTo(30);
+        int requests = model.requests().size();
+        assertThat(requests).isGreaterThanOrEqualTo(1);
+        assertThat(usage.get("inputTokens").asInt()).isEqualTo(120 * requests);
+        assertThat(usage.get("outputTokens").asInt()).isEqualTo(30 * requests);
     }
 }
