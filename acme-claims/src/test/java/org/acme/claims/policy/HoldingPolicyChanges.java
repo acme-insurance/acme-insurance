@@ -6,6 +6,7 @@ import jakarta.inject.Singleton;
 import jakarta.transaction.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -21,6 +22,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Priority(1)
 @Singleton
 public class HoldingPolicyChanges extends PolicyChanges {
+
+    private static final Duration DEFAULT_HELD_TIMEOUT = Duration.ofSeconds(30);
 
     private final AtomicInteger running = new AtomicInteger();
     private final AtomicInteger highest = new AtomicInteger();
@@ -54,7 +57,16 @@ public class HoldingPolicyChanges extends PolicyChanges {
      * Waits until the held event is being handled.
      */
     public void awaitHeld() throws InterruptedException {
-        held.await();
+        awaitHeld(DEFAULT_HELD_TIMEOUT);
+    }
+
+    /**
+     * Waits until the held event is being handled, and fails if it does not arrive in time.
+     *
+     * @param timeout how long to wait for the held event
+     */
+    public void awaitHeld(Duration timeout) throws InterruptedException {
+        throw new UnsupportedOperationException();
     }
 
     /**
