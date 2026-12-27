@@ -55,7 +55,7 @@ class AgentCallTimeoutTest {
     private static final String DESCRIPTION = "Hail damaged the roof, the hood and the windscreen";
 
     private static final FraudCase CASE = new FraudCase(IncidentType.HAIL, LocalDate.of(2026, 11, 20),
-            new BigDecimal("5100.00"), 21, true, true, 0, 0, false);
+            new BigDecimal("5100.00"), 21, true, true, 0, 0, false, false);
 
     /**
      * Model timeout 500 ms, call timeout 1 s.

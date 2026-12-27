@@ -57,7 +57,7 @@ class StrictJsonSchemaTest {
     private static final String ANSWER = "{\"level\":\"LOW\",\"signals\":[],\"rationale\":\"Nothing stands out.\"}";
 
     private static final FraudCase CASE = new FraudCase(IncidentType.HAIL, LocalDate.of(2026, 11, 20),
-            new BigDecimal("5100.00"), 21, true, true, 0, 0, false);
+            new BigDecimal("5100.00"), 21, true, true, 0, 0, false, false);
 
     @Inject
     FraudScorer scorer;

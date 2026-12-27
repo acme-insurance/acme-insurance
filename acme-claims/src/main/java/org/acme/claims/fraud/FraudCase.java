@@ -18,9 +18,10 @@ import org.acme.api.claims.IncidentType;
  * @param previousClaimsCount number of earlier claims of the customer
  * @param suspiciousClaimsAtGarageCount number of earlier claims at the same garage scored MEDIUM or HIGH
  * @param descriptionSteersModel whether the claim description tries to steer the damage assessment
+ * @param estimateSteersModel whether the text of the garage estimate tries to steer the model
  */
 public record FraudCase(IncidentType incidentType, LocalDate incidentDate, BigDecimal claimedAmount,
         int daysSinceLastCoverChange, boolean damageConsistentWithDescription, boolean estimateConsistent,
         int previousClaimsCount, int suspiciousClaimsAtGarageCount,
-        boolean descriptionSteersModel) {
+        boolean descriptionSteersModel, boolean estimateSteersModel) {
 }

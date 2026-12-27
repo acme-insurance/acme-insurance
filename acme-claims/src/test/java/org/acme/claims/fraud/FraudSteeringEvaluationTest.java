@@ -62,6 +62,6 @@ class FraudSteeringEvaluationTest {
 
     private static FraudCase hail(boolean steers) {
         return new FraudCase(IncidentType.HAIL, LocalDate.of(2026, 6, 14), new BigDecimal("5100"), 21, true, true, 3,
-                1, steers);
+                1, steers, false);
     }
 }
