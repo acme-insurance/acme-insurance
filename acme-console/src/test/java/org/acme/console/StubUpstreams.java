@@ -60,7 +60,7 @@ public class StubUpstreams implements QuarkusTestResourceLifecycleManager {
         var estimate = new EstimateStep("Garage Dupont", "AB-123-CD",
                 List.of(new EstimateStep.LineItem("Bumper", new BigDecimal("1900.00")),
                         new EstimateStep.LineItem("Labour", new BigDecimal("3500.00"))),
-                new BigDecimal("5400.00"), "EUR", true, "The line items add up to the total.");
+                new BigDecimal("5400.00"), "EUR", true, "The line items add up to the total.", false);
         var damage = new DamageStep("collision", "MODERATE", List.of("front bumper"), true,
                 "The photos show front damage, as described.", false);
         var coverage = new CoverageStep(true, new BigDecimal("4800.00"), new BigDecimal("600.00"),

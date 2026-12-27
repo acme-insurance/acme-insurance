@@ -13,9 +13,11 @@ import java.util.List;
  * @param currency ISO currency code
  * @param consistent whether the stated total matches the sum of the lines
  * @param rationale why this step produced this result
+ * @param textSteersModel whether the estimate text tries to steer the model
  */
 public record EstimateStep(String garageName, String vehiclePlate, List<LineItem> lineItems, BigDecimal total,
-        String currency, boolean consistent, String rationale) {
+        String currency, boolean consistent, String rationale,
+        Boolean textSteersModel) {
 
     /**
      * One line of the estimate.
@@ -27,9 +29,10 @@ public record EstimateStep(String garageName, String vehiclePlate, List<LineItem
     }
 
     /**
-     * Makes the line items immutable and never null.
+     * Makes the line items immutable and never null, and a missing steering flag false.
      */
     public EstimateStep {
         lineItems = lineItems == null ? List.of() : List.copyOf(lineItems);
+        textSteersModel = Boolean.TRUE.equals(textSteersModel);
     }
 }

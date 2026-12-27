@@ -155,6 +155,44 @@ class ClaimAssessmentTest {
         assertThat(claim.failure()).isNull();
     }
 
+    private void aSmallEstimateWithLowFraud(boolean textSteersModel) {
+        estimates.respondWith(new ExtractedEstimate("Carrosserie Martin", "AB-123-CD", List.of(),
+                new BigDecimal("1000.00"), "EUR", true, textSteersModel));
+        damages.answerWith(StubDamageAssessor.HAIL);
+        frauds.respondWith(new FraudAssessment(FraudLevel.LOW, List.of(), "Nothing suspicious."));
+    }
+
+    @Test
+    void ac1ASteeringEstimateWithLowFraudAndASmallAmountWaitsForTheAdjuster() {
+        aSmallEstimateWithLowFraud(true);
+        UUID id = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
+
+        ClaimResponse claim = awaitEnd(id);
+
+        assertThat(claim.proposal().coverage().covered()).isTrue();
+        assertThat(claim.status()).isEqualTo(ClaimStatus.AWAITING_ADJUSTER);
+    }
+
+    @Test
+    void ac2AnEstimateThatDoesNotSteerWithLowFraudAndASmallAmountIsApproved() {
+        aSmallEstimateWithLowFraud(false);
+        UUID id = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
+
+        ClaimResponse claim = awaitEnd(id);
+
+        assertThat(claim.status()).isIn(ClaimStatus.APPROVED, ClaimStatus.PAID);
+    }
+
+    @Test
+    void ac3TheEstimateStepOfASteeredProposalCarriesTheFlag() {
+        aSmallEstimateWithLowFraud(true);
+        UUID id = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
+
+        awaitEnd(id);
+
+        assertThat(read(id).proposal().estimate().textSteersModel()).isTrue();
+    }
+
     @Test
     void theClaimShowsTheRationaleOfEachStep() {
         UUID id = register(MARIE_DOCUMENTS).as(ClaimResponse.class).id();
