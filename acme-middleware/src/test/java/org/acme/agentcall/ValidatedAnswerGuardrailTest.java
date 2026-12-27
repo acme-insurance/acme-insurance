@@ -4,6 +4,7 @@ import java.util.List;
 
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.guardrail.OutputGuardrailException;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterAll;
@@ -72,7 +73,8 @@ class ValidatedAnswerGuardrailTest {
     void ac4ACallThatNeverGetsAValidAnswerFailsAfterTwoRequests() {
         model.script("not json");
 
-        assertThatThrownBy(() -> agent.offer()).isInstanceOf(RuntimeException.class);
+        assertThatThrownBy(() -> agent.offer()).isInstanceOf(OutputGuardrailException.class)
+                .hasMessageContaining("The answer is not valid JSON");
         assertThat(model.requests()).hasSize(2);
     }
 }
