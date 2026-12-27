@@ -1,12 +1,12 @@
 package org.acme.claims.customerview;
 
+import org.acme.llm.StubChatModel;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
-import org.acme.claims.llm.StubChatModel;
 import org.acme.claims.policy.PolicyType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

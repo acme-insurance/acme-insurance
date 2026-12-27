@@ -1,5 +1,6 @@
 package org.acme.claims.replay;
 
+import org.acme.llm.StubChatModel;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -10,7 +11,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.acme.claims.fraud.FraudAssessment;
 import org.acme.claims.fraud.FraudScorer;
-import org.acme.claims.llm.StubChatModel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

@@ -1,5 +1,6 @@
 package org.acme.claims.damage;
 
+import org.acme.llm.StubChatModel;
 import org.acme.claims.llm.ShortLlmTimeoutProfile;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,7 +18,6 @@ import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 import org.acme.claims.documents.Document;
-import org.acme.claims.llm.StubChatModel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 

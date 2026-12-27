@@ -1,5 +1,6 @@
 package org.acme.claims.llm;
 
+import org.acme.llm.StubChatModel;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -106,7 +107,7 @@ class AgentCallTimeoutTest {
                 Thread.currentThread().interrupt();
                 throw new IllegalStateException("The call was interrupted before the test released it", e);
             }
-            return StubChatModel.ANSWER;
+            return "stubbed answer";
         });
     }
 

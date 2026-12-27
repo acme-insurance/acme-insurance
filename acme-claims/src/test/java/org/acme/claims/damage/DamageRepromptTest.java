@@ -1,5 +1,6 @@
 package org.acme.claims.damage;
 
+import org.acme.llm.StubChatModel;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -18,7 +19,6 @@ import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
-import org.acme.claims.llm.StubChatModel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

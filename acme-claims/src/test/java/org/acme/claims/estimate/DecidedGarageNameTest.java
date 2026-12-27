@@ -1,5 +1,6 @@
 package org.acme.claims.estimate;
 
+import org.acme.llm.StubChatModel;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -18,7 +19,6 @@ import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.DecidedClaimsSummaryResponse;
 import org.acme.claims.ClaimCleanup;
-import org.acme.claims.llm.StubChatModel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

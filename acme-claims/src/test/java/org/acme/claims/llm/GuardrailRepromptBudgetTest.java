@@ -1,5 +1,6 @@
 package org.acme.claims.llm;
 
+import org.acme.llm.StubChatModel;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;

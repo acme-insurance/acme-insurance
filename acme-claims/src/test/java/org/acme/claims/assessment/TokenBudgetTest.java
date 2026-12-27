@@ -1,5 +1,6 @@
 package org.acme.claims.assessment;
 
+import org.acme.llm.StubChatModel;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
@@ -9,7 +10,6 @@ import org.acme.api.claims.IncidentType;
 import org.acme.claims.ClaimAssessor;
 import org.acme.claims.ClaimEntity;
 import org.acme.claims.StuckAssessmentRecovery;
-import org.acme.claims.llm.StubChatModel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 

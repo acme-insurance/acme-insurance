@@ -1,5 +1,6 @@
 package org.acme.claims.e2e;
 
+import org.acme.llm.StubChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -13,7 +14,6 @@ import org.acme.api.claims.FraudLevel;
 import org.acme.api.claims.ValueTier;
 import org.acme.claims.ClaimCleanup;
 import org.acme.claims.ClaimEntity;
-import org.acme.claims.llm.StubChatModel;
 import org.acme.claims.KafkaTopic;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.BeforeEach;
