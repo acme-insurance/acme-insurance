@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -66,7 +67,10 @@ public class HoldingPolicyChanges extends PolicyChanges {
      * @param timeout how long to wait for the held event
      */
     public void awaitHeld(Duration timeout) throws InterruptedException {
-        throw new UnsupportedOperationException();
+        if (!held.await(timeout.toNanos(), TimeUnit.NANOSECONDS)) {
+            throw new AssertionError("The policy event with key '" + heldKey + "' did not reach the double within "
+                    + timeout);
+        }
     }
 
     /**
