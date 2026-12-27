@@ -3,8 +3,16 @@ package org.acme.audit;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Audit log stored in PostgreSQL through {@link AuditEntryEntity}.
@@ -28,12 +36,16 @@ public class PersistentAuditLog implements AuditLog {
         if (details == null) {
             throw new IllegalArgumentException("details must not be null");
         }
+        lockSubject(subject);
+        List<AuditEntryEntity> rows = AuditEntryEntity.listBySubject(subject);
+        String previousHash = rows.isEmpty() ? null : rows.getLast().hash;
         AuditEntryEntity row = new AuditEntryEntity();
         row.subject = subject;
         row.actor = actor;
         row.action = action;
         row.details = details;
-        row.recordedAt = Instant.now();
+        row.recordedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        row.hash = hash(row, previousHash);
         row.persist();
     }
 
@@ -41,7 +53,7 @@ public class PersistentAuditLog implements AuditLog {
     @Transactional
     public List<AuditEntry> entriesOf(String subject) {
         return AuditEntryEntity.listBySubject(subject).stream()
-                .map(row -> new AuditEntry(row.subject, row.actor, row.action, row.details, row.recordedAt))
+                .map(PersistentAuditLog::toEntry)
                 .toList();
     }
 
@@ -56,7 +68,52 @@ public class PersistentAuditLog implements AuditLog {
     @Override
     @Transactional
     public AuditChainCheck checkChain(String subject) {
-        throw new UnsupportedOperationException("Not implemented yet");
+        List<AuditEntry> unchecked = new ArrayList<>();
+        String previousHash = null;
+        boolean started = false;
+        for (AuditEntryEntity row : AuditEntryEntity.listBySubject(subject)) {
+            if (row.hash == null && !started) {
+                unchecked.add(toEntry(row));
+                continue;
+            }
+            if (row.hash == null || !row.hash.equals(hash(row, previousHash))) {
+                return new AuditChainCheck(Optional.of(toEntry(row)), List.copyOf(unchecked));
+            }
+            started = true;
+            previousHash = row.hash;
+        }
+        return new AuditChainCheck(Optional.empty(), List.copyOf(unchecked));
+    }
+
+    /**
+     * Takes a lock on the subject that the database releases at the end of the transaction.
+     */
+    private static void lockSubject(String subject) {
+        AuditEntryEntity.getEntityManager()
+                .createNativeQuery("select pg_advisory_xact_lock(hashtextextended(:subject, 0))")
+                .setParameter("subject", subject)
+                .getSingleResult();
+    }
+
+    private static AuditEntry toEntry(AuditEntryEntity row) {
+        return new AuditEntry(row.subject, row.actor, row.action, row.details, row.recordedAt);
+    }
+
+    private static String hash(AuditEntryEntity row, String previousHash) {
+        MessageDigest digest;
+        try {
+            digest = MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is not available", e);
+        }
+        for (String field : new String[] { row.subject, row.actor, row.action, row.details,
+                row.recordedAt.getEpochSecond() + "." + row.recordedAt.getNano(),
+                previousHash == null ? "" : previousHash }) {
+            byte[] bytes = field.getBytes(StandardCharsets.UTF_8);
+            digest.update(ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
+            digest.update(bytes);
+        }
+        return HexFormat.of().formatHex(digest.digest());
     }
 
     private static void requireText(String value, String name) {
