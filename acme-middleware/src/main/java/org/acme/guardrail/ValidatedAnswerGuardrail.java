@@ -1,10 +1,13 @@
 package org.acme.guardrail;
 
+import java.lang.reflect.Method;
 import java.lang.reflect.Type;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.TreeSet;
 
 import dev.langchain4j.guardrail.OutputGuardrail;
+import dev.langchain4j.invocation.InvocationContext;
 import dev.langchain4j.guardrail.OutputGuardrailRequest;
 import dev.langchain4j.guardrail.OutputGuardrailResult;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -37,7 +40,7 @@ public class ValidatedAnswerGuardrail implements OutputGuardrail {
 
     @Override
     public OutputGuardrailResult validate(OutputGuardrailRequest request) {
-        Type type = request.requestParams().invocationContext().methodReturnType();
+        Type type = returnType(request.requestParams().invocationContext());
         Object answer;
         try {
             answer = mapper.readValue(stripCodeFence(request.responseFromLLM().aiMessage().text()),
@@ -59,6 +62,35 @@ public class ValidatedAnswerGuardrail implements OutputGuardrail {
                             + "for them.");
         }
         return successWithResult(answer);
+    }
+
+    /**
+     * Quarkus LangChain4j does not fill the return type of the invocation context, so it is read from the AI Service
+     * method when it is missing.
+     */
+    private static Type returnType(InvocationContext context) {
+        Type type = context.methodReturnType();
+        if (type != null) {
+            return type;
+        }
+        Class<?> service;
+        try {
+            service = Class.forName(context.interfaceName(), false, Thread.currentThread().getContextClassLoader());
+        } catch (ClassNotFoundException e) {
+            throw new IllegalStateException("AI Service not found: " + context.interfaceName(), e);
+        }
+        Set<Type> types = new HashSet<>();
+        for (Method method : service.getMethods()) {
+            if (method.getName().equals(context.methodName())
+                    && method.getParameterCount() == context.methodArguments().size()) {
+                types.add(method.getGenericReturnType());
+            }
+        }
+        if (types.size() != 1) {
+            throw new IllegalStateException("Cannot find the return type of " + context.interfaceName() + "."
+                    + context.methodName());
+        }
+        return types.iterator().next();
     }
 
     private static String stripCodeFence(String text) {
