@@ -28,7 +28,7 @@ public class StepAnswers {
 
     /**
      * Returns the stored answer of the step when its input hash matches and it can be read; otherwise runs the
-     * action and stores its answer, in its own transaction. A failure to read or to write the store never fails the
+     * action and stores its answer, in its own transaction. An action that returns nothing stores nothing. A failure to read or to write the store never fails the
      * step: the agent is called, or the answer is not kept.
      *
      * @param claimId the claim
@@ -47,7 +47,9 @@ public class StepAnswers {
             return stored;
         }
         T answer = action.get();
-        store(claimId, step, hash, answer);
+        if (answer != null) {
+            store(claimId, step, hash, answer);
+        }
         return answer;
     }
 
