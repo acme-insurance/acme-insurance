@@ -58,7 +58,7 @@ public class LlmRiskScorer implements RiskScorer {
         try (TokenUsageScope tokens = TokenUsageScope.open()) {
             RiskAssessment assessment;
             try {
-                assessment = agent.assess(facts);
+                assessment = agent.assess(auditSubject, facts);
             } catch (RuntimeException e) {
                 audit(auditSubject, facts, new Failure("The model call failed or timed out"), start, tokens.usage());
                 throw new RiskException("The model call failed", e);

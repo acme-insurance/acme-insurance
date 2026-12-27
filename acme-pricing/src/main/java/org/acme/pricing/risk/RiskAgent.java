@@ -2,6 +2,8 @@ package org.acme.pricing.risk;
 
 import dev.langchain4j.service.SystemMessage;
 import dev.langchain4j.service.UserMessage;
+import dev.langchain4j.service.V;
+import org.acme.agentcall.AuditSubject;
 import io.quarkiverse.langchain4j.RegisterAiService;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.faulttolerance.Timeout;
@@ -18,6 +20,7 @@ public interface RiskAgent {
     /**
      * Rates the risk of a policy.
      *
+     * @param claimId the audit subject: the claim id. It never goes into the prompt.
      * @param facts the typed facts of the loss, the region and the policy
      * @return the risk level and its rationale
      */
@@ -34,5 +37,5 @@ public interface RiskAgent {
             - lossesOnPolicy: {facts.policyLosses}
             """)
     @Timeout
-    RiskAssessment assess(RiskFacts facts);
+    RiskAssessment assess(@AuditSubject String claimId, @V("facts") RiskFacts facts);
 }
