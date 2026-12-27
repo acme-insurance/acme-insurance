@@ -84,6 +84,14 @@ public class AuditedAgentCallInterceptor {
             Object answer;
             try {
                 answer = context.proceed();
+            } catch (InterruptedException e) {
+                try {
+                    record(method, subject, input, new Failure(FAILED_REASON), start, tokens);
+                } finally {
+                    // Catching the exception cleared the flag: set it again for the caller.
+                    Thread.currentThread().interrupt();
+                }
+                throw new AgentCallException(CALL_FAILED, e);
             } catch (Exception e) {
                 record(method, subject, input, new Failure(FAILED_REASON), start, tokens);
                 throw new AgentCallException(CALL_FAILED, e);
