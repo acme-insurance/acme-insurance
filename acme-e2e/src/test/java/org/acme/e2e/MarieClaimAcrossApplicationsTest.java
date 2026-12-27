@@ -6,6 +6,7 @@ import static org.awaitility.Awaitility.await;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -194,7 +195,7 @@ class MarieClaimAcrossApplicationsTest {
 
     @Test
     @Order(11)
-    void costAc2TheTotalsMatchTheRequestsOfTheFakeModelServer() throws Exception {
+    void costAc2TheLinesAndTheTotalAreThePricedCostOfTheFakeModelCalls() throws Exception {
         long calls = model.requests().size();
         long input = calls * FakeOpenAiServer.INPUT_TOKENS;
         long output = calls * FakeOpenAiServer.OUTPUT_TOKENS;
@@ -202,19 +203,30 @@ class MarieClaimAcrossApplicationsTest {
 
         assertThat(result.exitCode()).as(result.output()).isZero();
         // The label, calls, input, output, no usage and EUR columns. The fake model reports a usage for every call.
-        // The Compose stack sets no model price, so the lines have no cost and the total is 0.00.
+        List<List<String>> lines = result.output().lines().map(line -> List.of(line.trim().split("\\s+")))
+                .filter(fields -> fields.size() == 8 && List.of("Claims", "Pricing", "CRM").contains(fields.getFirst()))
+                .toList();
+        assertThat(lines).isNotEmpty();
+        BigDecimal total = BigDecimal.ZERO;
+        for (List<String> fields : lines) {
+            // The script prints the cost of a line rounded to the cent, as the endpoint does.
+            BigDecimal expected = pricedCost(Long.parseLong(fields.get(4)), Long.parseLong(fields.get(5)));
+            // A priced line shows a cost, even 0.00 when its few calls cost less than a cent: only an unpriced one shows "-".
+            assertThat(fields.get(7)).as(String.join(" ", fields)).isNotEqualTo("-").isEqualTo(expected.toPlainString());
+            total = total.add(expected);
+        }
         assertThat(totalFields(result)).containsExactly("Total", String.valueOf(calls), String.valueOf(input),
-                String.valueOf(output), "0", "0.00");
+                String.valueOf(output), "0", total.toPlainString());
     }
 
-    @Test
-    @Order(12)
-    void costAc3AModelWithoutPriceShowsADashOnItsLines() throws Exception {
-        ScriptResult result = tokenCost(Duration.ofMinutes(5));
-
-        assertThat(result.exitCode()).as(result.output()).isZero();
-        assertThat(result.output().lines().filter(line -> line.contains("FraudAgent")).findFirst().orElseThrow())
-                .endsWith("-");
+    /**
+     * The cost in EUR of the given tokens at the price of {@code gpt-4o-mini} in {@code compose.yaml}: 0.15 EUR per
+     * million input tokens and 0.60 EUR per million output tokens, rounded to the cent.
+     */
+    private static BigDecimal pricedCost(long input, long output) {
+        return new BigDecimal("0.15").multiply(BigDecimal.valueOf(input))
+                .add(new BigDecimal("0.60").multiply(BigDecimal.valueOf(output)))
+                .divide(BigDecimal.valueOf(1_000_000), 2, RoundingMode.HALF_UP);
     }
 
     @Test
