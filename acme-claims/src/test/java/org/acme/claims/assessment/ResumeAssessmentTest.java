@@ -11,7 +11,7 @@ import org.acme.claims.ClaimEntity;
 import org.acme.claims.StoredAnswer;
 import org.acme.claims.StuckAssessmentConfig;
 import org.acme.claims.StuckAssessmentRecovery;
-import org.acme.claims.llm.StubChatModel;
+import org.acme.llm.StubChatModel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
