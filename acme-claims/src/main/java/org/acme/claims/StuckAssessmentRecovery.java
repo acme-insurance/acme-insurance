@@ -14,8 +14,9 @@ import java.util.UUID;
 
 /**
  * Periodic job that recovers two kinds of claims. It starts the assessment of a claim left in {@code REGISTERED}, for
- * example when the application stopped before the assessment began. It fails the claims whose assessment never
- * finished, for example when the write of {@code ASSESSMENT_FAILED} itself failed. It does not retry that assessment.
+ * example when the application stopped before the assessment began. It handles the claims whose assessment never
+ * finished, for example when Claims stopped: while attempts are left the claim goes back to {@code REGISTERED} and is
+ * assessed again, using the stored answers of the steps that finished (ADR 0015); otherwise it is failed.
  */
 @ApplicationScoped
 public class StuckAssessmentRecovery {
@@ -28,8 +29,11 @@ public class StuckAssessmentRecovery {
     private final StuckAssessmentConfig config;
     private final Clock clock;
     private final ClaimAssessor assessor;
+    private final AssessmentRetryConfig retry;
 
-    public StuckAssessmentRecovery(StuckAssessmentConfig config, Clock clock, ClaimAssessor assessor) {
+    public StuckAssessmentRecovery(StuckAssessmentConfig config, Clock clock, ClaimAssessor assessor,
+            AssessmentRetryConfig retry) {
+        this.retry = retry;
         this.config = config;
         this.clock = clock;
         this.assessor = assessor;
@@ -43,15 +47,17 @@ public class StuckAssessmentRecovery {
      * claims are failed on time. A claim whose start throws stays {@code REGISTERED} for the next run; the claim id and the
      * exception class are logged, never the message.
      *
-     * <p>Then fails every claim in {@code ASSESSING} since longer than the configured timeout, or with no
-     * {@code assessingSince} (set before that column existed). Each claim is failed in its own transaction, so one
-     * failure does not stop the others. A claim that finished meanwhile is left alone.
+     * <p>First handles every claim in {@code ASSESSING} since longer than the configured timeout, or with no
+     * {@code assessingSince} (set before that column existed). With attempts left (see
+     * {@code acme.claims.max-assessment-attempts}) it goes back to {@code REGISTERED}, due at once, so this run
+     * assesses it; without, it is failed. Each claim is handled in its own transaction, so one failure does not stop
+     * the others. A claim that finished meanwhile is left alone.
      */
     @Scheduled(every = "{acme.claims.recovery-interval}", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
     @RunOnVirtualThread
     public void recover() {
+        recoverStuckAssessing();
         assessOverdueRegistered();
-        failStuckAssessing();
     }
 
     private void assessOverdueRegistered() {
@@ -71,24 +77,32 @@ public class StuckAssessmentRecovery {
         }
     }
 
-    private void failStuckAssessing() {
+    private void recoverStuckAssessing() {
         List<UUID> stuck = QuarkusTransaction.requiringNew().call(() ->
                 ClaimEntity.assessingSince(clock.instant().minus(config.assessmentTimeout())).stream()
                         .map(claim -> claim.id).toList());
         for (UUID id : stuck) {
             try {
-                QuarkusTransaction.requiringNew().run(() -> fail(id));
+                QuarkusTransaction.requiringNew().run(() -> requeueOrFail(id));
             } catch (RuntimeException e) {
-                LOG.warnf("Claim %s could not be failed: %s", id, e.getClass().getName());
+                LOG.warnf("Claim %s could not be recovered: %s", id, e.getClass().getName());
             }
         }
     }
 
-    private void fail(UUID id) {
+    private void requeueOrFail(UUID id) {
         ClaimEntity claim = ClaimEntity.findById(id);
         if (claim == null || claim.status != ClaimStatus.ASSESSING
                 || (claim.assessingSince != null
                         && !claim.assessingSince.isBefore(clock.instant().minus(config.assessmentTimeout())))) {
+            return;
+        }
+        if (claim.assessmentAttempts < retry.maxAssessmentAttempts()) {
+            claim.status = ClaimStatus.REGISTERED;
+            claim.assessingSince = null;
+            claim.nextAttemptAt = clock.instant();
+            LOG.infof("Claim %s was still assessing after %s, assessed again (attempt %d used)", id,
+                    config.assessmentTimeout(), claim.assessmentAttempts);
             return;
         }
         claim.status = ClaimStatus.ASSESSMENT_FAILED;
