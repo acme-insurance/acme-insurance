@@ -177,6 +177,7 @@ class ParallelAssessmentLimitTest {
             claim.description = "Hail damaged the roof";
             claim.status = ClaimStatus.ASSESSING;
             claim.assessingSince = Instant.now().minus(Duration.ofDays(1));
+            claim.assessmentAttempts = Integer.MAX_VALUE;
             claim.persist();
             return claim.id;
         });

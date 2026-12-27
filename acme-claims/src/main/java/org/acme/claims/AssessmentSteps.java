@@ -98,7 +98,7 @@ public final class AssessmentSteps {
                 + estimate.total() + " " + estimate.currency() + ", "
                 + (estimate.consistent() ? "consistent" : "not consistent") + " with the sum of the lines.";
         return new EstimateStep(estimate.garageName(), estimate.vehiclePlate(), items, estimate.total(),
-                estimate.currency(), estimate.consistent(), rationale);
+                estimate.currency(), estimate.consistent(), rationale, estimate.textSteersModel());
     }
 
     /**

@@ -27,8 +27,10 @@ import org.acme.claims.fraud.FraudCaseBuilder;
 import org.acme.api.claims.FraudLevel;
 import org.acme.claims.fraud.FraudScorer;
 import org.acme.claims.policy.Policy;
+import org.acme.claims.policy.PolicyConfig;
 import org.acme.claims.policy.PolicyFreshness;
 import org.acme.claims.policy.PolicyService;
+import org.acme.claims.policy.PolicySource;
 import org.acme.claims.routing.ClaimRouter;
 import org.acme.claims.routing.RoutingConfig;
 import org.acme.claims.routing.RoutingDecision;
@@ -137,12 +139,14 @@ public class ClaimAssessor {
     private final AgentUsageReport usage;
     private final TokenBudgetConfig budget;
     private final StepAnswers answers;
+    private final PolicyConfig policyConfig;
 
     public ClaimAssessor(DocumentService documents, PolicyService policies, PolicyFreshness freshness, EstimateExtractor extractor,
             DamageAssessor damageAssessor, CoverageChecker coverageChecker, FraudScorer fraudScorer,
             CustomerViewer customerViewer, ClaimRouter router, RoutingConfig routingConfig, DecisionRecorder decisions,
             AuditLog auditLog, ObjectMapper mapper, Clock clock, AssessmentLimitConfig limit,
-            AssessmentRetryConfig retry, AgentUsageReport usage, TokenBudgetConfig budget, StepAnswers answers) {
+            AssessmentRetryConfig retry, AgentUsageReport usage, TokenBudgetConfig budget, StepAnswers answers,
+            PolicyConfig policyConfig) {
         this.documents = documents;
         this.policies = policies;
         this.freshness = freshness;
@@ -162,6 +166,7 @@ public class ClaimAssessor {
         this.usage = usage;
         this.budget = budget;
         this.answers = answers;
+        this.policyConfig = policyConfig;
     }
 
     /**
@@ -349,7 +354,8 @@ public class ClaimAssessor {
                 AssessmentSteps.DAMAGE, DamageInput.of(claim.description(), photos), DamageAssessment.class,
                 () -> damageAssessor.assess(claim.id(), claim.description(), photos)));
         Policy policy = policies.findPolicy(claim.policyNumber())
-                .orElseThrow(() -> new StepFailure(AssessmentSteps.COVERAGE, "Unknown policy: " + claim.policyNumber()));
+                .orElseThrow(() -> new StepFailure(AssessmentSteps.COVERAGE, "Unknown policy: " + claim.policyNumber(),
+                        policyConfig.source() == PolicySource.VIEW));
         CoverageResult coverage = run(AssessmentSteps.COVERAGE, () -> coverageChecker.check(policy, claim.incidentDate(),
                 claim.incidentType(), estimate.total()));
         run(AssessmentSteps.COVERAGE, () -> {
