@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import org.acme.agentcall.AgentCallException;
 import org.acme.audit.AuditEntry;
 import org.acme.audit.AuditLog;
 import org.acme.crm.llm.StubChatModel;
@@ -32,7 +33,7 @@ class OfferTokenUsageTest {
     private static final OfferFacts MARIE = new OfferFacts(ProductType.HOME, 7, 2);
 
     @Inject
-    HailOfferWriter writer;
+    OfferAgent agent;
 
     @Inject
     StubChatModel model;
@@ -67,7 +68,7 @@ class OfferTokenUsageTest {
     void ac2TheEntryHoldsTheTokensTheModelReported() {
         model.reportTokens(120, 30);
 
-        writer.write(MARIE, subject);
+        agent.write(subject, MARIE);
 
         JsonNode usage = details().get("tokenUsage");
         assertThat(usage.get("inputTokens").asInt()).isEqualTo(120);
@@ -76,7 +77,7 @@ class OfferTokenUsageTest {
 
     @Test
     void ac3AModelThatReportsNoUsageLeavesNullTokens() {
-        writer.write(MARIE, subject);
+        agent.write(subject, MARIE);
 
         JsonNode details = details();
         assertThat(details.has("tokenUsage")).isTrue();
@@ -84,16 +85,16 @@ class OfferTokenUsageTest {
     }
 
     @Test
-    void ac2AFailedCallStillHoldsTheTokensTheModelReportedBeforeTheFailure() {
+    void ac2AFailedCallStillHoldsTheTokensOfEveryRequestBeforeTheFailure() {
         model.reportTokens(120, 30);
         model.answerWith(() -> "not a JSON answer");
 
-        assertThatThrownBy(() -> writer.write(MARIE, subject)).isInstanceOf(HailOfferException.class);
+        assertThatThrownBy(() -> agent.write(subject, MARIE)).isInstanceOf(AgentCallException.class);
 
         JsonNode details = details();
         assertThat(details.get("output").has("failed")).isTrue();
         JsonNode usage = details.get("tokenUsage");
-        assertThat(usage.get("inputTokens").asInt()).isEqualTo(120);
-        assertThat(usage.get("outputTokens").asInt()).isEqualTo(30);
+        assertThat(usage.get("inputTokens").asInt()).isEqualTo(240);
+        assertThat(usage.get("outputTokens").asInt()).isEqualTo(60);
     }
 }

@@ -20,12 +20,12 @@ public class HailOfferCreator {
 
     private final ActivePolicies policies;
     private final HailOfferEligibility eligibility;
-    private final HailOfferWriter writer;
+    private final OfferAgent agent;
 
-    public HailOfferCreator(ActivePolicies policies, HailOfferEligibility eligibility, HailOfferWriter writer) {
+    public HailOfferCreator(ActivePolicies policies, HailOfferEligibility eligibility, OfferAgent agent) {
         this.policies = policies;
         this.eligibility = eligibility;
-        this.writer = writer;
+        this.agent = agent;
     }
 
     /**
@@ -58,7 +58,7 @@ public class HailOfferCreator {
             return false;
         }
         OfferFacts offerFacts = new OfferFacts(facts.get().productType(), years.getAsInt(), months.getAsInt());
-        HailOffer offer = writer.write(offerFacts, claimId.toString());
+        HailOffer offer = agent.write(claimId.toString(), offerFacts);
         QuarkusTransaction.requiringNew().run(() -> store(customerId, claimId, policyNumber, offer));
         return true;
     }

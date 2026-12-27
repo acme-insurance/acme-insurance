@@ -9,7 +9,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
-import org.acme.crm.offer.HailOfferWriter;
+import org.acme.crm.offer.OfferAgent;
 import org.acme.crm.offer.OfferFacts;
 import org.acme.crm.policy.ProductType;
 import org.junit.jupiter.api.AfterAll;
@@ -57,7 +57,7 @@ class StrictJsonSchemaTest {
     private static final OfferFacts FACTS = new OfferFacts(ProductType.HOME, 7, 2);
 
     @Inject
-    HailOfferWriter writer;
+    OfferAgent agent;
 
     @Inject
     ObjectMapper mapper;
@@ -78,7 +78,7 @@ class StrictJsonSchemaTest {
     void ac1TheJsonSchemaOfTheRequestIsStrict() {
         openAi.answerWith(ANSWER);
 
-        writer.write(FACTS, "customer-" + java.util.UUID.randomUUID());
+        agent.write("customer-" + java.util.UUID.randomUUID(), FACTS);
 
         assertThat(openAi.bodies()).isNotEmpty();
         JsonNode schema = mapper.readTree(openAi.bodies().getFirst()).path("response_format")

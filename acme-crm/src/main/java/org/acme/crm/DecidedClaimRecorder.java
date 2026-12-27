@@ -4,7 +4,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import org.acme.api.claims.IncidentType;
 import org.acme.crm.offer.HailOfferCreator;
-import org.acme.crm.offer.HailOfferException;
+import org.acme.agentcall.AgentCallException;
 import org.acme.crm.retention.RetentionTaskCreator;
 
 import org.jboss.logging.Logger;
@@ -91,13 +91,13 @@ public class DecidedClaimRecorder {
     }
 
     /**
-     * Only a failed offer agent call is tolerated: it is logged with the claim id, and the writer has recorded the call
+     * Only a failed offer agent call is tolerated: it is logged with the claim id, and the agent call is recorded the call
      * in the audit log. Any other failure, such as a failure to store the offer, reaches the channel failure strategy.
      */
     private void proposeOffer(String customerId, UUID claimId, String policyNumber, IncidentType incidentType) {
         try {
             hailOffers.proposeIfEligible(customerId, claimId, policyNumber, incidentType);
-        } catch (HailOfferException e) {
+        } catch (AgentCallException e) {
             LOG.errorf(e, "Cannot write the hail offer of claim %s", claimId);
         } catch (RuntimeException e) {
             LOG.errorf(e, "Cannot store the hail offer of claim %s", claimId);
