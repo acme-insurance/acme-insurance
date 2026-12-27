@@ -102,6 +102,7 @@ class ClaimResourceTest {
         assertThat(response.statusCode()).isEqualTo(200);
         ClaimResponse read = response.as(ClaimResponse.class);
         assertThat(read.proposal().estimate().garageName()).isEqualTo("Garage Dupont");
+        assertThat(read.proposal().estimate().textSteersModel()).isFalse();
         assertThat(read.proposal().damage().damageType()).isEqualTo("HAIL");
         assertThat(read.proposal().coverage().covered()).isTrue();
         assertThat(read.proposal().fraud()).isNull();

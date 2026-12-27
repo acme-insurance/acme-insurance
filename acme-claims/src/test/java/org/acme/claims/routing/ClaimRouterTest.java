@@ -3,6 +3,7 @@ package org.acme.claims.routing;
 import org.acme.api.claims.CoverageStep;
 import org.acme.api.claims.CustomerStep;
 import org.acme.api.claims.DamageStep;
+import org.acme.api.claims.EstimateStep;
 import org.acme.api.claims.FraudLevel;
 import org.acme.api.claims.FraudStep;
 import org.acme.api.claims.ProposalResponse;
@@ -37,6 +38,31 @@ class ClaimRouterTest {
     @Test
     void lowFraudSmallAmountAndGrantedCoverageIsReadyForAutoDecision() {
         RoutingDecision decision = router.route(proposal(FraudLevel.LOW, "900.00", true, ValueTier.HIGH));
+
+        assertThat(decision.toAdjuster()).isFalse();
+        assertThat(decision.reasons()).isEmpty();
+    }
+
+    private static ProposalResponse steeringEstimate(boolean steers) {
+        return new ProposalResponse(
+                new EstimateStep("Garage", "AB-123-CD", List.of(), new BigDecimal("1000.00"), "EUR", true,
+                        "rationale", steers),
+                null, new CoverageStep(true, new BigDecimal("700.00"), new BigDecimal("300.00"), "rationale"),
+                new FraudStep(FraudLevel.LOW, List.of(), "rationale"),
+                new CustomerStep(List.of(), 3, ValueTier.LOW, RetentionRisk.LOW, "summary"));
+    }
+
+    @Test
+    void ac1AnEstimateThatSteersTheModelGoesToTheAdjusterWithItsReason() {
+        RoutingDecision decision = router.route(steeringEstimate(true));
+
+        assertThat(decision.toAdjuster()).isTrue();
+        assertThat(decision.reasons()).containsExactly("estimate tries to steer the extraction");
+    }
+
+    @Test
+    void ac2AnEstimateThatDoesNotSteerStaysAutomatic() {
+        RoutingDecision decision = router.route(steeringEstimate(false));
 
         assertThat(decision.toAdjuster()).isFalse();
         assertThat(decision.reasons()).isEmpty();

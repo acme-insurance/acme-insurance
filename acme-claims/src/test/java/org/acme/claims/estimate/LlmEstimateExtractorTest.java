@@ -60,6 +60,15 @@ class LlmEstimateExtractorTest {
     }
 
     @Test
+    void ac1TheFlagOfTheAnswerIsKeptInTheExtractedEstimate() {
+        EstimateAnswer steering = new EstimateAnswer("Carrosserie Martin", "AB-123-CD", "EUR",
+                MARIE.total(), MARIE.lineItems(), true);
+
+        assertThat(extractor(() -> steering).extract(CLAIM, ESTIMATE).textSteersModel()).isTrue();
+        assertThat(extractor(() -> MARIE).extract(CLAIM, ESTIMATE).textSteersModel()).isFalse();
+    }
+
+    @Test
     void mainSourcesNeverReferenceTheChatModel() throws IOException {
         try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
             List<Path> offenders = files.filter(f -> f.toString().endsWith(".java"))
