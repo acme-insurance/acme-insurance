@@ -11,8 +11,8 @@ import java.util.UUID;
 
 import org.acme.api.claims.IncidentType;
 import org.acme.pricing.llm.StubChatModel;
+import org.acme.pricing.risk.RiskAgent;
 import org.acme.pricing.risk.RiskFacts;
-import org.acme.pricing.risk.RiskScorer;
 import org.acme.pricing.risk.Risks;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.junit.jupiter.api.AfterEach;
@@ -51,7 +51,7 @@ class ClaimTraceTest {
     StubChatModel model;
 
     @Inject
-    RiskScorer scorer;
+    RiskAgent agent;
 
     @Inject
     Risks risks;
@@ -92,7 +92,7 @@ class ClaimTraceTest {
     void ac3TheAgentCallSpanHasTheModelAndTheTokensAndNoText() {
         model.reportTokens(120, 30);
 
-        scorer.score("trace-" + UUID.randomUUID(),
+        agent.assess("trace-" + UUID.randomUUID(),
                 new RiskFacts(IncidentType.HAIL, "FR-IDF", 12, new BigDecimal("48000.00"), 1));
 
         await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(chatSpans()).hasSize(1));
