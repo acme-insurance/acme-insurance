@@ -9,6 +9,7 @@ import org.acme.api.claims.FraudStep;
 import org.acme.api.claims.ProposalResponse;
 import org.acme.api.claims.RetentionRisk;
 import org.acme.api.claims.ValueTier;
+import io.smallrye.config.SmallRyeConfigBuilder;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -18,7 +19,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ClaimRouterTest {
 
-    private final ClaimRouter router = new ClaimRouter(() -> new BigDecimal("2000.00"));
+    private final ClaimRouter router = router(true);
+
+    private static ClaimRouter router(boolean automaticApproval) {
+        return new ClaimRouter(new RoutingConfig() {
+            @Override
+            public BigDecimal amountThreshold() {
+                return new BigDecimal("2000.00");
+            }
+
+            @Override
+            public boolean automaticApproval() {
+                return automaticApproval;
+            }
+        });
+    }
 
     private static ProposalResponse proposal(FraudLevel fraud, String payable, boolean covered, ValueTier tier) {
         return new ProposalResponse(null, null,
@@ -137,5 +152,30 @@ class ClaimRouterTest {
 
         assertThat(decision.toAdjuster()).isFalse();
         assertThat(decision.reasons()).isEmpty();
+    }
+
+    @Test
+    void withAutomaticApprovalOffACoveredLowFraudClaimGoesToTheAdjusterWithThatReason() {
+        RoutingDecision decision = router(false).route(proposal(FraudLevel.LOW, "1000.00", true, ValueTier.LOW));
+
+        assertThat(decision.toAdjuster()).isTrue();
+        assertThat(decision.reasons()).containsExactly("automatic approval is off");
+    }
+
+    @Test
+    void withAutomaticApprovalOffAClaimWithAnotherReasonHasBothReasons() {
+        RoutingDecision decision = router(false).route(proposal(FraudLevel.HIGH, "1000.00", true, ValueTier.LOW));
+
+        assertThat(decision.reasons()).containsExactly("fraud level HIGH", "automatic approval is off");
+    }
+
+    @Test
+    void automaticApprovalIsOnByDefault() {
+        RoutingConfig config = new SmallRyeConfigBuilder().withMapping(RoutingConfig.class).build()
+                .getConfigMapping(RoutingConfig.class);
+
+        assertThat(config.automaticApproval()).isTrue();
+        assertThat(new ClaimRouter(config).route(proposal(FraudLevel.LOW, "1000.00", true, ValueTier.LOW)).toAdjuster())
+                .isFalse();
     }
 }

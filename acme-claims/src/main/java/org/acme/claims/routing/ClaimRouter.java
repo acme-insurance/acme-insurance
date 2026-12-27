@@ -44,6 +44,9 @@ public class ClaimRouter {
         if (proposal.coverage().payableAmount().compareTo(threshold) > 0) {
             reasons.add(String.format(Locale.ROOT, "amount above %,.2f EUR", threshold));
         }
+        if (!config.automaticApproval()) {
+            reasons.add("automatic approval is off");
+        }
         if (!proposal.coverage().covered()) {
             reasons.add(proposal.customer().valueTier() == ValueTier.HIGH
                     ? "high value customer and coverage denied"

@@ -16,4 +16,10 @@ public interface RoutingConfig {
      */
     @WithDefault("2000.00")
     BigDecimal amountThreshold();
+
+    /**
+     * When false, every claim goes to an adjuster. Read at startup.
+     */
+    @WithDefault("true")
+    boolean automaticApproval();
 }
