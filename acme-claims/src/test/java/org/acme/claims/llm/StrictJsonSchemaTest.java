@@ -1,5 +1,6 @@
 package org.acme.claims.llm;
 
+import org.acme.llm.StubChatModel;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.ServerSocket;
@@ -49,7 +50,7 @@ class StrictJsonSchemaTest {
                     throw new UncheckedIOException(e);
                 }
             }
-            return Map.of("quarkus.arc.exclude-types", "org.acme.claims.llm.StubChatModel",
+            return Map.of("quarkus.arc.exclude-types", "org.acme.llm.StubChatModel",
                     "quarkus.langchain4j.openai.base-url", "http://127.0.0.1:" + System.getProperty(PORT_PROPERTY) + "/v1/");
         }
     }

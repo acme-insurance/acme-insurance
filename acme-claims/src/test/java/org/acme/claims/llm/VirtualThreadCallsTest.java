@@ -1,5 +1,6 @@
 package org.acme.claims.llm;
 
+import org.acme.llm.StubChatModel;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;

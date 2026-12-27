@@ -1,5 +1,6 @@
 package org.acme.claims.fraud;
 
+import org.acme.llm.StubChatModel;
 import org.acme.claims.llm.ShortLlmTimeoutProfile;
 import org.acme.api.claims.FraudLevel;
 import java.math.BigDecimal;
@@ -14,7 +15,6 @@ import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 import org.acme.api.claims.IncidentType;
-import org.acme.claims.llm.StubChatModel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

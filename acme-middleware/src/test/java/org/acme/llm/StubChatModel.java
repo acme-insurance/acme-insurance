@@ -1,7 +1,8 @@
-package org.acme.claims.llm;
+package org.acme.llm;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -9,6 +10,7 @@ import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.listener.ChatModelListener;
 import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.request.ChatRequestParameters;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.output.TokenUsage;
 import jakarta.annotation.Priority;
@@ -19,23 +21,30 @@ import jakarta.inject.Inject;
 
 /**
  * Test double that replaces the OpenAI chat model: it never leaves the JVM. Tests can program the answer and the reported token
- * usage, and read the requests it received. It calls the chat model listeners of the application, like a real model.
+ * usage, make it fail or block, and read the requests it received. It calls the chat model listeners of the application, like a real model.
  */
 @Alternative
 @Priority(1)
 @ApplicationScoped
 public class StubChatModel implements ChatModel {
 
-    /**
-     * Canned answer returned for every request unless a test programs another one.
-     */
-    public static final String ANSWER = "stubbed answer";
-
     private final List<ChatRequest> requests = new CopyOnWriteArrayList<>();
 
-    private volatile Function<ChatRequest, String> answer = request -> ANSWER;
+    private final String defaultAnswer;
+
+    private volatile Function<ChatRequest, String> answer;
 
     private volatile TokenUsage tokenUsage;
+
+    private final CountDownLatch release = new CountDownLatch(1);
+
+    private volatile String servedModel;
+
+    private volatile String requestedModel;
+
+    private volatile boolean failing;
+
+    private volatile boolean blocking;
 
     private final List<ChatModelListener> listeners;
 
@@ -43,10 +52,13 @@ public class StubChatModel implements ChatModel {
      * Creates the stub.
      *
      * @param listeners the chat model listeners of the application
+     * @param config the configuration of the stub
      */
     @Inject
-    public StubChatModel(Instance<ChatModelListener> listeners) {
+    public StubChatModel(Instance<ChatModelListener> listeners, StubChatModelConfig config) {
         this.listeners = listeners.stream().toList();
+        this.defaultAnswer = config.defaultAnswer();
+        this.answer = request -> defaultAnswer;
     }
 
     /**
@@ -96,12 +108,63 @@ public class StubChatModel implements ChatModel {
     }
 
     /**
-     * Restores the canned answer and forgets the received requests.
+     * Restores the default answer and forgets the received requests, the reported tokens and the failing, blocking
+     * and model name settings.
      */
     public void reset() {
-        answer = request -> ANSWER;
+        answer = request -> defaultAnswer;
         tokenUsage = null;
+        servedModel = null;
+        requestedModel = null;
+        failing = false;
+        blocking = false;
         requests.clear();
+    }
+
+    /**
+     * Sets the model name the stub reports as served model in its answers.
+     *
+     * @param name the served model name
+     */
+    public void servedModel(String name) {
+        servedModel = name;
+    }
+
+    /**
+     * Sets the model name requested by the stub in its default request parameters.
+     *
+     * @param name the requested model name
+     */
+    public void requestedModel(String name) {
+        requestedModel = name;
+    }
+
+    /**
+     * Makes the following requests fail.
+     */
+    public void fail() {
+        failing = true;
+    }
+
+    /**
+     * Makes the following requests wait until {@link #release()} is called.
+     */
+    public void block() {
+        blocking = true;
+    }
+
+    /**
+     * Frees the requests that wait, so the application does not wait for them at shutdown.
+     */
+    public void release() {
+        release.countDown();
+    }
+
+    @Override
+    public ChatRequestParameters defaultRequestParameters() {
+        String name = requestedModel;
+        return name == null ? ChatModel.super.defaultRequestParameters()
+                : ChatRequestParameters.builder().modelName(name).build();
     }
 
     @Override
@@ -112,6 +175,18 @@ public class StubChatModel implements ChatModel {
     @Override
     public ChatResponse doChat(ChatRequest request) {
         requests.add(request);
-        return ChatResponse.builder().aiMessage(AiMessage.from(answer.apply(request))).tokenUsage(tokenUsage).build();
+        if (failing) {
+            throw new IllegalStateException("model secret message");
+        }
+        if (blocking) {
+            try {
+                release.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("interrupted");
+            }
+        }
+        return ChatResponse.builder().aiMessage(AiMessage.from(answer.apply(request))).modelName(servedModel)
+                .tokenUsage(tokenUsage).build();
     }
 }

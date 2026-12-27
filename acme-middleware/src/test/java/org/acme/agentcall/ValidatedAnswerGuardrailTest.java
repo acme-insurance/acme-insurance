@@ -6,6 +6,7 @@ import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import org.acme.llm.StubChatModel;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,13 @@ class ValidatedAnswerGuardrailTest {
         model.reset();
     }
 
+    /**
+     * Gives these answers in order, one per request, and repeats the last one after that.
+     */
+    private void script(String... answers) {
+        model.answerWith(request -> answers[Math.min(model.requests().size(), answers.length) - 1]);
+    }
+
     @AfterAll
     static void releaseModel() {
         io.quarkus.arc.Arc.container().instance(StubChatModel.class).get().release();
@@ -37,7 +45,7 @@ class ValidatedAnswerGuardrailTest {
 
     @Test
     void ac1ARespectfulAnswerIsAcceptedAfterOneRequest() {
-        model.script("{\"text\":\"Good offer\",\"price\":10}");
+        script("{\"text\":\"Good offer\",\"price\":10}");
 
         Offer offer = agent.offer();
 
@@ -47,7 +55,7 @@ class ValidatedAnswerGuardrailTest {
 
     @Test
     void ac2ABlankFieldIsNamedInTheSecondRequest() {
-        model.script("{\"text\":\"  \",\"price\":10}", "{\"text\":\"Fixed\",\"price\":10}");
+        script("{\"text\":\"  \",\"price\":10}", "{\"text\":\"Fixed\",\"price\":10}");
 
         Offer offer = agent.offer();
 
@@ -60,7 +68,7 @@ class ValidatedAnswerGuardrailTest {
 
     @Test
     void ac3AnAnswerThatIsNotJsonIsAskedAgain() {
-        model.script("not json", "{\"text\":\"Fixed\",\"price\":10}");
+        script("not json", "{\"text\":\"Fixed\",\"price\":10}");
 
         Offer offer = agent.offer();
 
@@ -70,7 +78,7 @@ class ValidatedAnswerGuardrailTest {
 
     @Test
     void ac4ACallThatNeverGetsAValidAnswerFailsAfterTwoRequests() {
-        model.script("not json");
+        script("not json");
 
         assertThatThrownBy(() -> agent.offer()).isInstanceOf(RuntimeException.class);
         assertThat(model.requests()).hasSize(2);

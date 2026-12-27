@@ -1,5 +1,6 @@
 package org.acme.claims.llm;
 
+import org.acme.llm.StubChatModel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -71,6 +72,6 @@ class LlmWiringTest {
 
     @Test
     void stubChatModelReplacesOpenAi() {
-        assertThat(chatModel.chat("hello")).isEqualTo(StubChatModel.ANSWER);
+        assertThat(chatModel.chat("hello")).isEqualTo("stubbed answer");
     }
 }

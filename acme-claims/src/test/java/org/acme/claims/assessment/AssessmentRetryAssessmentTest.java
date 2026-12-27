@@ -1,5 +1,6 @@
 package org.acme.claims.assessment;
 
+import org.acme.llm.StubChatModel;
 import dev.langchain4j.exception.RateLimitException;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -10,7 +11,6 @@ import org.acme.claims.AssessmentRetryConfig;
 import org.acme.claims.ClaimAssessor;
 import org.acme.claims.ClaimEntity;
 import org.acme.claims.StuckAssessmentRecovery;
-import org.acme.claims.llm.StubChatModel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 

@@ -1,8 +1,8 @@
 package org.acme.claims.estimate;
 
+import org.acme.llm.StubChatModel;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
-import org.acme.claims.llm.StubChatModel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

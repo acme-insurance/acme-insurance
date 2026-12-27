@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.acme.audit.AuditEntry;
 import org.acme.audit.AuditProfile;
 import org.acme.audit.FailingAuditLog;
+import org.acme.llm.StubChatModel;
 import org.acme.promptversion.PromptVersions;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,6 +39,9 @@ class AuditedAgentCallTest {
     @BeforeEach
     void setUp() {
         model.reset();
+        model.requestedModel("gpt-4o-mini");
+        model.servedModel("gpt-4o-mini-2024-07-18");
+        model.reportTokens(11, 7);
         auditLog.reset();
     }
 
@@ -124,7 +128,7 @@ class AuditedAgentCallTest {
         JsonNode details = onlyEntry(subject);
         assertThat(details.get("input").asString()).isEqualTo("hello");
         assertThat(details.toString()).doesNotContain("photo-bytes").doesNotContain(subject);
-        assertThat(model.lastRequest().messages().toString()).doesNotContain(subject);
+        assertThat(model.requests().getLast().messages().toString()).doesNotContain(subject);
     }
 
     @Test

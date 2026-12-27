@@ -3,7 +3,7 @@ package org.acme.claims.estimate;
 import dev.langchain4j.data.message.SystemMessage;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
-import org.acme.claims.llm.StubChatModel;
+import org.acme.llm.StubChatModel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
