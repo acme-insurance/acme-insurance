@@ -17,8 +17,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class LlmDefaultsTest {
 
     private static SmallRyeConfig config(Map<String, String> application) {
-        return new SmallRyeConfigBuilder().addDiscoveredInterceptors().addDiscoveredConverters()
-                .addDiscoveredSources()
+        return new SmallRyeConfigBuilder().addDefaultInterceptors().addDiscoveredConverters()
+                .addDefaultSources()
                 .withSources(new PropertiesConfigSource(application, "application", 250))
                 .withMapping(LlmConfig.class).build();
     }
