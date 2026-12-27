@@ -58,6 +58,11 @@ public class FailingAuditLog implements AuditLog {
     }
 
     @Override
+    public AuditChainCheck checkChain(String subject) {
+        return delegate.checkChain(subject);
+    }
+
+    @Override
     public List<AgentCall> agentCalls(String actor, java.time.Instant from, java.time.Instant to, int limit) {
         return delegate.agentCalls(actor, from, to, limit);
     }

@@ -32,6 +32,12 @@ public class AuditEntryEntity extends PanacheEntity {
     public Instant recordedAt;
 
     /**
+     * SHA-256 of the fields and of the hash before, in hex. Null for entries recorded before the chain existed.
+     */
+    @Column(length = 64)
+    public String hash;
+
+    /**
      * Lists the rows of one subject in the order they were recorded.
      *
      * @param subject the subject id
