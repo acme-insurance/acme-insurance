@@ -30,6 +30,7 @@ import org.acme.claims.policy.Policy;
 import org.acme.claims.policy.PolicyConfig;
 import org.acme.claims.policy.PolicyFreshness;
 import org.acme.claims.policy.PolicyService;
+import org.acme.claims.policy.PolicySource;
 import org.acme.claims.routing.ClaimRouter;
 import org.acme.claims.routing.RoutingConfig;
 import org.acme.claims.routing.RoutingDecision;
@@ -353,7 +354,8 @@ public class ClaimAssessor {
                 AssessmentSteps.DAMAGE, DamageInput.of(claim.description(), photos), DamageAssessment.class,
                 () -> damageAssessor.assess(claim.id(), claim.description(), photos)));
         Policy policy = policies.findPolicy(claim.policyNumber())
-                .orElseThrow(() -> new StepFailure(AssessmentSteps.COVERAGE, "Unknown policy: " + claim.policyNumber()));
+                .orElseThrow(() -> new StepFailure(AssessmentSteps.COVERAGE, "Unknown policy: " + claim.policyNumber(),
+                        policyConfig.source() == PolicySource.VIEW));
         CoverageResult coverage = run(AssessmentSteps.COVERAGE, () -> coverageChecker.check(policy, claim.incidentDate(),
                 claim.incidentType(), estimate.total()));
         run(AssessmentSteps.COVERAGE, () -> {
