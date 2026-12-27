@@ -82,7 +82,8 @@ class AuditedAgentCallTest {
         assertThatThrownBy(() -> agent.repeat(subject, "hello")).isInstanceOf(AgentCallException.class);
 
         JsonNode details = onlyEntry(subject);
-        assertThat(details.get("output").get("failed").asString()).isNotBlank();
+        assertThat(details.get("output").get("failed").asString())
+                .isEqualTo(AuditedAgentCallInterceptor.FAILED_REASON);
         assertThat(details.toString()).doesNotContain("model secret message");
     }
 
@@ -91,10 +92,13 @@ class AuditedAgentCallTest {
         String subject = UUID.randomUUID().toString();
         model.block();
 
-        assertThatThrownBy(() -> agent.repeat(subject, "hello")).isInstanceOf(AgentCallException.class);
+        assertThatThrownBy(() -> agent.repeat(subject, "hello")).isInstanceOf(AgentCallException.class)
+                .hasMessage(AuditedAgentCallInterceptor.CALL_FAILED).hasMessageNotContaining("model secret");
 
         JsonNode details = onlyEntry(subject);
-        assertThat(details.get("output").get("failed").asString()).isNotBlank();
+        assertThat(details.get("output").get("failed").asString())
+                .isEqualTo(AuditedAgentCallInterceptor.FAILED_REASON);
+        assertThat(details.toString()).doesNotContain("model secret").doesNotContain("interrupted");
     }
 
     @Test
