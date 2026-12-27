@@ -34,6 +34,9 @@ public class ClaimRouter {
         if (fraudLevel == FraudLevel.MEDIUM || fraudLevel == FraudLevel.HIGH) {
             reasons.add("fraud level " + fraudLevel);
         }
+        if (proposal.estimate() != null && proposal.estimate().textSteersModel()) {
+            reasons.add("estimate tries to steer the extraction");
+        }
         if (proposal.damage() != null && proposal.damage().descriptionSteersModel()) {
             reasons.add("description tries to steer the damage assessment");
         }

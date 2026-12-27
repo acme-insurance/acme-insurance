@@ -134,7 +134,7 @@ public class LlmEstimateExtractor implements EstimateExtractor {
         boolean consistent = answer.total().subtract(sum).abs().compareTo(TOLERANCE) <= 0;
         return new ExtractedEstimate(garageName(text(answer.garageName(), "garageName"), estimateText),
                 text(answer.vehiclePlate(), "vehiclePlate"), lineItems, answer.total(),
-                text(answer.currency(), "currency"), consistent);
+                text(answer.currency(), "currency"), consistent, Boolean.TRUE.equals(answer.textSteersModel()));
     }
 
     /**
