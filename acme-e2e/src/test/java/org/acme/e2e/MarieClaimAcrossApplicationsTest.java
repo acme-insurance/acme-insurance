@@ -6,6 +6,7 @@ import static org.awaitility.Awaitility.await;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -210,10 +211,10 @@ class MarieClaimAcrossApplicationsTest {
         for (List<String> fields : lines) {
             // The script prints the cost of a line rounded to the cent, as the endpoint does.
             BigDecimal expected = pricedCost(Long.parseLong(fields.get(4)), Long.parseLong(fields.get(5)));
-            assertThat(fields.get(7)).as(String.join(" ", fields)).isEqualTo(expected.toPlainString());
+            // A priced line shows a cost, even 0.00 when its few calls cost less than a cent: only an unpriced one shows "-".
+            assertThat(fields.get(7)).as(String.join(" ", fields)).isNotEqualTo("-").isEqualTo(expected.toPlainString());
             total = total.add(expected);
         }
-        assertThat(total).isGreaterThan(BigDecimal.ZERO);
         assertThat(totalFields(result)).containsExactly("Total", String.valueOf(calls), String.valueOf(input),
                 String.valueOf(output), "0", total.toPlainString());
     }
@@ -225,7 +226,7 @@ class MarieClaimAcrossApplicationsTest {
     private static BigDecimal pricedCost(long input, long output) {
         return new BigDecimal("0.15").multiply(BigDecimal.valueOf(input))
                 .add(new BigDecimal("0.60").multiply(BigDecimal.valueOf(output)))
-                .divide(BigDecimal.valueOf(1_000_000), 2, java.math.RoundingMode.HALF_UP);
+                .divide(BigDecimal.valueOf(1_000_000), 2, RoundingMode.HALF_UP);
     }
 
     @Test
