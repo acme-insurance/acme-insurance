@@ -4,14 +4,17 @@ import dev.langchain4j.service.SystemMessage;
 import dev.langchain4j.service.UserMessage;
 import dev.langchain4j.service.V;
 import org.acme.agentcall.AuditSubject;
+import org.acme.agentcall.AuditedAgentCall;
+import org.acme.guardrail.ValidatedAnswerGuardrail;
+import dev.langchain4j.service.guardrail.OutputGuardrails;
 import io.quarkiverse.langchain4j.RegisterAiService;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.faulttolerance.Timeout;
 
 /**
  * AI Service that rates the risk of a policy after a loss. It only receives {@link RiskFacts}: typed facts, no free
- * text and no identifier. It keeps no chat memory. Call it through {@link RiskScorer}, which records the call and
- * handles the errors.
+ * text and no identifier. It keeps no chat memory. The call is recorded in the audit log and every failure is
+ * raised as an {@code AgentCallException} (ADR 0014). A blank rationale or a missing level asks the model again once.
  */
 @ApplicationScoped
 @RegisterAiService(chatMemoryProviderSupplier = RegisterAiService.NoChatMemoryProviderSupplier.class)
@@ -36,6 +39,8 @@ public interface RiskAgent {
             - totalOfLossesInRegionEur: {facts.regionTotal}
             - lossesOnPolicy: {facts.policyLosses}
             """)
+    @AuditedAgentCall
+    @OutputGuardrails(ValidatedAnswerGuardrail.class)
     @Timeout
     RiskAssessment assess(@AuditSubject String claimId, @V("facts") RiskFacts facts);
 }

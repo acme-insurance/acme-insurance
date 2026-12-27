@@ -17,10 +17,10 @@ import io.smallrye.common.annotation.RunOnVirtualThread;
 import jakarta.enterprise.context.ApplicationScoped;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import org.acme.api.claims.ClaimApproved;
+import org.acme.pricing.risk.RiskAgent;
 import org.acme.pricing.risk.RiskAssessment;
 import org.acme.pricing.risk.RiskEntity;
 import org.acme.pricing.risk.RiskFacts;
-import org.acme.pricing.risk.RiskScorer;
 
 /**
  * Stores one loss for each {@code claim-approved} message, then reassesses the risk of its policy.
@@ -40,12 +40,12 @@ public class ClaimApprovedConsumer {
 
     private final ObjectMapper mapper;
     private final ExposureConfig exposureConfig;
-    private final RiskScorer riskScorer;
+    private final RiskAgent riskAgent;
 
-    ClaimApprovedConsumer(ObjectMapper mapper, ExposureConfig exposureConfig, RiskScorer riskScorer) {
+    ClaimApprovedConsumer(ObjectMapper mapper, ExposureConfig exposureConfig, RiskAgent riskAgent) {
         this.mapper = mapper;
         this.exposureConfig = exposureConfig;
-        this.riskScorer = riskScorer;
+        this.riskAgent = riskAgent;
     }
 
     /**
@@ -64,7 +64,7 @@ public class ClaimApprovedConsumer {
         if (facts.isEmpty()) {
             return;
         }
-        RiskAssessment assessment = riskScorer.score(event.claimId().toString(), facts.get());
+        RiskAssessment assessment = riskAgent.assess(event.claimId().toString(), facts.get());
         RiskEntity risk = new RiskEntity();
         risk.claimId = event.claimId();
         risk.policyNumber = event.policyNumber();
