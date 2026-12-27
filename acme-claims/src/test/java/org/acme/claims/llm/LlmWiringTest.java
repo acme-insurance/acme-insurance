@@ -51,6 +51,11 @@ class LlmWiringTest {
     }
 
     @Test
+    void ac1TheCallTimeoutHasADefaultFromAcmeConfig() {
+        assertThat(llmConfig.callTimeout()).isEqualTo(60);
+    }
+
+    @Test
     void modelTimeoutIsAppliedToTheOpenAiModel() {
         Duration applied = config.getValue("quarkus.langchain4j.openai.timeout", Duration.class);
 
