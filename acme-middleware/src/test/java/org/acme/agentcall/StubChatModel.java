@@ -1,6 +1,7 @@
 package org.acme.agentcall;
 
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 
 import dev.langchain4j.data.message.AiMessage;
@@ -30,6 +31,8 @@ public class StubChatModel implements ChatModel {
     private volatile boolean failing;
     private volatile boolean blocking;
     private volatile ChatRequest lastRequest;
+    private final List<ChatRequest> requests = new CopyOnWriteArrayList<>();
+    private volatile List<String> script = List.of();
 
     public StubChatModel(Instance<ChatModelListener> listeners) {
         this.listeners = listeners.stream().toList();
@@ -44,6 +47,22 @@ public class StubChatModel implements ChatModel {
         failing = false;
         blocking = false;
         lastRequest = null;
+        requests.clear();
+        script = List.of();
+    }
+
+    /**
+     * Gives these answers in order, one per request, and repeats the last one after that.
+     */
+    public void script(String... answers) {
+        script = List.of(answers);
+    }
+
+    /**
+     * All the requests since the last reset.
+     */
+    public List<ChatRequest> requests() {
+        return List.copyOf(requests);
     }
 
     public void servedModel(String name) {
@@ -82,6 +101,10 @@ public class StubChatModel implements ChatModel {
     @Override
     public ChatResponse doChat(ChatRequest request) {
         lastRequest = request;
+        requests.add(request);
+        List<String> scripted = script;
+        String text = scripted.isEmpty() ? answer
+                : scripted.get(Math.min(requests.size(), scripted.size()) - 1);
         if (failing) {
             throw new IllegalStateException("model secret message");
         }
@@ -93,7 +116,7 @@ public class StubChatModel implements ChatModel {
                 throw new IllegalStateException("interrupted");
             }
         }
-        return ChatResponse.builder().aiMessage(AiMessage.from(answer)).modelName(servedModel)
+        return ChatResponse.builder().aiMessage(AiMessage.from(text)).modelName(servedModel)
                 .tokenUsage(new TokenUsage(11, 7)).build();
     }
 }
