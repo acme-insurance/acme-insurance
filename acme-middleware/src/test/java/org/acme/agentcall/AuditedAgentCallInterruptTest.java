@@ -9,9 +9,11 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 
 import org.acme.audit.AgentCall;
+import org.acme.audit.AuditChainCheck;
 import org.acme.audit.AuditEntry;
 import org.acme.audit.AuditLog;
 import org.acme.llm.LlmConfig;
@@ -37,6 +39,11 @@ class AuditedAgentCallInterruptTest {
         @Override
         public List<AuditEntry> entriesOf(String subject) {
             return List.of();
+        }
+
+        @Override
+        public AuditChainCheck checkChain(String subject) {
+            return new AuditChainCheck(Optional.empty(), List.of());
         }
 
         @Override

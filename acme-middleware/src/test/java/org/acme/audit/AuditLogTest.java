@@ -128,6 +128,6 @@ class AuditLogTest {
     @Test
     void theLogOffersOnlyRecordAndRead() {
         assertThat(Arrays.stream(AuditLog.class.getDeclaredMethods()).map(Method::getName))
-                .containsExactlyInAnyOrder("record", "entriesOf", "agentCalls");
+                .containsExactlyInAnyOrder("record", "entriesOf", "agentCalls", "checkChain");
     }
 }

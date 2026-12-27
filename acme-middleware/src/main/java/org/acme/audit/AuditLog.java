@@ -38,4 +38,13 @@ public interface AuditLog {
      * @return the entries, oldest first, empty when there are none
      */
     List<AgentCall> agentCalls(String actor, Instant from, Instant to, int limit);
+
+    /**
+     * Checks the hash chain of one subject (ADR 0017). The first entry that has a hash starts the chain. Entries
+     * before it have no hash and are reported as unchecked.
+     *
+     * @param subject the subject id
+     * @return the first entry that does not match, if any, and the unchecked entries
+     */
+    AuditChainCheck checkChain(String subject);
 }

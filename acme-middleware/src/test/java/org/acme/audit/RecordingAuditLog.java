@@ -33,6 +33,11 @@ public class RecordingAuditLog implements AuditLog {
     }
 
     @Override
+    public synchronized AuditChainCheck checkChain(String subject) {
+        throw new UnsupportedOperationException("Not needed by the tests that use this double");
+    }
+
+    @Override
     public synchronized List<AgentCall> agentCalls(String actor, Instant from, Instant to, int limit) {
         throw new UnsupportedOperationException("Not needed by the tests that use this double");
     }
