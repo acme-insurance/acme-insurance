@@ -205,4 +205,20 @@ class AutoApprovalTest {
         assertThat(messagesOf(id)).isEmpty();
         assertThat(decisionEntries(id)).isEmpty();
     }
+
+    @Test
+    void aClaimWhoseEstimateIsNotInEurosAwaitsAnAdjusterWithoutMessageAndNamesTheCurrency() {
+        estimates.respondWith(new ExtractedEstimate("Carrosserie Martin", "AB-123-CD",
+                List.of(new EstimateLineItem("Repair", new BigDecimal("1200.00"))), new BigDecimal("1200.00"),
+                "CHF", true));
+        frauds.respondWith(new FraudAssessment(FraudLevel.LOW, List.of(), "No signal."));
+
+        UUID id = register();
+        ClaimResponse claim = awaitEnd(id);
+
+        assertThat(claim.status()).isEqualTo(ClaimStatus.AWAITING_ADJUSTER);
+        assertThat(claim.decision()).isNull();
+        assertThat(messagesOf(id)).isEmpty();
+        assertThat(decisionEntries(id)).isEmpty();
+    }
 }
