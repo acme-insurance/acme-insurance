@@ -12,7 +12,7 @@ import jakarta.inject.Inject;
 import org.acme.audit.AuditEntry;
 import org.acme.audit.AuditLog;
 import org.acme.crm.InteractionEntity;
-import org.acme.crm.llm.StubChatModel;
+import org.acme.llm.StubChatModel;
 import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.clients.producer.ProducerRecord;

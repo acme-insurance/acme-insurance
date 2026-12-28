@@ -14,7 +14,7 @@ class PricingModuleTest {
     void onlyAcmeDependencyIsAcmeApi() throws Exception {
         String pom = Files.readString(Path.of("pom.xml"));
         var groups = Pattern.compile("<dependency>\\s*<groupId>org\\.acme</groupId>\\s*<artifactId>([^<]+)</artifactId>")
-                .matcher(pom).results().map(m -> m.group(1)).toList();
+                .matcher(pom).results().map(m -> m.group(1)).distinct().toList();
         assertThat(groups).containsExactly("acme-api", "acme-middleware");
     }
 }

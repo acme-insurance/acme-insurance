@@ -11,7 +11,7 @@ import org.acme.api.claims.IncidentType;
 import org.acme.agentcall.AgentCallException;
 import org.acme.audit.AuditEntry;
 import org.acme.audit.AuditLog;
-import org.acme.pricing.llm.StubChatModel;
+import org.acme.llm.StubChatModel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

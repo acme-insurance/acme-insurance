@@ -8,7 +8,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
-import org.acme.crm.llm.StubChatModel;
+import org.acme.llm.StubChatModel;
 import org.acme.crm.offer.HailOfferEntity;
 import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.ProducerConfig;
@@ -48,6 +48,7 @@ class ClaimTraceTest {
     void reset() {
         model.reset();
         spans.reset();
+        model.requestedModel("gpt-4o-mini");
         model.reportTokens(120, 30);
         model.answerWith(() -> "{\"text\":\"" + ANSWER_TEXT + "\",\"rationale\":\"Hail claim approved.\"}");
     }

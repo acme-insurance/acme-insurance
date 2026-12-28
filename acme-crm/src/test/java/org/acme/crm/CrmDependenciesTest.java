@@ -19,7 +19,7 @@ class CrmDependenciesTest {
     void ac1_theOnlyAcmeDependenciesAreAcmeApiAndAcmeMiddleware() throws Exception {
         String pom = Files.readString(Path.of("pom.xml"));
         Matcher matcher = DEPENDENCY.matcher(pom);
-        List<String> acmeDependencies = matcher.results().map(result -> result.group(1)).toList();
+        List<String> acmeDependencies = matcher.results().map(result -> result.group(1)).distinct().toList();
 
         assertThat(acmeDependencies).containsExactly("acme-api", "acme-middleware");
     }

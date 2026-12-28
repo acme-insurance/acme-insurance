@@ -3,7 +3,7 @@ package org.acme.crm;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
-import org.acme.crm.llm.StubChatModel;
+import org.acme.llm.StubChatModel;
 import org.acme.crm.offer.HailOfferEntity;
 import org.acme.crm.offer.HailOfferStatus;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
