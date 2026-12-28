@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import org.acme.agentcall.AgentCallException;
 import org.acme.claims.policy.PolicyType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,8 +44,8 @@ class CustomerViewRepromptTest {
     void ac1EachAssessmentStandsAlone() {
         model.answerWith(() -> FULL);
 
-        agent.assess(new CustomerFacts(17, 1, List.of(new PolicyFacts(PolicyType.CAR, PolicyStatus.ACTIVE))));
-        agent.assess(new CustomerFacts(4, 1, List.of(new PolicyFacts(PolicyType.HOME, PolicyStatus.ACTIVE))));
+        agent.assess("claim-1", new CustomerFacts(17, 1, List.of(new PolicyFacts(PolicyType.CAR, PolicyStatus.ACTIVE))));
+        agent.assess("claim-1", new CustomerFacts(4, 1, List.of(new PolicyFacts(PolicyType.HOME, PolicyStatus.ACTIVE))));
 
         assertThat(model.requests()).hasSize(2);
         String second = model.requests().getLast().messages().stream().map(Object::toString)
@@ -62,14 +63,14 @@ class CustomerViewRepromptTest {
         assertThat(view.summary()).isEqualTo("Long-standing customer with three contracts.");
         assertThat(model.requests()).hasSize(2);
         String reprompt = model.requests().getLast().messages().getLast().toString();
-        assertThat(reprompt).contains("missing or has an invalid value for: summary");
+        assertThat(reprompt).contains("These fields are invalid: summary");
     }
 
     @Test
     void ac3FailsAfterTwoModelCalls() {
         model.answerWith(() -> NO_VALUE_TIER);
 
-        assertThatThrownBy(() -> viewer.describe(UUID.randomUUID(), "C-1001")).isInstanceOf(CustomerViewException.class);
+        assertThatThrownBy(() -> viewer.describe(UUID.randomUUID(), "C-1001")).isInstanceOf(AgentCallException.class);
 
         assertThat(model.requests()).hasSize(2);
     }

@@ -2,6 +2,8 @@ package org.acme.claims.customerview;
 
 import dev.langchain4j.service.SystemMessage;
 import dev.langchain4j.service.UserMessage;
+import dev.langchain4j.service.V;
+import org.acme.agentcall.AuditSubject;
 import dev.langchain4j.service.guardrail.OutputGuardrails;
 import io.quarkiverse.langchain4j.RegisterAiService;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -19,6 +21,7 @@ public interface CustomerViewAgent {
     /**
      * Assesses a customer.
      *
+     * @param claimId the id of the claim, the subject of the audit entry. It never goes into the prompt.
      * @param facts the derived facts of the customer
      * @return the assessment
      */
@@ -36,5 +39,5 @@ public interface CustomerViewAgent {
             """)
     @Timeout
     @OutputGuardrails(CustomerAssessmentGuardrail.class)
-    CustomerAssessment assess(CustomerFacts facts);
+    CustomerAssessment assess(@AuditSubject String claimId, @V("facts") CustomerFacts facts);
 }
