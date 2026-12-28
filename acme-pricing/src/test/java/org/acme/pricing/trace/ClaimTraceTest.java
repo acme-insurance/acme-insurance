@@ -103,15 +103,7 @@ class ClaimTraceTest {
     void ac1TheConsumerSpanHasTheTraceIdOfTheMessage() {
         UUID claimId = UUID.randomUUID();
         String traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
-        ProducerRecord<String, String> record = new ProducerRecord<>("claim-approved", claimId.toString(), """
-                {"claimId":"%s","policyNumber":"CAR-2024-0042","customerId":"CUST-1001","amount":4800.00,
-                "currency":"EUR","approvedAt":"2026-12-10T10:15:30Z","incidentType":"HAIL","region":"FR-69"}"""
-                .formatted(claimId));
-        record.headers().add("outbox-id", UUID.randomUUID().toString().getBytes(StandardCharsets.UTF_8));
-        record.headers().add("traceparent",
-                ("00-" + traceId + "-00f067aa0ba902b7-01").getBytes(StandardCharsets.UTF_8));
-
-        companion.produceStrings().fromRecords(record);
+        sendTracedClaimApproved(claimId, traceId);
 
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> {
             assertThat(risks.ofClaim(claimId)).hasSize(1);
