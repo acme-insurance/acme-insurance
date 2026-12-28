@@ -1,5 +1,9 @@
 package org.acme.claims.policy;
 
+import org.acme.api.policy.CoverageRecord;
+import org.acme.api.policy.CustomerRecord;
+import org.acme.api.policy.PolicyRecord;
+import java.time.LocalDate;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
@@ -89,15 +93,9 @@ class PolicyFreshnessTest {
         assertThat(policy.lagMillis()).isNull();
     }
 
-    private static String policyJson(String number, long lsn, long tsMs, boolean deleted) {
-        return """
-                {"number":"%s","customer_id":"C-FRESH","type":"CAR","region":"FR-69","start_date":0,"end_date":0,
-                "deductible":0,"limit":0,"source_lsn":%d,"source_ts_ms":%d,"__deleted":"%s"}"""
-                .formatted(number, lsn, tsMs, deleted);
-    }
-
     private void applyPolicy(String number, long lsn, long tsMs, boolean deleted) {
-        changes.applyPolicy(PolicyChangeMessages.key(number), policyJson(number, lsn, tsMs, deleted));
+        changes.applyPolicy(PolicyChangeMessages.key(number), new PolicyRecord(number, "C-FRESH", "CAR", "FR-69",
+                LocalDate.EPOCH, LocalDate.EPOCH, 0, 0, lsn, tsMs, deleted));
     }
 
     @Test
@@ -134,10 +132,9 @@ class PolicyFreshnessTest {
     @Test
     void ac5ADeleteOfACoverageRowMovesTheCoverageCommitTime() {
         changes.applyCoverage(PolicyChangeMessages.coverageKey("FRESH-A", "THEFT"),
-                PolicyChangeMessages.coverage("FRESH-A", "THEFT", "2024-05-01", 10));
-        changes.applyCoverage(PolicyChangeMessages.coverageKey("FRESH-A", "THEFT"), """
-                {"policy_number":"FRESH-A","name":"THEFT","since":0,"source_lsn":20,"source_ts_ms":5000000,
-                "__deleted":"true"}""");
+                new CoverageRecord("FRESH-A", "THEFT", LocalDate.parse("2024-05-01"), 10, 1_000_000, false));
+        changes.applyCoverage(PolicyChangeMessages.coverageKey("FRESH-A", "THEFT"),
+                new CoverageRecord("FRESH-A", "THEFT", LocalDate.EPOCH, 20, 5_000_000, true));
 
         assertThat(table(read(), "coverage").lastChangeAt()).isEqualTo(Instant.ofEpochMilli(5_000_000));
     }
@@ -145,10 +142,9 @@ class PolicyFreshnessTest {
     @Test
     void ac5ADeleteOfACustomerRowMovesTheCustomerCommitTime() {
         changes.applyCustomer(PolicyChangeMessages.key("C-FRESH"),
-                PolicyChangeMessages.customer("C-FRESH", "Ann", "Doe", 10));
-        changes.applyCustomer(PolicyChangeMessages.key("C-FRESH"), """
-                {"id":"C-FRESH","first_name":"","last_name":"","customer_since":0,"source_lsn":20,
-                "source_ts_ms":6000000,"__deleted":"true"}""");
+                new CustomerRecord("C-FRESH", "Ann", "Doe", LocalDate.parse("2014-03-01"), 10, 1_000_000, false));
+        changes.applyCustomer(PolicyChangeMessages.key("C-FRESH"),
+                new CustomerRecord("C-FRESH", "", "", LocalDate.EPOCH, 20, 6_000_000, true));
 
         assertThat(table(read(), "customer").lastChangeAt()).isEqualTo(Instant.ofEpochMilli(6_000_000));
     }
