@@ -211,4 +211,47 @@ class ClaimRouterTest {
         assertThat(decision.toAdjuster()).isFalse();
         assertThat(decision.reasons()).isEmpty();
     }
+
+    private static ProposalResponse consistency(boolean photosMatch, boolean estimateAddsUp) {
+        return new ProposalResponse(
+                new EstimateStep("Garage", "AB-123-CD", List.of(), new BigDecimal("1000.00"), "EUR", estimateAddsUp,
+                        "rationale", false),
+                new DamageStep("HAIL", "MODERATE", List.of(), photosMatch, "rationale", false),
+                new CoverageStep(true, new BigDecimal("700.00"), new BigDecimal("300.00"), "rationale"),
+                new FraudStep(FraudLevel.LOW, List.of(), "rationale"),
+                new CustomerStep(List.of(), 3, ValueTier.LOW, RetentionRisk.LOW, "summary"));
+    }
+
+    @Test
+    void photosThatDoNotMatchTheDescriptionGoToTheAdjusterWithThatReason() {
+        RoutingDecision decision = router.route(consistency(false, true));
+
+        assertThat(decision.toAdjuster()).isTrue();
+        assertThat(decision.reasons()).containsExactly("photos do not match the description");
+    }
+
+    @Test
+    void anEstimateWhoseLinesDoNotAddUpGoesToTheAdjusterWithThatReason() {
+        RoutingDecision decision = router.route(consistency(true, false));
+
+        assertThat(decision.toAdjuster()).isTrue();
+        assertThat(decision.reasons()).containsExactly("estimate lines do not add up to the total");
+    }
+
+    @Test
+    void bothProblemsGiveBothReasons() {
+        RoutingDecision decision = router.route(consistency(false, false));
+
+        assertThat(decision.toAdjuster()).isTrue();
+        assertThat(decision.reasons()).containsExactly("photos do not match the description",
+                "estimate lines do not add up to the total");
+    }
+
+    @Test
+    void consistentPhotosAndEstimateKeepTheUsualRouting() {
+        RoutingDecision decision = router.route(consistency(true, true));
+
+        assertThat(decision.toAdjuster()).isFalse();
+        assertThat(decision.reasons()).isEmpty();
+    }
 }
