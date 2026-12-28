@@ -47,7 +47,7 @@ class StrictJsonSchemaTest {
                     throw new UncheckedIOException(e);
                 }
             }
-            return Map.of("quarkus.arc.exclude-types", "org.acme.crm.llm.StubChatModel",
+            return Map.of("quarkus.arc.exclude-types", "org.acme.llm.StubChatModel",
                     "quarkus.langchain4j.openai.base-url", "http://127.0.0.1:" + System.getProperty(PORT_PROPERTY) + "/v1/");
         }
     }

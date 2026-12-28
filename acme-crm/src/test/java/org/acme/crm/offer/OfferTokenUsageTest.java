@@ -8,7 +8,7 @@ import jakarta.inject.Inject;
 import org.acme.agentcall.AgentCallException;
 import org.acme.audit.AuditEntry;
 import org.acme.audit.AuditLog;
-import org.acme.crm.llm.StubChatModel;
+import org.acme.llm.StubChatModel;
 import org.acme.crm.policy.ProductType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

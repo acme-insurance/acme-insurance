@@ -15,7 +15,7 @@ import org.acme.audit.AuditEntry;
 import org.acme.audit.AuditLog;
 import org.acme.pricing.ClaimApprovedConsumer;
 import org.acme.pricing.LossEntity;
-import org.acme.pricing.llm.StubChatModel;
+import org.acme.llm.StubChatModel;
 import org.acme.promptversion.PromptVersions;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.producer.ProducerRecord;

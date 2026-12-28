@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.UUID;
 
 import org.acme.api.claims.IncidentType;
-import org.acme.pricing.llm.StubChatModel;
+import org.acme.llm.StubChatModel;
 import org.acme.pricing.risk.RiskAgent;
 import org.acme.pricing.risk.RiskFacts;
 import org.acme.pricing.risk.Risks;
@@ -90,6 +90,7 @@ class ClaimTraceTest {
 
     @Test
     void ac3TheAgentCallSpanHasTheModelAndTheTokensAndNoText() {
+        model.requestedModel("gpt-4o-mini");
         model.reportTokens(120, 30);
 
         agent.assess("trace-" + UUID.randomUUID(),

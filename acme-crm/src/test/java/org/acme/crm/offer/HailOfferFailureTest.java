@@ -7,7 +7,7 @@ import org.acme.audit.AuditEntry;
 import org.acme.audit.AuditLog;
 import org.acme.crm.InteractionEntity;
 import org.acme.crm.InteractionOutcome;
-import org.acme.crm.llm.StubChatModel;
+import org.acme.llm.StubChatModel;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
