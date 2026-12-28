@@ -24,3 +24,10 @@ export function waitsForAdjuster(status) {
 export function suggestedAmount(claim) {
   return claim?.proposal?.coverage?.payableAmount?.toFixed(2) ?? '';
 }
+
+/**
+ * The route of the decision form for a claim, or null when an adjuster cannot decide the claim in this status.
+ */
+export function decideHref(status, claimId) {
+  throw new Error('not implemented');
+}
