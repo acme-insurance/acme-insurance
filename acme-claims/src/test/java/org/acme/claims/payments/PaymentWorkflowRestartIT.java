@@ -52,7 +52,7 @@ class PaymentWorkflowRestartIT {
     @BeforeAll
     static void startContainers() {
         postgres = new PostgreSQLContainer("postgres:17");
-        kafka = new KafkaContainer("apache/kafka-native:4.2.0");
+        kafka = new KafkaContainer("apache/kafka-native:4.4.0");
         postgres.start();
         kafka.start();
     }
