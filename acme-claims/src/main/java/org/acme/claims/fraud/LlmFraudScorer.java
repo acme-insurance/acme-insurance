@@ -58,7 +58,7 @@ public class LlmFraudScorer implements FraudScorer {
         try (TokenUsageScope tokens = TokenUsageScope.open()) {
             FraudAssessment assessment;
             try {
-                assessment = call(fraudCase);
+                assessment = call(claimId, fraudCase);
             } catch (RuntimeException e) {
                 audit(claimId, fraudCase, AssessmentSteps.reason(AssessmentSteps.FRAUD), start, tokens.usage());
                 throw e;
@@ -68,9 +68,9 @@ public class LlmFraudScorer implements FraudScorer {
         }
     }
 
-    private FraudAssessment call(FraudCase fraudCase) {
+    private FraudAssessment call(UUID claimId, FraudCase fraudCase) {
         try {
-            return agent.assess(fraudCase);
+            return agent.assess(claimId, fraudCase);
         } catch (RuntimeException e) {
             throw new FraudScoringException("The model call failed or its answer cannot be mapped", e);
         }

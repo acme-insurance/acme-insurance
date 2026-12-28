@@ -27,8 +27,8 @@ import org.acme.claims.documents.Document;
 import org.acme.claims.estimate.EstimateExtractionException;
 import org.acme.claims.estimate.EstimateExtractor;
 import org.acme.claims.fraud.FraudCase;
-import org.acme.claims.fraud.FraudScorer;
-import org.acme.claims.fraud.FraudScoringException;
+import org.acme.claims.fraud.FraudAgent;
+import org.acme.agentcall.AgentCallException;
 import org.acme.claims.policy.Policy;
 import org.acme.claims.policy.PolicyService;
 import org.junit.jupiter.api.AfterEach;
@@ -79,7 +79,7 @@ class AgentCallTimeoutTest {
     PolicyService policies;
 
     @Inject
-    FraudScorer scorer;
+    FraudAgent scorer;
 
     @Inject
     EstimateExtractor extractor;
@@ -141,7 +141,7 @@ class AgentCallTimeoutTest {
 
     @Test
     void ac1EachAgentCallEndsWithItsOwnExceptionAndInterruptsTheModel() {
-        callEndsInterrupted("FraudAgent", FraudScoringException.class, () -> scorer.score(claim, CASE));
+        callEndsInterrupted("FraudAgent", AgentCallException.class, () -> scorer.assess(claim, CASE));
         callEndsInterrupted("EstimateAgent", EstimateExtractionException.class,
                 () -> extractor.extract(claim, ESTIMATE));
         callEndsInterrupted("DamageAgent", DamageAssessmentException.class,
@@ -151,7 +151,7 @@ class AgentCallTimeoutTest {
 
     @Test
     void ac2EachTimeoutIsAuditedWithItsReasonAndNoMedicalData() {
-        assertThatThrownBy(() -> scorer.score(claim, CASE)).isInstanceOf(FraudScoringException.class);
+        assertThatThrownBy(() -> scorer.assess(claim, CASE)).isInstanceOf(AgentCallException.class);
         assertThatThrownBy(() -> extractor.extract(claim, ESTIMATE)).isInstanceOf(EstimateExtractionException.class);
         assertThatThrownBy(() -> assessor.assess(claim, DESCRIPTION, photos()))
                 .isInstanceOf(DamageAssessmentException.class);
@@ -188,7 +188,7 @@ class AgentCallTimeoutTest {
 
         Thread.ofVirtual().start(() -> {
             caller.set(Thread.currentThread());
-            scorer.score(claim, CASE);
+            scorer.assess(claim, CASE);
         }).join();
 
         assertThat(seen.get()).isNotNull().isSameAs(caller.get());

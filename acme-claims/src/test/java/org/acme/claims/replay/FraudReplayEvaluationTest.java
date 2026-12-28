@@ -11,7 +11,7 @@ import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 import org.acme.claims.damage.SteeringEvaluationProfile;
 import org.acme.claims.fraud.FraudAssessment;
-import org.acme.claims.fraud.FraudScorer;
+import org.acme.claims.fraud.FraudAgent;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class FraudReplayEvaluationTest {
 
     @Inject
-    FraudScorer fraudScorer;
+    FraudAgent fraudAgent;
 
     @Test
     void replaysTheRecordedFraudCalls() throws IOException {
@@ -38,7 +38,7 @@ class FraudReplayEvaluationTest {
 
         EvaluationReport<FraudAssessment> report;
         try (Scorer scorer = new Scorer(1)) {
-            report = scorer.evaluate(loaded.samples(), new FraudReplay(fraudScorer).function(),
+            report = scorer.evaluate(loaded.samples(), new FraudReplay(fraudAgent).function(),
                     new FraudLevelStrategy());
         }
         report.writeReport(new File("target/fraud-replay-report.md"));

@@ -13,7 +13,7 @@ import org.acme.api.claims.FraudLevel;
 import org.acme.api.claims.IncidentType;
 import org.acme.claims.fraud.FraudAssessment;
 import org.acme.claims.fraud.FraudCase;
-import org.acme.claims.fraud.FraudScorer;
+import org.acme.claims.fraud.FraudAgent;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -33,7 +33,7 @@ class GuardrailRepromptBudgetTest {
     StubChatModel model;
 
     @Inject
-    FraudScorer scorer;
+    FraudAgent scorer;
 
     @AfterEach
     void resetModel() {
@@ -48,7 +48,7 @@ class GuardrailRepromptBudgetTest {
                     : "{\"level\":\"HIGH\",\"signals\":[\"s\"],\"rationale\":\"Second answer.\"}";
         });
 
-        FraudAssessment result = scorer.score(UUID.randomUUID(), CASE);
+        FraudAssessment result = scorer.assess(UUID.randomUUID(), CASE);
 
         assertThat(calls).hasValue(2);
         assertThat(result.level()).isEqualTo(FraudLevel.HIGH);

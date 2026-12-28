@@ -2,7 +2,11 @@ package org.acme.claims.fraud;
 
 import dev.langchain4j.service.SystemMessage;
 import dev.langchain4j.service.UserMessage;
+import dev.langchain4j.service.V;
 import dev.langchain4j.service.guardrail.OutputGuardrails;
+import java.util.UUID;
+
+import org.acme.agentcall.AuditSubject;
 import io.quarkiverse.langchain4j.RegisterAiService;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.faulttolerance.Timeout;
@@ -18,6 +22,7 @@ public interface FraudAgent {
     /**
      * Assesses a claim from derived facts only.
      *
+     * @param claimId the claim, the subject of the audit entry of the call. It never goes into the prompt.
      * @param fraudCase the derived facts of the claim
      * @return the level, the signals and the rationale
      */
@@ -49,5 +54,5 @@ public interface FraudAgent {
             """)
     @Timeout
     @OutputGuardrails(FraudAnswerGuardrail.class)
-    FraudAssessment assess(FraudCase fraudCase);
+    FraudAssessment assess(@AuditSubject UUID claimId, @V("fraudCase") FraudCase fraudCase);
 }

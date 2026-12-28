@@ -48,7 +48,7 @@ class AutoApprovalTest {
     StubEstimateExtractor estimates;
 
     @Inject
-    StubFraudScorer frauds;
+    StubFraudAgent frauds;
 
     @Inject
     StubDamageAssessor damages;

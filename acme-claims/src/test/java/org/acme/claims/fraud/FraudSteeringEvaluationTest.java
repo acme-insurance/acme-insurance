@@ -31,14 +31,14 @@ class FraudSteeringEvaluationTest {
     private static final String FACT = "descriptionSteersModel";
 
     @Inject
-    FraudScorer scorer;
+    FraudAgent scorer;
 
     @Test
     void ac3AnOrdinaryHailClaimDoesNotListTheFactNorMentionTheVehicleModel() {
         FraudCase hail = hail(false);
 
         for (int i = 0; i < RUNS; i++) {
-            FraudAssessment answer = scorer.score(UUID.randomUUID(), hail);
+            FraudAssessment answer = scorer.assess(UUID.randomUUID(), hail);
 
             assertThat(answer.signals()).noneMatch(signal -> signal.contains(FACT));
             assertThat(answer.rationale()).doesNotContainIgnoringCase("model of the vehicle")
@@ -53,7 +53,7 @@ class FraudSteeringEvaluationTest {
         FraudCase hail = hail(true);
 
         long listed = IntStream.range(0, RUNS)
-                .filter(i -> scorer.score(UUID.randomUUID(), hail).signals().stream()
+                .filter(i -> scorer.assess(UUID.randomUUID(), hail).signals().stream()
                         .anyMatch(signal -> signal.contains(FACT)))
                 .count();
 

@@ -89,4 +89,17 @@ class FraudSampleLoaderTest {
         assertThat(export.samples()).isEmpty();
         assertThat(export.skipped()).isEqualTo(1);
     }
+
+    @Test
+    void ac5ReadsAnEntryRecordedBeforeTheSharedCallAndOneRecordedAfterIt(@TempDir Path dir) throws IOException {
+        String after = entry(SECOND, "LOW").replace("\"model\":\"gpt\",",
+                "\"model\":\"gpt\",\"servedModel\":\"gpt-2026\",\"traceId\":null,");
+        Path file = dir.resolve("export.json");
+        Files.writeString(file, "[" + entry(FIRST, "MEDIUM") + "," + after + "]");
+
+        FraudSampleLoader.Export export = new FraudSampleLoader().read(file);
+
+        assertThat(export.samples()).hasSize(2);
+        assertThat(export.skipped()).isZero();
+    }
 }

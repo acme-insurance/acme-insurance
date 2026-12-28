@@ -20,8 +20,8 @@ import org.acme.api.claims.IncidentType;
 import org.acme.claims.estimate.EstimateExtractionException;
 import org.acme.claims.estimate.EstimateExtractor;
 import org.acme.claims.fraud.FraudCase;
-import org.acme.claims.fraud.FraudScorer;
-import org.acme.claims.fraud.FraudScoringException;
+import org.acme.claims.fraud.FraudAgent;
+import org.acme.agentcall.AgentCallException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -54,7 +54,7 @@ class VirtualThreadCallsTest {
     EstimateExtractor extractor;
 
     @Inject
-    FraudScorer scorer;
+    FraudAgent scorer;
 
     @Inject
     StubChatModel model;
