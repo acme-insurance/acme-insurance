@@ -117,7 +117,7 @@ public class PersistentClaimService implements ClaimService {
             }
             return auditLog.entriesOf(id.toString()).stream()
                     .map(entry -> new AuditEntryResponse(entry.actor(), entry.action(), entry.details(),
-                            entry.recordedAt()))
+                            entry.recordedAt(), false))
                     .toList();
         });
     }

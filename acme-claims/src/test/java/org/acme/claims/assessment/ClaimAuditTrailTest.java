@@ -18,6 +18,7 @@ import org.acme.api.claims.AuditEntryResponse;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.IncidentType;
+import org.acme.audit.AuditEntryEntity;
 import org.acme.claims.ClaimEntity;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -153,6 +154,51 @@ class ClaimAuditTrailTest {
             assertThat(entry.recordedAt()).isNotNull();
         });
         assertThat(entries.stream().map(AuditEntryResponse::recordedAt).toList()).isSorted();
+    }
+
+    @Test
+    void changedAc1UnchangedEntriesAreNotMarked() {
+        UUID id = registerMarie();
+        awaitEnd(id);
+
+        List<AuditEntryResponse> entries = trail(id);
+
+        assertThat(entries).isNotEmpty().noneMatch(AuditEntryResponse::changed);
+    }
+
+    @Test
+    void changedAc2TheChangedSecondEntryIsMarkedAndAllEntriesAreReturned() {
+        UUID id = registerMarie();
+        awaitEnd(id);
+        int count = trail(id).size();
+        QuarkusTransaction.requiringNew().run(
+                () -> AuditEntryEntity.listBySubject(id.toString()).get(1).details = "{\"changed\":true}");
+
+        List<AuditEntryResponse> entries = trail(id);
+
+        assertThat(entries).hasSize(count);
+        assertThat(entries).extracting(AuditEntryResponse::changed)
+                .containsExactlyElementsOf(java.util.stream.IntStream.range(0, count).mapToObj(i -> i == 1).toList());
+    }
+
+    @Test
+    void changedAc3EntriesWithoutHashAreNotMarked() {
+        UUID id = registeredWithoutAssessment();
+        QuarkusTransaction.requiringNew().run(() -> {
+            for (String action : List.of("first", "second")) {
+                AuditEntryEntity legacy = new AuditEntryEntity();
+                legacy.subject = id.toString();
+                legacy.actor = "FraudAgent";
+                legacy.action = action;
+                legacy.details = "{}";
+                legacy.recordedAt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+                legacy.persist();
+            }
+        });
+
+        List<AuditEntryResponse> entries = trail(id);
+
+        assertThat(entries).hasSize(2).noneMatch(AuditEntryResponse::changed);
     }
 
     @Test
