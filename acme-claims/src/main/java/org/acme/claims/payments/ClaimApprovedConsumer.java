@@ -14,7 +14,8 @@ import java.nio.charset.StandardCharsets;
 /**
  * Pays the claims of the {@code claim-approved} topic. A message is acknowledged when the method returns, once the
  * payment is recorded (paid or rejected by the bank) or recognized as a duplicate. When the payment is stored but the
- * workflow failed, the workflow runs once more before the message is acknowledged. A message that cannot be read or
+ * workflow failed, the workflow runs once more before the message is acknowledged; when that run fails too, the
+ * message is nacked. A message that cannot be read or
  * paid makes the method throw: it is nacked and goes to the dead-letter topic of its channel (see
  * {@code application.properties}).
  */
@@ -66,14 +67,15 @@ public class ClaimApprovedConsumer {
     }
 
     /**
-     * Runs the workflow again for a claim whose payment is stored. A failure is logged and does not nack the message:
-     * the payment exists, and the message must not be paid again.
+     * Runs the workflow again for a claim whose payment is stored. A failure is logged and rethrown: the message is
+     * nacked and goes to the dead-letter topic. A replay finds the stored payment, so it does not pay twice.
      */
     private void runAgain(ClaimApproved event, IncomingKafkaRecordMetadata<?, ?> kafka) {
         try {
             workflow.run(request(event, kafka));
         } catch (RuntimeException again) {
             LOG.errorf(again, "Cannot record the payment answer of claim %s", event.claimId());
+            throw again;
         }
     }
 
