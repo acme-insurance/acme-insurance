@@ -67,16 +67,16 @@ fi
 jq -rs --arg since "$SINCE" '
   def pad($n): tostring | . + (" " * ([$n - length, 0] | max));
   def left($n): tostring | (" " * ([$n - length, 0] | max)) + .;
-  # cents is a number of cents, maybe fractional: round it, then print it as euros.
-  def euros: round as $c | "\($c / 100 | floor).\(($c % 100) | tostring | if length < 2 then "0" + . else . end)";
+  # micros is a number of millionths of a euro: round it, then print it as euros with 6 decimals.
+  def euros: round as $c | "\($c / 1000000 | floor).\(($c % 1000000) | tostring | ("0" * ([6 - length, 0] | max)) + .)";
   add as $rows
   | "Token usage since \($since)",
     "",
     ("Application" | pad(12)) + ("Agent" | pad(18)) + ("Model" | pad(18)) + ("Calls" | left(8)) + ("Input" | left(12)) + ("Output" | left(12))
       + ("No usage" | left(10)) + ("EUR" | left(10)),
     ($rows[] | (.app | pad(12)) + (.agent | pad(18)) + (.model | pad(18)) + (.calls | left(8)) + (.input | left(12)) + (.output | left(12))
-      + (.unmetered | left(10)) + (if .cost == null then "-" else (.cost * 100 | euros) end | left(10))),
+      + (.unmetered | left(10)) + (if .cost == null then "-" else (.cost * 1000000 | euros) end | left(10))),
     ("Total" | pad(48)) + ($rows | map(.calls) | add // 0 | left(8)) + ($rows | map(.input) | add // 0 | left(12))
       + ($rows | map(.output) | add // 0 | left(12)) + ($rows | map(.unmetered) | add // 0 | left(10))
-      + ($rows | map(.cost | values * 100) | add // 0 | euros | left(10))
+      + ($rows | map(.cost | values * 1000000) | add // 0 | euros | left(10))
 ' "$WORK"/rows.*

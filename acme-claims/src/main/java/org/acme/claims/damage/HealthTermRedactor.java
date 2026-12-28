@@ -1,5 +1,6 @@
 package org.acme.claims.damage;
 
+import java.text.Normalizer;
 import java.util.Comparator;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -10,6 +11,8 @@ import jakarta.inject.Inject;
 
 /**
  * Replaces the configured health terms of a text by {@code [redacted]}, as whole words, ignoring case.
+ * A term also matches its plural, and the text is compared in composed Unicode form, so accented letters match
+ * however they are encoded.
  */
 @ApplicationScoped
 public class HealthTermRedactor {
@@ -38,16 +41,17 @@ public class HealthTermRedactor {
         if (pattern == null) {
             return text;
         }
-        return pattern.matcher(text).replaceAll(Matcher.quoteReplacement(REDACTED));
+        String composed = Normalizer.normalize(text, Normalizer.Form.NFC);
+        return pattern.matcher(composed).replaceAll(Matcher.quoteReplacement(REDACTED));
     }
 
     private static Pattern compile(List<String> terms) {
         List<String> alternatives = terms.stream().map(String::strip).filter(term -> !term.isEmpty())
-                .sorted(Comparator.comparingInt(String::length).reversed()).map(Pattern::quote).toList();
+                .sorted(Comparator.comparingInt(String::length).reversed()).map(term -> Pattern.quote(Normalizer.normalize(term, Normalizer.Form.NFC))).toList();
         if (alternatives.isEmpty()) {
             return null;
         }
-        return Pattern.compile("(?<![\\p{L}\\p{N}])(?:" + String.join("|", alternatives) + ")(?![\\p{L}\\p{N}])",
+        return Pattern.compile("(?<![\\p{L}\\p{M}\\p{N}])(?:" + String.join("|", alternatives) + ")(?:e?s)?(?![\\p{L}\\p{M}\\p{N}])",
                 Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     }
 }

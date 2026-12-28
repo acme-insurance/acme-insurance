@@ -14,7 +14,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import org.acme.api.claims.IncidentType;
 import org.acme.claims.fraud.FraudCase;
-import org.acme.claims.fraud.FraudScorer;
+import org.acme.claims.fraud.FraudAgent;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -61,7 +61,7 @@ class StrictJsonSchemaTest {
             new BigDecimal("5100.00"), 21, true, true, 0, 0, false, false);
 
     @Inject
-    FraudScorer scorer;
+    FraudAgent scorer;
 
     @Inject
     ObjectMapper mapper;
@@ -82,7 +82,7 @@ class StrictJsonSchemaTest {
     void ac1TheJsonSchemaOfTheRequestIsStrict() {
         openAi.answerWith(ANSWER);
 
-        scorer.score(java.util.UUID.randomUUID(), CASE);
+        scorer.assess(java.util.UUID.randomUUID(), CASE);
 
         assertThat(openAi.bodies()).isNotEmpty();
         JsonNode schema = mapper.readTree(openAi.bodies().getFirst()).path("response_format")

@@ -4,6 +4,9 @@ import org.acme.api.claims.FraudLevel;
 
 import java.util.List;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
 /**
  * Outcome of the fraud scoring.
  *
@@ -11,7 +14,7 @@ import java.util.List;
  * @param signals the facts that raised suspicion, empty if none
  * @param rationale why the level was chosen, persisted with the decision
  */
-public record FraudAssessment(FraudLevel level, List<String> signals, String rationale) {
+public record FraudAssessment(@NotNull FraudLevel level, List<String> signals, @NotBlank String rationale) {
 
     /**
      * Copies the signals so the record is immutable and never holds {@code null}.

@@ -166,7 +166,8 @@ class StoredAnswersTest {
                 .filter(entry -> entry.action().equals("agent-call")).toList();
         for (String actor : List.of("EstimateAgent", "DamageAgent", "FraudAgent", "CustomerViewAgent")) {
             long successes = calls.stream().filter(entry -> entry.actor().equals(actor))
-                    .filter(entry -> mapper.readTree(entry.details()).get("output").isObject()).count();
+                    .filter(entry -> mapper.readTree(entry.details()).get("output").isObject()
+                            && !mapper.readTree(entry.details()).get("output").has("failed")).count();
             assertThat(successes).as(actor).isEqualTo(1);
         }
     }

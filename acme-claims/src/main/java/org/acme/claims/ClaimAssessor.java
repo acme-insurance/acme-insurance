@@ -25,7 +25,7 @@ import org.acme.claims.fraud.FraudAssessment;
 import org.acme.claims.fraud.FraudCase;
 import org.acme.claims.fraud.FraudCaseBuilder;
 import org.acme.api.claims.FraudLevel;
-import org.acme.claims.fraud.FraudScorer;
+import org.acme.claims.fraud.FraudAgent;
 import org.acme.claims.policy.Policy;
 import org.acme.claims.policy.PolicyConfig;
 import org.acme.claims.policy.PolicyFreshness;
@@ -126,7 +126,7 @@ public class ClaimAssessor {
     private final EstimateExtractor extractor;
     private final DamageAssessor damageAssessor;
     private final CoverageChecker coverageChecker;
-    private final FraudScorer fraudScorer;
+    private final FraudAgent fraudAgent;
     private final CustomerViewer customerViewer;
     private final ClaimRouter router;
     private final RoutingConfig routingConfig;
@@ -142,7 +142,7 @@ public class ClaimAssessor {
     private final PolicyConfig policyConfig;
 
     public ClaimAssessor(DocumentService documents, PolicyService policies, PolicyFreshness freshness, EstimateExtractor extractor,
-            DamageAssessor damageAssessor, CoverageChecker coverageChecker, FraudScorer fraudScorer,
+            DamageAssessor damageAssessor, CoverageChecker coverageChecker, FraudAgent fraudAgent,
             CustomerViewer customerViewer, ClaimRouter router, RoutingConfig routingConfig, DecisionRecorder decisions,
             AuditLog auditLog, ObjectMapper mapper, Clock clock, AssessmentLimitConfig limit,
             AssessmentRetryConfig retry, AgentUsageReport usage, TokenBudgetConfig budget, StepAnswers answers,
@@ -153,7 +153,7 @@ public class ClaimAssessor {
         this.extractor = extractor;
         this.damageAssessor = damageAssessor;
         this.coverageChecker = coverageChecker;
-        this.fraudScorer = fraudScorer;
+        this.fraudAgent = fraudAgent;
         this.customerViewer = customerViewer;
         this.router = router;
         this.routingConfig = routingConfig;
@@ -371,7 +371,7 @@ public class ClaimAssessor {
                 estimate, previousClaims, suspiciousAtGarage);
         checkBudget(claim.id(), AssessmentSteps.FRAUD);
         FraudAssessment fraud = run(AssessmentSteps.FRAUD, () -> answers.reuseOrRun(claim.id(),
-                AssessmentSteps.FRAUD, fraudCase, FraudAssessment.class, () -> fraudScorer.score(claim.id(), fraudCase)));
+                AssessmentSteps.FRAUD, fraudCase, FraudAssessment.class, () -> fraudAgent.assess(claim.id(), fraudCase)));
         checkBudget(claim.id(), AssessmentSteps.CUSTOMER);
         CustomerView customer = run(AssessmentSteps.CUSTOMER, () -> customer(claim.id(), policy.customerId()))
                 .orElseThrow(() -> new StepFailure(AssessmentSteps.CUSTOMER, AssessmentSteps.reason(AssessmentSteps.CUSTOMER)));
