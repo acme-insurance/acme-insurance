@@ -4,7 +4,7 @@ import jakarta.annotation.Priority;
 import jakarta.enterprise.inject.Alternative;
 import jakarta.inject.Singleton;
 import jakarta.transaction.Transactional;
-import tools.jackson.databind.ObjectMapper;
+import org.acme.api.policy.PolicyRecord;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Test double for {@link PolicyChanges}: the real implementation, except that it can hold the policy event with one
  * chosen key until the test releases it. It counts the policy calls that run at the same time, records the highest
  * count, and records the start and the end of every call in order. Unless the test armed it, it only observes. It is
- * a singleton because the real class has no no-args constructor, so it cannot be a client proxy.
+ * a singleton so that it is not a client proxy.
  */
 @Alternative
 @Priority(1)
@@ -32,10 +32,6 @@ public class HoldingPolicyChanges extends PolicyChanges {
     private volatile String heldKey;
     private volatile CountDownLatch held = new CountDownLatch(1);
     private volatile CountDownLatch release = new CountDownLatch(1);
-
-    public HoldingPolicyChanges(ObjectMapper mapper) {
-        super(mapper);
-    }
 
     /**
      * Clears the records, and holds the next policy event that has this key until {@link #release()}.
@@ -106,7 +102,7 @@ public class HoldingPolicyChanges extends PolicyChanges {
 
     @Override
     @Transactional
-    public void applyPolicy(String key, String value) {
+    public void applyPolicy(String key, PolicyRecord value) {
         int now = running.incrementAndGet();
         highest.accumulateAndGet(now, Math::max);
         record("start:" + key);
