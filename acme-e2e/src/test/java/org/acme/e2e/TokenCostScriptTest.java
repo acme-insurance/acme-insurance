@@ -34,9 +34,9 @@ class TokenCostScriptTest {
                 "[]");
 
         assertThat(result.exitCode()).as(result.output()).isZero();
-        assertThat(fields(result, "Claims")).endsWith("0.10");
-        assertThat(fields(result, "Pricing")).endsWith("0.25");
-        assertThat(fields(result, "Total")).containsExactly("Total", "3", "3000", "1500", "0", "0.35");
+        assertThat(fields(result, "Claims")).endsWith("0.100000");
+        assertThat(fields(result, "Pricing")).endsWith("0.250000");
+        assertThat(fields(result, "Total")).containsExactly("Total", "3", "3000", "1500", "0", "0.350000");
     }
 
     /**
@@ -53,7 +53,7 @@ class TokenCostScriptTest {
 
         assertThat(result.exitCode()).as(result.output()).isZero();
         assertThat(fields(result, "Claims", "DamageAgent")).endsWith("-");
-        assertThat(fields(result, "Total")).containsExactly("Total", "3", "2010", "1005", "0", "0.10");
+        assertThat(fields(result, "Total")).containsExactly("Total", "3", "2010", "1005", "0", "0.100000");
     }
 
     /**
@@ -68,6 +68,27 @@ class TokenCostScriptTest {
             assertThat(result.exitCode()).as(options.toString()).isEqualTo(2);
             assertThat(result.output()).contains("Usage:");
         }
+    }
+
+    /**
+     * Small costs keep their decimals, and the total is the sum of the printed values with the same decimals.
+     */
+    @Test
+    void ac2TheTotalIsTheSumOfThePrintedCostsWithTheSameDecimals() throws Exception {
+        Result result = run(
+                "[{\"agent\":\"FraudAgent\",\"model\":\"gpt-4o-mini\",\"calls\":1,\"inputTokens\":1000,\"outputTokens\":500,"
+                        + "\"callsWithoutUsage\":0,\"costEur\":0.000450},"
+                        + "{\"agent\":\"DamageAgent\",\"model\":\"gpt-4o-mini\",\"calls\":1,\"inputTokens\":10,\"outputTokens\":5,"
+                        + "\"callsWithoutUsage\":0,\"costEur\":0.000020}]",
+                "[{\"agent\":\"RiskAgent\",\"model\":\"gpt-4o-mini\",\"calls\":1,\"inputTokens\":1000,\"outputTokens\":500,"
+                        + "\"callsWithoutUsage\":0,\"costEur\":0.000450}]",
+                "[]");
+
+        assertThat(result.exitCode()).as(result.output()).isZero();
+        assertThat(fields(result, "Claims", "FraudAgent")).endsWith("0.000450");
+        assertThat(fields(result, "Claims", "DamageAgent")).endsWith("0.000020");
+        assertThat(fields(result, "Pricing")).endsWith("0.000450");
+        assertThat(fields(result, "Total")).endsWith("0.000920");
     }
 
     private static List<String> fields(Result result, String... startsWith) {
