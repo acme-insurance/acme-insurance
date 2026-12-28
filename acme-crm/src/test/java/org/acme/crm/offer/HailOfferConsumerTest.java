@@ -69,9 +69,9 @@ class HailOfferConsumerTest {
         publish("claim-approved", approved(claimId, "C-1002", "CAR-2025-0310", "\"HAIL\""));
         publish("claim-approved", approved(marker, "C-9001", "P-1", "null"));
 
+        awaitInteraction("C-1002");
         awaitInteraction("C-9001");
         assertThat(offersOf(claimId)).isEmpty();
-        assertThat(interactionsOf("C-1002")).isNotEmpty();
         assertThat(model.requests()).isEmpty();
     }
 
