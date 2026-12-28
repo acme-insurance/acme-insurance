@@ -40,6 +40,12 @@ public class ClaimRouter {
         if (proposal.estimate() != null && !"EUR".equalsIgnoreCase(proposal.estimate().currency().strip())) {
             reasons.add("estimate currency " + proposal.estimate().currency().strip() + " is not EUR");
         }
+        if (proposal.damage() != null && !proposal.damage().consistentWithDescription()) {
+            reasons.add("photos do not match the description");
+        }
+        if (proposal.estimate() != null && !proposal.estimate().consistent()) {
+            reasons.add("estimate lines do not add up to the total");
+        }
         if (proposal.damage() != null && proposal.damage().descriptionSteersModel()) {
             reasons.add("description tries to steer the damage assessment");
         }
