@@ -5,12 +5,14 @@ import java.lang.reflect.Type;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 
 import dev.langchain4j.guardrail.OutputGuardrail;
 import dev.langchain4j.invocation.InvocationContext;
 import dev.langchain4j.guardrail.OutputGuardrailRequest;
 import dev.langchain4j.guardrail.OutputGuardrailResult;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import tools.jackson.core.JacksonException;
@@ -33,7 +35,19 @@ public class ValidatedAnswerGuardrail implements OutputGuardrail {
      * @param mapper the JSON mapper used to read the answer
      * @param validator the Bean Validation validator
      */
+    @Inject
     public ValidatedAnswerGuardrail(ObjectMapper mapper, Validator validator) {
+        this(mapper, validator, ValidatedAnswerGuardrail::loadInterface);
+    }
+
+    /**
+     * Creates the guardrail with its own lookup of the AI Service interface.
+     *
+     * @param mapper the JSON mapper used to read the answer
+     * @param validator the Bean Validation validator
+     * @param interfaceLookup finds an AI Service interface by name
+     */
+    ValidatedAnswerGuardrail(ObjectMapper mapper, Validator validator, Function<String, Class<?>> interfaceLookup) {
         this.mapper = mapper;
         this.validator = validator;
     }
@@ -68,6 +82,10 @@ public class ValidatedAnswerGuardrail implements OutputGuardrail {
      * Quarkus LangChain4j does not fill the return type of the invocation context, so it is read from the AI Service
      * method when it is missing.
      */
+    private static Class<?> loadInterface(String name) {
+        throw new UnsupportedOperationException();
+    }
+
     private static Type returnType(InvocationContext context) {
         Type type = context.methodReturnType();
         if (type != null) {
