@@ -18,6 +18,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -114,6 +115,45 @@ class HailOfferConsumerTest {
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(offersOf(claimId)).hasSize(1));
         awaitInteraction("C-9004");
         assertThat(offersOf(claimId)).hasSize(1);
+    }
+
+    @Test
+    void ac2_anOfferTextOf4001CharactersThenAValidOfferStoresTheSecondOfferAfterTwoRequests() {
+        assertLongAnswerIsAskedAgain(offerAnswer(4001, 10));
+    }
+
+    @Test
+    void ac2_anOfferRationaleOf4001CharactersThenAValidOfferStoresTheSecondOfferAfterTwoRequests() {
+        assertLongAnswerIsAskedAgain(offerAnswer(10, 4001));
+    }
+
+    @Test
+    void ac3_anOfferTextAndRationaleOfExactly4000CharactersAreStoredAfterOneRequest() {
+        model.answerWith(() -> offerAnswer(4000, 4000));
+        UUID claimId = UUID.randomUUID();
+
+        publish("claim-approved", approved(claimId, "C-1001", "CAR-2024-0042", "\"HAIL\""));
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(offersOf(claimId)).hasSize(1));
+        assertThat(model.requests()).hasSize(1);
+        assertThat(offersOf(claimId).getFirst().text).hasSize(4000);
+        assertThat(offersOf(claimId).getFirst().rationale).hasSize(4000);
+    }
+
+    private void assertLongAnswerIsAskedAgain(String tooLong) {
+        AtomicInteger calls = new AtomicInteger();
+        model.answerWith(() -> calls.getAndIncrement() == 0 ? tooLong : ANSWER);
+        UUID claimId = UUID.randomUUID();
+
+        publish("claim-approved", approved(claimId, "C-1001", "CAR-2024-0042", "\"HAIL\""));
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(offersOf(claimId)).hasSize(1));
+        assertThat(model.requests()).hasSize(2);
+        assertThat(offersOf(claimId).getFirst().text).isEqualTo("Add hail protection to your car policy.");
+    }
+
+    private static String offerAnswer(int textLength, int rationaleLength) {
+        return "{\"text\":\"" + "a".repeat(textLength) + "\",\"rationale\":\"" + "b".repeat(rationaleLength) + "\"}";
     }
 
     private static void awaitInteraction(String customerId) {

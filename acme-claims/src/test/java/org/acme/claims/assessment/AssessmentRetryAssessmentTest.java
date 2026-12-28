@@ -141,6 +141,26 @@ class AssessmentRetryAssessmentTest {
     }
 
     @Test
+    void ac2ARateLimitAtTheCustomerStepSendsTheClaimBackToRegistered() {
+        model.answerWith(request -> {
+            String prompt = request.messages().toString();
+            if (prompt.contains("what a customer is worth")) {
+                throw new RateLimitException("slow down");
+            }
+            return answerFor(prompt);
+        });
+        UUID id = registered(Instant.now(), null, 0);
+
+        assessor.assess(id);
+
+        ClaimEntity waiting = read(id);
+        assertThat(waiting.status).isEqualTo(ClaimStatus.REGISTERED);
+        assertThat(waiting.assessmentAttempts).isEqualTo(1);
+        assertThat(waiting.nextAttemptAt).isAfter(Instant.now());
+        assertThat(waiting.failureStep).isNull();
+    }
+
+    @Test
     void ac2ClaimFailsWithTheFailedStepAfterExactlyTheMaximumNumberOfAssessments() {
         model.answerWith(request -> {
             throw new RateLimitException("slow down");

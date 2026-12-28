@@ -10,17 +10,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.acme.audit.RecordingAuditLog;
-import org.acme.promptversion.HashedPromptVersions;
-import tools.jackson.databind.ObjectMapper;
-import java.time.Duration;
 import java.util.function.Function;
 
 import org.acme.claims.policy.Customer;
 import org.acme.claims.policy.Policy;
 import org.acme.claims.policy.PolicyService;
 import org.acme.claims.policy.PolicyType;
-import org.acme.llm.TestLlmConfig;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,6 +30,8 @@ class LlmCustomerViewerTest {
     private static final UUID CLAIM = UUID.randomUUID();
 
     private final List<CustomerFacts> prompts = new ArrayList<>();
+
+    private final List<String> subjects = new ArrayList<>();
 
     private static Policy policy(String number, PolicyType type, String medicalNotes) {
         return new Policy(number, "C-1001", type, LocalDate.of(2019, 6, 1), LocalDate.of(2027, 5, 31),
@@ -67,16 +64,12 @@ class LlmCustomerViewerTest {
             RetentionRisk.MEDIUM, "Long-standing customer with three contracts.");
 
     private CustomerViewer agent(Function<CustomerFacts, CustomerAssessment> answer) {
-        return agent(answer, Duration.ofSeconds(5));
-    }
-
-    private CustomerViewer agent(Function<CustomerFacts, CustomerAssessment> answer, Duration timeout) {
-        CustomerViewAgent aiService = facts -> {
+        CustomerViewAgent aiService = (claimId, facts) -> {
+            subjects.add(claimId);
             prompts.add(facts);
             return answer.apply(facts);
         };
-        return new LlmCustomerViewer(POLICIES, aiService, CLOCK, TestLlmConfig.of(timeout),
-                new RecordingAuditLog(), new HashedPromptVersions(), new ObjectMapper());
+        return new LlmCustomerViewer(POLICIES, aiService, CLOCK);
     }
 
     @Test
@@ -127,13 +120,12 @@ class LlmCustomerViewerTest {
                 return Optional.of(new Customer("C-1001", "Marie", "Laurent", LocalDate.of(2014, 3, 1)));
             }
         };
-        CustomerViewAgent capture = facts -> {
+        CustomerViewAgent capture = (claimId, facts) -> {
             prompts.add(facts);
             return ASSESSMENT;
         };
 
-        new LlmCustomerViewer(policies, capture, CLOCK, TestLlmConfig.of(Duration.ofSeconds(5)),
-                new RecordingAuditLog(), new HashedPromptVersions(), new ObjectMapper()).describe(CLAIM, "C-1001");
+        new LlmCustomerViewer(policies, capture, CLOCK).describe(CLAIM, "C-1001");
 
         assertThat(prompts.getFirst().policies()).containsExactly(
                 new PolicyFacts(PolicyType.CAR, PolicyStatus.EXPIRED),
@@ -147,13 +139,19 @@ class LlmCustomerViewerTest {
     }
 
     @Test
-    void failsWithTheOriginalCauseWhenTheModelCallFails() {
+    void theClaimIdIsTheAuditSubjectOfTheCall() {
+        agent(facts -> ASSESSMENT).describe(CLAIM, "C-1001");
+
+        assertThat(subjects).containsExactly(CLAIM.toString());
+    }
+
+    @Test
+    void letsTheFailureOfTheAgentThrough() {
         IllegalStateException failure = new IllegalStateException("boom");
         CustomerViewer failing = agent(facts -> {
             throw failure;
         });
 
-        assertThatThrownBy(() -> failing.describe(CLAIM, "C-1001")).isInstanceOf(CustomerViewException.class)
-                .hasCause(failure);
+        assertThatThrownBy(() -> failing.describe(CLAIM, "C-1001")).isSameAs(failure);
     }
 }

@@ -14,7 +14,8 @@ import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.audit.AuditEntry;
 import org.acme.audit.AuditLog;
-import org.acme.claims.AssessmentSteps;
+import org.acme.api.claims.RetentionRisk;
+import org.acme.api.claims.ValueTier;
 import org.acme.claims.customerview.CustomerFacts;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -131,7 +132,7 @@ class CustomerAuditTest {
     }
 
     @Test
-    void ac2TheEntryHoldsTheFactsSentToTheModelAndTheStoredCustomerStep() {
+    void ac1TheEntryHoldsTheAnswerOfTheAgentAndTheProposalIsTheSame() {
         UUID id = registerMarie();
         ClaimResponse claim = awaitEnd(id);
 
@@ -140,8 +141,10 @@ class CustomerAuditTest {
         CustomerFacts sent = mapper.treeToValue(details.get("input"), CustomerFacts.class);
         assertThat(sent.policies()).hasSize(3);
         assertThat(model.messages()).anyMatch(message -> message.contains("Tenure: " + sent.tenureYears() + " years"));
-        assertThat(details.get("output"))
-                .isEqualTo(mapper.readTree(mapper.writeValueAsString(claim.proposal().customer())));
+        assertThat(details.get("output")).isEqualTo(mapper.readTree(CUSTOMER_ANSWER));
+        assertThat(claim.proposal().customer().valueTier()).isEqualTo(ValueTier.HIGH);
+        assertThat(claim.proposal().customer().retentionRisk()).isEqualTo(RetentionRisk.MEDIUM);
+        assertThat(claim.proposal().customer().summary()).isEqualTo("Three contracts, long tenure.");
     }
 
     @Test
@@ -159,9 +162,20 @@ class CustomerAuditTest {
 
         assertThat(claim.status()).isEqualTo(ClaimStatus.ASSESSMENT_FAILED);
         AuditEntry entry = onlyCustomerEntry(id);
-        assertThat(mapper.readTree(entry.details()).get("output"))
-                .isEqualTo(mapper.valueToTree(AssessmentSteps.reason("customer")));
+        assertThat(mapper.readTree(entry.details()).get("output").get("failed").asString())
+                .isEqualTo("The model call failed or timed out");
         assertThat(entry.details()).doesNotContain("secret-model-message");
+    }
+
+    @Test
+    void ac3TheCustomerEntryHoldsNoMedicalNoteAndNoName() {
+        UUID id = registerMarie();
+        awaitEnd(id);
+
+        String details = onlyCustomerEntry(id).details();
+
+        assertThat(details).doesNotContain("hypertension").doesNotContain("medicalNotes")
+                .doesNotContain("Marie").doesNotContain("Laurent");
     }
 
     @Test
