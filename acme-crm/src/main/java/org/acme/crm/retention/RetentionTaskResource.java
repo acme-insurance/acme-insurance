@@ -23,7 +23,7 @@ public class RetentionTaskResource {
     }
 
     /**
-     * Lists the open retention tasks. Without a claim id, the oldest ones, at most one page. With a claim id,
+     * Lists the open retention tasks. Without a claim id, the newest ones first, at most one page. With a claim id,
      * the open tasks of that claim.
      *
      * @param claimId the claim to filter on, or null for no filter

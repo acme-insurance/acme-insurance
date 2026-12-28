@@ -47,7 +47,7 @@ class RetentionTaskClaimFilterTest {
     void ac2_taskBeyondTheFirstPageIsReturnedWhenFiltered() {
         RetentionTaskPageTestSupport.replaceTasksWith(105);
         UUID claimId = UUID.randomUUID();
-        addTask(claimId, Instant.parse("2030-01-01T00:00:00Z"), RetentionTaskStatus.OPEN);
+        addTask(claimId, Instant.parse("2000-01-01T00:00:00Z"), RetentionTaskStatus.OPEN);
 
         assertThat(list("")).extracting(task -> task.get("claimId")).doesNotContain(claimId.toString());
         List<Map<String, Object>> tasks = list("?claimId=" + claimId);
@@ -57,13 +57,13 @@ class RetentionTaskClaimFilterTest {
     }
 
     @Test
-    void ac3_withoutFilterTheOldestOpenTasksComeBack() {
+    void ac1_withoutFilterTheNewestOpenTasksComeBackFirst() {
         RetentionTaskPageTestSupport.replaceTasksWith(7);
 
         List<Map<String, Object>> tasks = list("");
 
         assertThat(tasks).hasSize(7);
-        assertThat(tasks.getFirst().get("customerId")).isEqualTo("C-page-0");
+        assertThat(tasks.getFirst().get("customerId")).isEqualTo("C-page-6");
     }
 
     private static void addTask(UUID claimId, Instant createdAt, RetentionTaskStatus status) {
