@@ -14,6 +14,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 import io.smallrye.common.annotation.RunOnVirtualThread;
+import io.smallrye.reactive.messaging.kafka.api.IncomingKafkaRecordMetadata;
 import jakarta.enterprise.context.ApplicationScoped;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import org.acme.api.claims.ClaimApproved;
@@ -102,6 +103,16 @@ public class ClaimApprovedConsumer {
                 Instant.now().minus(exposureConfig.exposurePeriod()));
         return Optional.of(new RiskFacts(event.incidentType(), event.region(), exposure.losses(), exposure.total(),
                 LossEntity.countByPolicyNumber(event.policyNumber())));
+    }
+
+    /**
+     * Consumes one typed message.
+     *
+     * @param event the payload, {@code null} when the value could not be read
+     * @param kafka the Kafka metadata, which holds the {@code outbox-id} header
+     */
+    public void consume(ClaimApproved event, IncomingKafkaRecordMetadata<?, ?> kafka) {
+        throw new UnsupportedOperationException();
     }
 
     private static String outboxId(ConsumerRecord<String, String> record) {
