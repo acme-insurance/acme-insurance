@@ -37,8 +37,7 @@ public class PersistentAuditLog implements AuditLog {
             throw new IllegalArgumentException("details must not be null");
         }
         lockSubject(subject);
-        List<AuditEntryEntity> rows = AuditEntryEntity.listBySubject(subject);
-        String previousHash = rows.isEmpty() ? null : rows.getLast().hash;
+        String previousHash = AuditEntryEntity.findNewestBySubject(subject).map(newest -> newest.hash).orElse(null);
         AuditEntryEntity row = new AuditEntryEntity();
         row.subject = subject;
         row.actor = actor;

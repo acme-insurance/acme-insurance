@@ -8,6 +8,7 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * One row of the audit log table.
@@ -45,6 +46,16 @@ public class AuditEntryEntity extends PanacheEntity {
      */
     public static List<AuditEntryEntity> listBySubject(String subject) {
         return list("subject", Sort.by("id"), subject);
+    }
+
+    /**
+     * Finds the newest row of one subject, the one with the highest id.
+     *
+     * @param subject the subject id
+     * @return the newest row, empty when the subject has none
+     */
+    public static Optional<AuditEntryEntity> findNewestBySubject(String subject) {
+        return find("subject", Sort.by("id").descending(), subject).page(0, 1).firstResultOptional();
     }
 
     /**
