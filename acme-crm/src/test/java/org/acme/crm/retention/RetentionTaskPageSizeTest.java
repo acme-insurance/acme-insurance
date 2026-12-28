@@ -30,6 +30,6 @@ class RetentionTaskPageSizeTest {
                 .jsonPath().getList("$");
 
         assertThat(tasks).extracting(task -> task.get("customerId"))
-                .containsExactly("C-page-0", "C-page-1", "C-page-2");
+                .containsExactly("C-page-9", "C-page-8", "C-page-7");
     }
 }

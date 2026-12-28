@@ -57,13 +57,13 @@ class RetentionTaskClaimFilterTest {
     }
 
     @Test
-    void ac3_withoutFilterTheOldestOpenTasksComeBack() {
+    void ac1_withoutFilterTheNewestOpenTasksComeBackFirst() {
         RetentionTaskPageTestSupport.replaceTasksWith(7);
 
         List<Map<String, Object>> tasks = list("");
 
         assertThat(tasks).hasSize(7);
-        assertThat(tasks.getFirst().get("customerId")).isEqualTo("C-page-0");
+        assertThat(tasks.getFirst().get("customerId")).isEqualTo("C-page-6");
     }
 
     private static void addTask(UUID claimId, Instant createdAt, RetentionTaskStatus status) {
