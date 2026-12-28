@@ -60,7 +60,9 @@ class StubChatModelTest {
     void ac3FailMakesTheCallFail() {
         model.fail();
 
-        assertThatThrownBy(() -> agent.repeat("claim", "hello")).isInstanceOf(RuntimeException.class);
+        assertThatThrownBy(() -> agent.repeat("claim", "hello")).isInstanceOf(AgentCallException.class)
+                .hasMessage("The agent call failed").cause().isInstanceOf(IllegalStateException.class)
+                .hasMessage("model secret message");
     }
 
     @Test
