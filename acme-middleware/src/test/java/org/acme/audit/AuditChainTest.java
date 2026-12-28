@@ -3,6 +3,9 @@ package org.acme.audit;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -22,6 +25,9 @@ class AuditChainTest {
 
     @Inject
     AuditLog auditLog;
+
+    @Inject
+    EntityManagerFactory entityManagerFactory;
 
     private static String uniqueSubject() {
         return "claim-" + UUID.randomUUID();
@@ -124,5 +130,48 @@ class AuditChainTest {
 
         assertThat(check.fault()).isEmpty();
         assertThat(check.unchecked()).extracting(AuditEntry::action).containsExactly("fraud");
+    }
+
+    @Test
+    void fourthEntryIsLinkedToTheThirdAndTheChainHasNoFault() {
+        String subject = uniqueSubject();
+        recordThree(subject);
+        auditLog.record(subject, "FraudAgent", "closing", "{}");
+
+        assertThat(auditLog.checkChain(subject).fault()).isEmpty();
+        assertThat(auditLog.entriesOf(subject)).hasSize(4);
+    }
+
+    @Test
+    void firstEntryOfASubjectHasNoFault() {
+        String subject = uniqueSubject();
+        auditLog.record(subject, "FraudAgent", "fraud", "{}");
+
+        assertThat(auditLog.checkChain(subject).fault()).isEmpty();
+    }
+
+    @Test
+    void entryIsLinkedToTheNewestEntryOfItsOwnSubject() {
+        String subject = uniqueSubject();
+        recordThree(subject);
+        auditLog.record(uniqueSubject(), "FraudAgent", "other", "{}");
+        auditLog.record(subject, "FraudAgent", "closing", "{}");
+
+        assertThat(auditLog.checkChain(subject).fault()).isEmpty();
+    }
+
+    @Test
+    void recordLoadsAtMostOneExistingEntry() {
+        String subject = uniqueSubject();
+        for (int i = 0; i < 5; i++) {
+            auditLog.record(subject, "FraudAgent", "step", "{\"n\":" + i + "}");
+        }
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.clear();
+
+        auditLog.record(subject, "FraudAgent", "closing", "{}");
+
+        assertThat(statistics.getEntityLoadCount()).isLessThanOrEqualTo(1);
+        assertThat(auditLog.checkChain(subject).fault()).isEmpty();
     }
 }
