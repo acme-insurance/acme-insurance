@@ -123,6 +123,8 @@ Run the end-to-end suite from the repository root:
 mvn verify -Pe2e
 ```
 
+The suite removes the Compose stack of the checkout and its volumes before it starts and after it ends, so local demo data is lost.
+
 Prerequisites:
 
 - `docker compose` (the Docker Compose plugin). podman-compose does not work: version 1.6.0 fails because it does not support the inline `configs` content of `compose.yaml`.

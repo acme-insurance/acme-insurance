@@ -3,6 +3,8 @@ package org.acme.pricing;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,7 +14,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import org.acme.api.claims.ClaimApproved;
+import org.acme.api.claims.IncidentType;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import io.smallrye.reactive.messaging.kafka.api.IncomingKafkaRecordMetadata;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -46,14 +51,15 @@ class ClaimApprovedConsumerDuplicateTest {
     void ac1StoresOneLossWhenTwoDeliveriesRunAtTheSameTime() throws Exception {
         for (int round = 0; round < 5; round++) {
             String outboxId = "outbox-race-" + round;
-            ConsumerRecord<String, String> record = record(outboxId, claimJson(UUID.randomUUID()));
+            IncomingKafkaRecordMetadata<String, String> kafka = metadata(outboxId);
+            ClaimApproved event = claim(UUID.randomUUID());
             CyclicBarrier start = new CyclicBarrier(DELIVERIES);
             List<Future<?>> results = new ArrayList<>();
             try (ExecutorService pool = Executors.newFixedThreadPool(DELIVERIES)) {
                 for (int i = 0; i < DELIVERIES; i++) {
                     results.add(pool.submit(() -> {
                         start.await();
-                        consumer.consume(record);
+                        consumer.consume(event, kafka);
                         return null;
                     }));
                 }
@@ -67,9 +73,10 @@ class ClaimApprovedConsumerDuplicateTest {
 
     @Test
     void ac2SkipsAMessageAlreadyStored() {
-        ConsumerRecord<String, String> record = record("outbox-again", claimJson(UUID.randomUUID()));
-        consumer.consume(record);
-        consumer.consume(record);
+        IncomingKafkaRecordMetadata<String, String> kafka = metadata("outbox-again");
+        ClaimApproved event = claim(UUID.randomUUID());
+        consumer.consume(event, kafka);
+        consumer.consume(event, kafka);
 
         assertThat(losses.countByOutboxId("outbox-again")).isEqualTo(1);
     }
@@ -84,22 +91,20 @@ class ClaimApprovedConsumerDuplicateTest {
     }
 
     @Test
-    void ac4FailsAnInvalidMessage() {
-        assertThatThrownBy(() -> consumer.consume(record("outbox-invalid", "{\"claimId\":\"not-a-uuid\"}")))
+    void ac4FailsAnUnreadableMessage() {
+        assertThatThrownBy(() -> consumer.consume(null, metadata("outbox-invalid")))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(losses.countByOutboxId("outbox-invalid")).isZero();
     }
 
-    private static ConsumerRecord<String, String> record(String outboxId, String json) {
-        var record = new ConsumerRecord<>("claim-approved", 0, 0L, "key", json);
+    private static IncomingKafkaRecordMetadata<String, String> metadata(String outboxId) {
+        var record = new ConsumerRecord<>("claim-approved", 0, 0L, "key", "{}");
         record.headers().add("outbox-id", outboxId.getBytes(StandardCharsets.UTF_8));
-        return record;
+        return new IncomingKafkaRecordMetadata<>(record, "claim-approved");
     }
 
-    private static String claimJson(UUID claimId) {
-        return """
-                {"claimId":"%s","policyNumber":"CAR-2024-0042","customerId":"CUST-1001","amount":4800.00,\
-                "currency":"EUR","approvedAt":"2026-12-10T10:15:30Z",\
-                "incidentType":"HAIL","region":"FR-69"}""".formatted(claimId);
+    private static ClaimApproved claim(UUID claimId) {
+        return new ClaimApproved(claimId, "CAR-2024-0042", "CUST-1001", new BigDecimal("4800.00"), "EUR",
+                Instant.parse("2026-12-10T10:15:30Z"), IncidentType.HAIL, "FR-69");
     }
 }

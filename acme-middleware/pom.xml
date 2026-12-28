@@ -154,6 +154,8 @@
                         </goals>
                         <configuration>
                             <excludes>
+                                <!-- Replaces the plugin-level excludes: the test properties of this module must not reach other modules. -->
+                                <exclude>application.properties</exclude>
                                 <!-- Test AI Service and stub model of the module: other modules have their own. -->
                                 <exclude>org/acme/agentcall/**</exclude>
                             </excludes>

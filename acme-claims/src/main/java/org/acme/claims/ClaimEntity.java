@@ -218,8 +218,9 @@ public class ClaimEntity extends PanacheEntityBase {
     }
 
     /**
-     * Lists one page of the claims that wait for an adjuster and have a stored proposal, oldest registration first,
-     * ties by id. Claims without a proposal are left out in the query, so a page is full when more claims follow.
+     * Lists one page of the claims an adjuster can pick up, oldest registration first, ties by id: the claims that
+     * wait for an adjuster and have a stored proposal, and the claims whose assessment failed. Claims that wait for
+     * an adjuster without a proposal are left out in the query, so a page is full when more claims follow.
      *
      * @param page the page number, starting at 0
      * @param size the number of claims on a page
@@ -229,8 +230,8 @@ public class ClaimEntity extends PanacheEntityBase {
         if ((long) page * size > Integer.MAX_VALUE) {
             return List.of();
         }
-        return find("status = ?1 and proposalJson is not null", Sort.by("registeredAt").and("id"),
-                ClaimStatus.AWAITING_ADJUSTER)
+        return find("(status = ?1 and proposalJson is not null) or status = ?2", Sort.by("registeredAt").and("id"),
+                ClaimStatus.AWAITING_ADJUSTER, ClaimStatus.ASSESSMENT_FAILED)
                 .page(page, size).list();
     }
 

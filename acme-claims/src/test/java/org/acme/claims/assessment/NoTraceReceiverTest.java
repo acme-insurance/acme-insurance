@@ -37,7 +37,7 @@ class NoTraceReceiverTest {
     StubEstimateExtractor estimates;
 
     @Inject
-    StubFraudScorer frauds;
+    StubFraudAgent frauds;
 
     @Inject
     StubDamageAssessor damages;

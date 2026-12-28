@@ -72,14 +72,25 @@ class TokenUsageResourceTest {
     }
 
     @Test
-    void ac1TheCostIsRoundedToTheCent() {
+    void ac1TheCostIsRoundedToSixDecimals() {
         Instant from = windowStart();
-        insert("FraudAgent", usage("gpt-4o-mini", 1_234_567, 0), from.plusSeconds(1));
+        insert("FraudAgent", usage("gpt-4o-mini", 1_234_567, 1), from.plusSeconds(1));
 
         var rows = given().queryParam("from", from.toString()).queryParam("to", from.plusSeconds(60).toString())
                 .get("/usage/tokens").then().statusCode(200).extract().jsonPath();
 
-        assertThat(rows.getList("costEur", java.math.BigDecimal.class).getFirst()).isEqualByComparingTo("1.23");
+        assertThat(rows.getList("costEur", java.math.BigDecimal.class).getFirst()).isEqualByComparingTo("1.234569");
+    }
+
+    @Test
+    void ac1ASmallCallHasACostAboveZero() {
+        Instant from = windowStart();
+        insert("FraudAgent", usage("gpt-4o-mini", 1000, 500), from.plusSeconds(1));
+
+        var rows = given().queryParam("from", from.toString()).queryParam("to", from.plusSeconds(60).toString())
+                .get("/usage/tokens").then().statusCode(200).extract().jsonPath();
+
+        assertThat(rows.getList("costEur", java.math.BigDecimal.class).getFirst()).isEqualByComparingTo("0.002");
     }
 
     @Test

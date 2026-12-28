@@ -178,4 +178,37 @@ class ClaimRouterTest {
         assertThat(new ClaimRouter(config).route(proposal(FraudLevel.LOW, "1000.00", true, ValueTier.LOW)).toAdjuster())
                 .isFalse();
     }
+
+    private static ProposalResponse estimateIn(String currency) {
+        return new ProposalResponse(
+                new EstimateStep("Garage", "AB-123-CD", List.of(), new BigDecimal("1000.00"), currency, true,
+                        "rationale", false),
+                null, new CoverageStep(true, new BigDecimal("700.00"), new BigDecimal("300.00"), "rationale"),
+                new FraudStep(FraudLevel.LOW, List.of(), "rationale"),
+                new CustomerStep(List.of(), 3, ValueTier.LOW, RetentionRisk.LOW, "summary"));
+    }
+
+    @Test
+    void ac1AnEstimateInChfGoesToTheAdjusterWithAReasonThatNamesTheCurrency() {
+        RoutingDecision decision = router.route(estimateIn("CHF"));
+
+        assertThat(decision.toAdjuster()).isTrue();
+        assertThat(decision.reasons()).containsExactly("estimate currency CHF is not EUR");
+    }
+
+    @Test
+    void ac2AnEstimateInEurStaysAutomatic() {
+        RoutingDecision decision = router.route(estimateIn("EUR"));
+
+        assertThat(decision.toAdjuster()).isFalse();
+        assertThat(decision.reasons()).isEmpty();
+    }
+
+    @Test
+    void ac3ALowercaseEurGivesNoReason() {
+        RoutingDecision decision = router.route(estimateIn("eur"));
+
+        assertThat(decision.toAdjuster()).isFalse();
+        assertThat(decision.reasons()).isEmpty();
+    }
 }

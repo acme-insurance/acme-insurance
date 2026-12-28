@@ -58,7 +58,7 @@ public class TokenUsageResource {
     }
 
     /**
-     * The cost of a row in EUR rounded to the cent, or null when its model has no price.
+     * The cost of a row in EUR rounded to 6 decimals, or null when its model has no price.
      */
     private BigDecimal cost(AgentUsage usage) {
         LlmConfig.ModelPrice price = usage.model() == null ? null : config.prices().get(usage.model());
@@ -67,7 +67,7 @@ public class TokenUsageResource {
         }
         return price.inputPerMillion().multiply(BigDecimal.valueOf(usage.inputTokens()))
                 .add(price.outputPerMillion().multiply(BigDecimal.valueOf(usage.outputTokens())))
-                .divide(MILLION, 2, RoundingMode.HALF_UP);
+                .divide(MILLION, 6, RoundingMode.HALF_UP);
     }
 
     /**

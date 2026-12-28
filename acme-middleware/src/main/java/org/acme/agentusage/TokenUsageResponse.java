@@ -11,7 +11,7 @@ import java.math.BigDecimal;
  * @param inputTokens the input tokens of the calls that reported usage
  * @param outputTokens the output tokens of the calls that reported usage
  * @param callsWithoutUsage the number of calls that reported no token usage
- * @param costEur the cost in EUR rounded to the cent, {@code null} when the model has no price
+ * @param costEur the cost in EUR rounded to 6 decimals, {@code null} when the model has no price
  */
 public record TokenUsageResponse(String agent, String model, long calls, long inputTokens,
         long outputTokens, long callsWithoutUsage, BigDecimal costEur) {
