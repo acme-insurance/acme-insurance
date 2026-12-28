@@ -1,14 +1,20 @@
 package org.acme.crm.offer;
 
 import dev.langchain4j.service.SystemMessage;
+import dev.langchain4j.service.V;
+import dev.langchain4j.service.guardrail.OutputGuardrails;
 import dev.langchain4j.service.UserMessage;
 import io.quarkiverse.langchain4j.RegisterAiService;
 import jakarta.enterprise.context.ApplicationScoped;
+import org.acme.agentcall.AuditSubject;
+import org.acme.agentcall.AuditedAgentCall;
+import org.acme.guardrail.ValidatedAnswerGuardrail;
 import org.eclipse.microprofile.faulttolerance.Timeout;
 
 /**
  * AI Service that writes a retention offer. It only receives {@link OfferFacts}: typed facts, no free text. It keeps
- * no chat memory. Call it through {@link HailOfferWriter}, which records the call and handles the errors.
+ * no chat memory. The call is recorded in the audit log
+ * and every failure is raised as an {@link org.acme.agentcall.AgentCallException} (ADR 0014).
  */
 @ApplicationScoped
 @RegisterAiService(chatMemoryProviderSupplier = RegisterAiService.NoChatMemoryProviderSupplier.class)
@@ -17,6 +23,7 @@ public interface OfferAgent {
     /**
      * Writes an offer.
      *
+     * @param claimId the audit subject: the claim of the offer. It never goes into the prompt.
      * @param facts the typed facts of the policy
      * @return the offer text and its rationale
      */
@@ -30,6 +37,8 @@ public interface OfferAgent {
             - yearsAsCustomer: {facts.yearsAsCustomer}
             - monthsBeforeRenewal: {facts.monthsBeforeRenewal}
             """)
+    @AuditedAgentCall
+    @OutputGuardrails(ValidatedAnswerGuardrail.class)
     @Timeout
-    HailOffer write(OfferFacts facts);
+    HailOffer write(@AuditSubject String claimId, @V("facts") OfferFacts facts);
 }

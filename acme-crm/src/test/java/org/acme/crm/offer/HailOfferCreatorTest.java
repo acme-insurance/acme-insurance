@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Tests that the offer creator never turns a missing fact into a value for the offer writer.
+ * Tests that the offer creator never turns a missing fact into a value for the offer agent.
  */
 @QuarkusTest
 class HailOfferCreatorTest {
@@ -32,58 +32,58 @@ class HailOfferCreatorTest {
     HailOfferEligibility eligibility;
 
     @Test
-    void ac1_missingYearsAsCustomerStoresNoOfferAndSkipsTheWriter() {
-        RecordingWriter writer = new RecordingWriter();
+    void ac1_missingYearsAsCustomerStoresNoOfferAndSkipsTheAgent() {
+        RecordingAgent agent = new RecordingAgent();
         UUID claimId = UUID.randomUUID();
 
-        boolean stored = propose(new Policies(OptionalInt.empty(), OptionalInt.of(5)), writer, claimId);
+        boolean stored = propose(new Policies(OptionalInt.empty(), OptionalInt.of(5)), agent, claimId);
 
         assertThat(stored).isFalse();
-        assertThat(writer.facts).isEmpty();
+        assertThat(agent.facts).isEmpty();
         assertThat(offersOf(claimId)).isEmpty();
     }
 
     @Test
-    void ac2_missingMonthsBeforeRenewalStoresNoOfferAndSkipsTheWriter() {
-        RecordingWriter writer = new RecordingWriter();
+    void ac2_missingMonthsBeforeRenewalStoresNoOfferAndSkipsTheAgent() {
+        RecordingAgent agent = new RecordingAgent();
         UUID claimId = UUID.randomUUID();
 
-        boolean stored = propose(new Policies(OptionalInt.of(3), OptionalInt.empty()), writer, claimId);
+        boolean stored = propose(new Policies(OptionalInt.of(3), OptionalInt.empty()), agent, claimId);
 
         assertThat(stored).isFalse();
-        assertThat(writer.facts).isEmpty();
+        assertThat(agent.facts).isEmpty();
         assertThat(offersOf(claimId)).isEmpty();
     }
 
     @Test
     void ac3_knownValuesStoreTheOfferWithTheRealValuesInTheFacts() {
-        RecordingWriter writer = new RecordingWriter();
+        RecordingAgent agent = new RecordingAgent();
         UUID claimId = UUID.randomUUID();
 
-        boolean stored = propose(new Policies(OptionalInt.of(3), OptionalInt.of(5)), writer, claimId);
+        boolean stored = propose(new Policies(OptionalInt.of(3), OptionalInt.of(5)), agent, claimId);
 
         assertThat(stored).isTrue();
-        assertThat(writer.facts).containsExactly(new OfferFacts(ProductType.CAR, 3, 5));
+        assertThat(agent.facts).containsExactly(new OfferFacts(ProductType.CAR, 3, 5));
         assertThat(offersOf(claimId)).hasSize(1);
     }
 
     @Test
-    void ac1_activeTransactionFailsWithAClearErrorAndSkipsTheWriter() {
-        RecordingWriter writer = new RecordingWriter();
+    void ac1_activeTransactionFailsWithAClearErrorAndSkipsTheAgent() {
+        RecordingAgent agent = new RecordingAgent();
         UUID claimId = UUID.randomUUID();
         HailOfferCreator creator = new HailOfferCreator(
-                new Policies(OptionalInt.of(3), OptionalInt.of(5)), eligibility, writer);
+                new Policies(OptionalInt.of(3), OptionalInt.of(5)), eligibility, agent);
 
         assertThatThrownBy(() -> QuarkusTransaction.requiringNew()
                 .run(() -> creator.proposeIfEligible(CUSTOMER, claimId, POLICY, IncidentType.HAIL)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("proposeIfEligible must be called with no transaction open");
-        assertThat(writer.facts).isEmpty();
+        assertThat(agent.facts).isEmpty();
         assertThat(offersOf(claimId)).isEmpty();
     }
 
-    private boolean propose(Policies policies, RecordingWriter writer, UUID claimId) {
-        HailOfferCreator creator = new HailOfferCreator(policies, eligibility, writer);
+    private boolean propose(Policies policies, RecordingAgent agent, UUID claimId) {
+        HailOfferCreator creator = new HailOfferCreator(policies, eligibility, agent);
         return creator.proposeIfEligible(CUSTOMER, claimId, POLICY, IncidentType.HAIL);
     }
 
@@ -115,12 +115,12 @@ class HailOfferCreatorTest {
         }
     }
 
-    private static final class RecordingWriter implements HailOfferWriter {
+    private static final class RecordingAgent implements OfferAgent {
 
         private final List<OfferFacts> facts = new ArrayList<>();
 
         @Override
-        public HailOffer write(OfferFacts offerFacts, String auditSubject) {
+        public HailOffer write(String auditSubject, OfferFacts offerFacts) {
             facts.add(offerFacts);
             return new HailOffer("Add hail protection.", "Hail claim approved on a car policy without the option.");
         }
