@@ -4,14 +4,10 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Optional;
 
-import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.header.Header;
 import org.eclipse.microprofile.reactive.messaging.Acknowledgment;
 import org.eclipse.microprofile.reactive.messaging.Incoming;
 import org.jboss.logging.Logger;
-
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
 
 import io.smallrye.common.annotation.RunOnVirtualThread;
 import io.smallrye.reactive.messaging.kafka.api.IncomingKafkaRecordMetadata;
@@ -39,12 +35,10 @@ public class ClaimApprovedConsumer {
 
     private static final Logger LOG = Logger.getLogger(ClaimApprovedConsumer.class);
 
-    private final ObjectMapper mapper;
     private final ExposureConfig exposureConfig;
     private final RiskAgent riskAgent;
 
-    ClaimApprovedConsumer(ObjectMapper mapper, ExposureConfig exposureConfig, RiskAgent riskAgent) {
-        this.mapper = mapper;
+    ClaimApprovedConsumer(ExposureConfig exposureConfig, RiskAgent riskAgent) {
         this.exposureConfig = exposureConfig;
         this.riskAgent = riskAgent;
     }
@@ -53,14 +47,15 @@ public class ClaimApprovedConsumer {
      * Consumes one message: stores its loss once, then stores the risk of the policy once for the claim. The message
      * is acknowledged after both are stored.
      *
-     * @param record the Kafka record
+     * @param event the {@code ClaimApproved} payload, {@code null} when the value could not be read
+     * @param kafka the Kafka metadata of the record, which holds the {@code outbox-id} header
      */
     @Incoming("claim-approved")
     @Acknowledgment(Acknowledgment.Strategy.POST_PROCESSING)
     @RunOnVirtualThread
-    public void consume(ConsumerRecord<String, String> record) {
-        String outboxId = outboxId(record);
-        ClaimApproved event = parse(record.value());
+    public void consume(ClaimApproved event, IncomingKafkaRecordMetadata<?, ?> kafka) {
+        String outboxId = outboxId(kafka);
+        validate(event);
         Optional<RiskFacts> facts = QuarkusTransaction.requiringNew().call(() -> storeLoss(outboxId, event));
         if (facts.isEmpty()) {
             return;
@@ -105,36 +100,22 @@ public class ClaimApprovedConsumer {
                 LossEntity.countByPolicyNumber(event.policyNumber())));
     }
 
-    /**
-     * Consumes one typed message.
-     *
-     * @param event the payload, {@code null} when the value could not be read
-     * @param kafka the Kafka metadata, which holds the {@code outbox-id} header
-     */
-    public void consume(ClaimApproved event, IncomingKafkaRecordMetadata<?, ?> kafka) {
-        throw new UnsupportedOperationException();
-    }
-
-    private static String outboxId(ConsumerRecord<String, String> record) {
-        Header header = record.headers().lastHeader(OUTBOX_ID_HEADER);
+    private static String outboxId(IncomingKafkaRecordMetadata<?, ?> kafka) {
+        Header header = kafka.getHeaders().lastHeader(OUTBOX_ID_HEADER);
         if (header == null || header.value() == null || header.value().length == 0) {
             throw new IllegalArgumentException("Message without " + OUTBOX_ID_HEADER + " header");
         }
         return new String(header.value(), StandardCharsets.UTF_8);
     }
 
-    private ClaimApproved parse(String json) {
-        ClaimApproved event;
-        try {
-            event = mapper.readValue(json, ClaimApproved.class);
-        } catch (JacksonException e) {
-            throw new IllegalArgumentException("Message is not a valid ClaimApproved", e);
+    private static void validate(ClaimApproved event) {
+        if (event == null) {
+            throw new IllegalArgumentException("Message is not a valid ClaimApproved");
         }
-        if (event == null || event.claimId() == null || event.policyNumber() == null || event.customerId() == null
+        if (event.claimId() == null || event.policyNumber() == null || event.customerId() == null
                 || event.incidentType() == null || event.region() == null
                 || event.amount() == null || event.currency() == null || event.approvedAt() == null) {
             throw new IllegalArgumentException("Message is not a valid ClaimApproved: a field is missing");
         }
-        return event;
     }
 }
