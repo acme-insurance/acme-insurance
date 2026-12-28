@@ -183,6 +183,18 @@ class AutoApprovalTest {
     }
 
     @Test
+    void ac2ACoveredLowFraudClaimOf1000EurIsApprovedWhenTheSettingIsNotSet() {
+        estimates.respondWith(new ExtractedEstimate("Carrosserie Martin", "AB-123-CD",
+                List.of(new EstimateLineItem("Repair", new BigDecimal("1000.00"))), new BigDecimal("1000.00"),
+                "EUR", true));
+        frauds.respondWith(new FraudAssessment(FraudLevel.LOW, List.of(), "No signal."));
+
+        ClaimResponse claim = awaitEnd(register());
+
+        assertThat(claim.status()).isIn(ClaimStatus.APPROVED, ClaimStatus.PAID);
+    }
+
+    @Test
     void ac5AClaimWithARoutingReasonAwaitsAnAdjusterWithoutDecision() {
         UUID id = register();
 
