@@ -4,8 +4,9 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import io.restassured.http.ContentType;
 import io.smallrye.config.SmallRyeConfigBuilder;
+import jakarta.validation.ClockProvider;
+import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
-import jakarta.validation.Validator;
 import org.acme.api.claims.ClaimRegistrationRequest;
 import org.acme.api.claims.IncidentType;
 import org.acme.claims.BusinessClockProvider;
@@ -18,6 +19,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,10 +45,17 @@ class IncidentDateZoneTest {
 
     /**
      * AC1: with the default zone, the day of Paris is accepted although it is still the day before in UTC.
+     * The same date is rejected when the validator reads the fixed UTC clock as it is, so the test fails
+     * without the provider.
      */
     @Test
     void ac1TheParisDateIsAcceptedByDefault() {
-        assertThat(register("2026-07-01")).isEqualTo(201);
+        ClockProvider utcProvider = () -> CLOCK;
+        BusinessClockProvider parisProvider = BusinessClockProvider.of(CLOCK, () -> configWithZone(null).zone());
+        LocalDate parisDate = LocalDate.parse("2026-07-01");
+
+        assertThat(violations(utcProvider, parisDate)).hasSize(1);
+        assertThat(violations(parisProvider, parisDate)).isEmpty();
     }
 
     /**
@@ -62,19 +71,25 @@ class IncidentDateZoneTest {
      */
     @Test
     void ac3TheParisDateIsRejectedWhenTheZoneIsUtc() {
-        BusinessTimeConfig config = new SmallRyeConfigBuilder()
-                .withMapping(BusinessTimeConfig.class)
-                .withDefaultValue("acme.business.zone", "UTC")
-                .build().getConfigMapping(BusinessTimeConfig.class);
-        BusinessClockProvider provider = BusinessClockProvider.of(CLOCK, config::zone);
+        BusinessClockProvider provider = BusinessClockProvider.of(CLOCK, () -> configWithZone("UTC").zone());
+
+        assertThat(violations(provider, LocalDate.parse("2026-07-01"))).hasSize(1);
+        assertThat(violations(provider, LocalDate.parse("2026-06-30"))).isEmpty();
+    }
+
+    private static BusinessTimeConfig configWithZone(String zone) {
+        SmallRyeConfigBuilder builder = new SmallRyeConfigBuilder().withMapping(BusinessTimeConfig.class);
+        if (zone != null) {
+            builder.withDefaultValue("acme.business.zone", zone);
+        }
+        return builder.build().getConfigMapping(BusinessTimeConfig.class);
+    }
+
+    private static Set<ConstraintViolation<ClaimRegistrationRequest>> violations(ClockProvider provider,
+            LocalDate incidentDate) {
         try (var factory = Validation.byDefaultProvider().configure().clockProvider(provider)
                 .buildValidatorFactory()) {
-            Validator validator = factory.getValidator();
-
-            var violations = validator.validate(request(LocalDate.parse("2026-07-01")));
-
-            assertThat(violations).hasSize(1);
-            assertThat(validator.validate(request(LocalDate.parse("2026-06-30")))).isEmpty();
+            return factory.getValidator().validate(request(incidentDate));
         }
     }
 
