@@ -2,6 +2,8 @@ package org.acme.llm;
 
 import java.time.Duration;
 
+import org.eclipse.microprofile.config.Config;
+
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
@@ -13,14 +15,17 @@ import jakarta.enterprise.event.Observes;
 public class LlmTimeoutCheck {
 
     private final LlmConfig config;
+    private final Config runtimeConfig;
 
     /**
      * Creates the check.
      *
      * @param config the LLM configuration
+     * @param runtimeConfig the application configuration, read for the channel limits
      */
-    public LlmTimeoutCheck(LlmConfig config) {
+    public LlmTimeoutCheck(LlmConfig config, Config runtimeConfig) {
         this.config = config;
+        this.runtimeConfig = runtimeConfig;
     }
 
     /**
@@ -30,6 +35,20 @@ public class LlmTimeoutCheck {
      */
     void onStart(@Observes StartupEvent event) {
         check(config);
+        check(config, runtimeConfig);
+    }
+
+    /**
+     * Fails when a checked channel has a {@code throttled.unprocessed-record-max-age.ms} that is not above
+     * {@code acme.llm.call-timeout} plus {@code acme.llm.timeout}. A channel without a limit has the connector default
+     * of 60 s.
+     *
+     * @param config the LLM configuration
+     * @param runtimeConfig the application configuration
+     * @throws IllegalStateException when a limit is too low
+     */
+    public static void check(LlmConfig config, Config runtimeConfig) {
+        throw new UnsupportedOperationException("not implemented");
     }
 
     /**
