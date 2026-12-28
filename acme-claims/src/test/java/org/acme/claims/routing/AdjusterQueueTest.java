@@ -15,7 +15,7 @@ import org.acme.claims.assessment.AssessmentProfile;
 import org.acme.claims.assessment.StubCustomerViewer;
 import org.acme.claims.assessment.StubDamageAssessor;
 import org.acme.claims.assessment.StubEstimateExtractor;
-import org.acme.claims.assessment.StubFraudScorer;
+import org.acme.claims.assessment.StubFraudAgent;
 import org.acme.claims.assessment.StubPolicyService;
 import org.acme.claims.estimate.EstimateLineItem;
 import org.acme.claims.estimate.ExtractedEstimate;
@@ -46,7 +46,7 @@ class AdjusterQueueTest {
     StubEstimateExtractor estimates;
 
     @Inject
-    StubFraudScorer frauds;
+    StubFraudAgent frauds;
 
     @Inject
     StubDamageAssessor damages;

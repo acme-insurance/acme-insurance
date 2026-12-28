@@ -35,7 +35,7 @@ class StoredAnswersPolicyChangeTest {
     StubEstimateExtractor estimates;
 
     @Inject
-    StubFraudScorer frauds;
+    StubFraudAgent frauds;
 
     @Inject
     StubCustomerViewer customers;

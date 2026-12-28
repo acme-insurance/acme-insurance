@@ -47,7 +47,7 @@ class ClaimAssessmentTest {
     StubDamageAssessor damages;
 
     @Inject
-    StubFraudScorer frauds;
+    StubFraudAgent frauds;
 
     @Inject
     StubCustomerViewer customers;
@@ -339,8 +339,8 @@ class ClaimAssessmentTest {
 
         assertThat(claim.status()).isEqualTo(ClaimStatus.AWAITING_ADJUSTER);
         assertThat(claim.proposal().fraud().level()).isEqualTo(FraudLevel.MEDIUM);
-        assertThat(claim.proposal().fraud().signals()).isEqualTo(StubFraudScorer.MEDIUM.signals());
-        assertThat(claim.proposal().fraud().rationale()).isEqualTo(StubFraudScorer.MEDIUM.rationale());
+        assertThat(claim.proposal().fraud().signals()).isEqualTo(StubFraudAgent.MEDIUM.signals());
+        assertThat(claim.proposal().fraud().rationale()).isEqualTo(StubFraudAgent.MEDIUM.rationale());
         assertThat(claim.proposal().customer().valueTier()).isEqualTo(ValueTier.HIGH);
         assertThat(claim.proposal().customer().retentionRisk()).isEqualTo(RetentionRisk.MEDIUM);
         assertThat(claim.proposal().customer().productsHeld()).containsExactly("CAR", "HOME", "LIFE");

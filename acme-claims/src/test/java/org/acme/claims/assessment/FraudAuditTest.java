@@ -12,6 +12,8 @@ import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
+import org.acme.api.claims.FraudLevel;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.acme.audit.AuditEntry;
 import org.acme.audit.AuditLog;
 import org.acme.claims.AssessmentSteps;
@@ -131,7 +133,7 @@ class FraudAuditTest {
     }
 
     @Test
-    void ac2TheEntryHoldsTheFraudCaseSentToTheModelAndTheStoredFraudStep() {
+    void ac1TheEntryHoldsTheFraudCaseSentToTheModelAndTheAnswerOfTheAgent() {
         UUID id = registerMarie();
         ClaimResponse claim = awaitEnd(id);
 
@@ -142,11 +144,13 @@ class FraudAuditTest {
         assertThat(model.messages()).anyMatch(message -> message.contains(input.get("claimedAmount").asString()));
         FraudCase sent = mapper.treeToValue(input, FraudCase.class);
         assertThat(sent.claimedAmount()).isEqualByComparingTo("5100.00");
-        assertThat(details.get("output")).isEqualTo(mapper.readTree(mapper.writeValueAsString(claim.proposal().fraud())));
+        assertThat(details.get("output")).isEqualTo(mapper.readTree(FRAUD_ANSWER));
+        assertThat(claim.proposal().fraud().level()).isEqualTo(FraudLevel.MEDIUM);
+        assertThat(claim.proposal().fraud().rationale()).isEqualTo("Recent cover change.");
     }
 
     @Test
-    void ac3AFraudCallThatThrowsFailsTheClaimAndTheEntryHoldsTheFixedReason() {
+    void ac3AFraudCallThatThrowsFailsTheClaimAtTheFraudStepAndTheEntryHoldsAFixedReason() {
         model.answerWith((ChatRequest request) -> {
             String prompt = request.messages().toString();
             if (prompt.contains("score how suspicious")) {
@@ -160,9 +164,41 @@ class FraudAuditTest {
 
         assertThat(claim.status()).isEqualTo(ClaimStatus.ASSESSMENT_FAILED);
         AuditEntry entry = onlyFraudEntry(id);
-        assertThat(mapper.readTree(entry.details()).get("output"))
-                .isEqualTo(mapper.valueToTree(AssessmentSteps.reason("fraud")));
+        assertThat(claim.failure().step()).isEqualTo("fraud");
+        assertThat(claim.failure().reason()).isEqualTo(AssessmentSteps.reason("fraud"));
+        assertThat(mapper.readTree(entry.details()).get("output").get("failed").asString()).isNotBlank();
         assertThat(entry.details()).doesNotContain("secret-model-message");
+    }
+
+    @Test
+    void ac2AnAnswerWithNoLevelIsFollowedByAValidOneAndTheAssessmentEndsWithTheValidAnswer() {
+        AtomicInteger fraudCalls = new AtomicInteger();
+        model.answerWith((ChatRequest request) -> {
+            String prompt = request.messages().toString();
+            if (prompt.contains("score how suspicious") && fraudCalls.incrementAndGet() == 1) {
+                return "{\"signals\":[],\"rationale\":\"No level.\"}";
+            }
+            return answerFor(prompt);
+        });
+        UUID id = registerMarie();
+
+        ClaimResponse claim = awaitEnd(id);
+
+        assertThat(claim.status()).isEqualTo(ClaimStatus.AWAITING_ADJUSTER);
+        assertThat(claim.proposal().fraud().level()).isEqualTo(FraudLevel.MEDIUM);
+        assertThat(claim.proposal().fraud().rationale()).isEqualTo("Recent cover change.");
+        assertThat(mapper.readTree(onlyFraudEntry(id).details()).get("output").get("level").asString())
+                .isEqualTo("MEDIUM");
+    }
+
+    @Test
+    void ac4TheFraudEntryHoldsNoMedicalNoteAndNoName() {
+        UUID id = registerMarie();
+        awaitEnd(id);
+
+        String details = onlyFraudEntry(id).details();
+
+        assertThat(details).doesNotContain("hypertension", "medicalNotes", "Marie", "Dupont");
     }
 
     @Test

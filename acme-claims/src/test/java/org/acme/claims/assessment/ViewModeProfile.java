@@ -18,7 +18,7 @@ public class ViewModeProfile implements QuarkusTestProfile {
 
     @Override
     public Set<Class<?>> getEnabledAlternatives() {
-        return Set.of(StubEstimateExtractor.class, StubDamageAssessor.class, StubFraudScorer.class,
+        return Set.of(StubEstimateExtractor.class, StubDamageAssessor.class, StubFraudAgent.class,
                 StubCustomerViewer.class, StubDocumentService.class);
     }
 }

@@ -9,8 +9,8 @@ import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 import org.acme.api.claims.IncidentType;
 import org.acme.claims.fraud.FraudCase;
-import org.acme.claims.fraud.FraudScorer;
-import org.acme.claims.fraud.FraudScoringException;
+import org.acme.claims.fraud.FraudAgent;
+import org.acme.agentcall.AgentCallException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -30,7 +30,7 @@ class ModelRetryTest {
             new BigDecimal("5100.00"), 21, true, true, 0, 0, false, false);
 
     @Inject
-    FraudScorer scorer;
+    FraudAgent scorer;
 
     private static OpenAiRecorder openAi;
 
@@ -48,7 +48,7 @@ class ModelRetryTest {
     void ac4AServerThatAnswers500ReceivesTwoRequests() {
         openAi.answerWithStatus(500);
 
-        assertThatThrownBy(() -> scorer.score(UUID.randomUUID(), CASE)).isInstanceOf(FraudScoringException.class);
+        assertThatThrownBy(() -> scorer.assess(UUID.randomUUID(), CASE)).isInstanceOf(AgentCallException.class);
 
         assertThat(openAi.bodies()).hasSize(2);
     }

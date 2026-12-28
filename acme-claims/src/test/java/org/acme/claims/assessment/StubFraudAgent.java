@@ -5,7 +5,7 @@ import jakarta.enterprise.inject.Alternative;
 import org.acme.claims.fraud.FraudAssessment;
 import org.acme.claims.fraud.FraudCase;
 import org.acme.api.claims.FraudLevel;
-import org.acme.claims.fraud.FraudScorer;
+import org.acme.claims.fraud.FraudAgent;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -15,7 +15,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 @Alternative
 @ApplicationScoped
-public class StubFraudScorer implements FraudScorer {
+public class StubFraudAgent implements FraudAgent {
 
     /**
      * What the stub says about Marie's claim.
@@ -64,7 +64,7 @@ public class StubFraudScorer implements FraudScorer {
     }
 
     @Override
-    public FraudAssessment score(java.util.UUID claimId, FraudCase fraudCase) {
+    public FraudAssessment assess(java.util.UUID claimId, FraudCase fraudCase) {
         cases.add(fraudCase);
         if (failure != null) {
             throw failure;

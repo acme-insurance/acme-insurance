@@ -10,7 +10,7 @@ import io.quarkiverse.langchain4j.testing.evaluation.Scorer;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.acme.claims.fraud.FraudAssessment;
-import org.acme.claims.fraud.FraudScorer;
+import org.acme.claims.fraud.FraudAgent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class FraudReplayScorerTest {
 
     @Inject
-    FraudScorer fraudScorer;
+    FraudAgent fraudAgent;
 
     @Inject
     StubChatModel model;
@@ -49,7 +49,7 @@ class FraudReplayScorerTest {
 
         EvaluationReport<FraudAssessment> report;
         try (Scorer scorer = new Scorer(1)) {
-            report = scorer.evaluate(export.samples(), new FraudReplay(fraudScorer).function(),
+            report = scorer.evaluate(export.samples(), new FraudReplay(fraudAgent).function(),
                     new FraudLevelStrategy());
         }
 
