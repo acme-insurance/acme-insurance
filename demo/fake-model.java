@@ -48,6 +48,7 @@ interface FakeModelConfig {
 class FakeModel {
 
     private static final String DESCRIPTION_MARKER = "Description of the claim:";
+    private static final String ESTIMATE_MARKER = "Estimate:";
     private static final int INPUT_TOKENS = 1_000;
     private static final int OUTPUT_TOKENS = 500;
 
@@ -75,8 +76,12 @@ class FakeModel {
         String content = resource(name);
         if (name.equals("damage")) {
             ObjectNode damage = (ObjectNode) mapper.readTree(content);
-            damage.put("descriptionSteersModel", description(request).toLowerCase().contains("ignore"));
+            damage.put("descriptionSteersModel", userText(request, DESCRIPTION_MARKER).toLowerCase().contains("ignore"));
             content = mapper.writeValueAsString(damage);
+        } else if (name.equals("estimate")) {
+            ObjectNode estimate = (ObjectNode) mapper.readTree(content);
+            estimate.put("textSteersModel", userText(request, ESTIMATE_MARKER).toLowerCase().contains("ignore"));
+            content = mapper.writeValueAsString(estimate);
         }
         Map<String, Object> completion = new LinkedHashMap<>();
         completion.put("id", "chatcmpl-fake");
@@ -120,27 +125,27 @@ class FakeModel {
     }
 
     /**
-     * Returns the text of the customer description of a damage request: what follows the marker in the user message.
-     * The system prompt is left out, because it holds the word "ignore" too.
+     * Returns the text that follows the marker in the user message, such as the customer description of a damage
+     * request or the text of an estimate. The system prompt is left out, because it holds the word "ignore" too.
      */
-    private String description(String request) {
+    private String userText(String request, String marker) {
         StringBuilder text = new StringBuilder();
         for (JsonNode message : mapper.readTree(request).path("messages")) {
             JsonNode content = message.path("content");
             if (content.isString()) {
-                append(text, content.asString());
+                append(text, content.asString(), marker);
             } else {
                 for (JsonNode part : content) {
-                    append(text, part.path("text").asString(""));
+                    append(text, part.path("text").asString(""), marker);
                 }
             }
         }
-        int start = text.indexOf(DESCRIPTION_MARKER);
-        return start < 0 ? "" : text.substring(start + DESCRIPTION_MARKER.length());
+        int start = text.indexOf(marker);
+        return start < 0 ? "" : text.substring(start + marker.length());
     }
 
-    private static void append(StringBuilder text, String part) {
-        if (part.contains(DESCRIPTION_MARKER)) {
+    private static void append(StringBuilder text, String part, String marker) {
+        if (part.contains(marker)) {
             text.append(part);
         }
     }
