@@ -3,7 +3,9 @@ package org.acme.llm;
 import java.lang.reflect.Proxy;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicReference;
 
 import dev.langchain4j.data.message.UserMessage;
@@ -33,29 +35,48 @@ class StubChatModelResetTest {
                 });
     }
 
+    private final ExecutorService executor = Executors.newCachedThreadPool();
+
     @AfterEach
     void releaseBlockedCalls() {
         stub.release();
+        executor.shutdownNow();
     }
 
-    @Test
-    void ac1AfterResetBlockWaitsUntilReleaseIsCalledAgain() {
-        stub.block();
-        stub.release();
-        stub.reset();
-        stub.block();
-
+    private Future<?> startBlockedCall() {
         AtomicReference<Thread> caller = new AtomicReference<>();
-        CompletableFuture<?> call = CompletableFuture.runAsync(() -> {
+        Future<?> call = executor.submit(() -> {
             caller.set(Thread.currentThread());
             stub.chat(ChatRequest.builder().messages(UserMessage.from("hello")).build());
         });
-
         await().until(() -> caller.get() != null && caller.get().getState() == Thread.State.WAITING);
-        assertThat(call).isNotDone();
+        return call;
+    }
+
+    @Test
+    void ac1ResetFreesACallBlockedBeforeIt() {
+        stub.block();
+        Future<?> call = startBlockedCall();
+
+        stub.reset();
+
+        await().until(call::isDone);
+        assertThat(call).isDone();
+    }
+
+    @Test
+    void ac2BlockAfterResetWaitsUntilReleaseIsCalledAgain() {
+        stub.block();
+        Future<?> before = startBlockedCall();
+        stub.reset();
+        await().until(before::isDone);
+
+        stub.block();
+        Future<?> after = startBlockedCall();
+        assertThat(after).isNotDone();
 
         stub.release();
-        await().until(call::isDone);
-        assertThat(call).isCompleted();
+        await().until(after::isDone);
+        assertThat(after).isDone();
     }
 }
