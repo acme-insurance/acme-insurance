@@ -1,6 +1,5 @@
 package org.acme.agentcall;
 
-import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.time.Duration;
@@ -16,7 +15,6 @@ import org.acme.promptversion.PromptVersions;
 import org.acme.tokenusage.TokenUsageDetails;
 import org.acme.tokenusage.TokenUsageScope;
 
-import dev.langchain4j.service.V;
 import jakarta.annotation.Priority;
 import jakarta.interceptor.AroundInvoke;
 import jakarta.interceptor.Interceptor;
@@ -159,18 +157,9 @@ public class AuditedAgentCallInterceptor {
         for (int i = 0; i < parameters.length; i++) {
             if (!parameters[i].isAnnotationPresent(AuditSubject.class)
                     && !parameters[i].isAnnotationPresent(NotAudited.class)) {
-                input.put(nameOf(parameters[i]), arguments[i]);
+                input.put(parameters[i].getName(), arguments[i]);
             }
         }
         return input.size() == 1 ? input.values().iterator().next() : input;
-    }
-
-    private static String nameOf(Parameter parameter) {
-        for (Annotation annotation : parameter.getAnnotations()) {
-            if (annotation instanceof V v) {
-                return v.value();
-            }
-        }
-        return parameter.getName();
     }
 }
