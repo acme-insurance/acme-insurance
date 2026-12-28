@@ -209,9 +209,9 @@ class MarieClaimAcrossApplicationsTest {
         assertThat(lines).isNotEmpty();
         BigDecimal total = BigDecimal.ZERO;
         for (List<String> fields : lines) {
-            // The script prints the cost of a line rounded to the cent, as the endpoint does.
+            // The script prints the cost of a line rounded to 6 decimals, as the endpoint does.
             BigDecimal expected = pricedCost(Long.parseLong(fields.get(4)), Long.parseLong(fields.get(5)));
-            // A priced line shows a cost, even 0.00 when its few calls cost less than a cent: only an unpriced one shows "-".
+            // A priced line shows a cost, even when its few calls cost less than a cent: only an unpriced one shows "-".
             assertThat(fields.get(7)).as(String.join(" ", fields)).isNotEqualTo("-").isEqualTo(expected.toPlainString());
             total = total.add(expected);
         }
@@ -221,12 +221,12 @@ class MarieClaimAcrossApplicationsTest {
 
     /**
      * The cost in EUR of the given tokens at the price of {@code gpt-4o-mini} in {@code compose.yaml}: 0.15 EUR per
-     * million input tokens and 0.60 EUR per million output tokens, rounded to the cent.
+     * million input tokens and 0.60 EUR per million output tokens, rounded to 6 decimals.
      */
     private static BigDecimal pricedCost(long input, long output) {
         return new BigDecimal("0.15").multiply(BigDecimal.valueOf(input))
                 .add(new BigDecimal("0.60").multiply(BigDecimal.valueOf(output)))
-                .divide(BigDecimal.valueOf(1_000_000), 2, RoundingMode.HALF_UP);
+                .divide(BigDecimal.valueOf(1_000_000), 6, RoundingMode.HALF_UP);
     }
 
     @Test
