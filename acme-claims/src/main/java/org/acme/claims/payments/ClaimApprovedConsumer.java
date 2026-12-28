@@ -13,7 +13,8 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * Pays the claims of the {@code claim-approved} topic. A message is acknowledged when the method returns, once the
- * payment is recorded (paid or rejected by the bank) or recognized as a duplicate. A message that cannot be read or
+ * payment is recorded (paid or rejected by the bank) or recognized as a duplicate. When the payment is stored but the
+ * workflow failed, the workflow runs once more before the message is acknowledged. A message that cannot be read or
  * paid makes the method throw: it is nacked and goes to the dead-letter topic of its channel (see
  * {@code application.properties}).
  */
@@ -46,13 +47,14 @@ public class ClaimApprovedConsumer {
             throw new IllegalArgumentException("Unreadable claim approval");
         }
         try {
-            String outboxId = outboxId(kafka);
-            workflow.run(new ClaimPaymentRequest(outboxId, event.claimId(), event.policyNumber(), event.amount(),
-                    event.currency()));
+            workflow.run(request(event, kafka));
         } catch (RuntimeException e) {
             try {
                 if (!payments.paymentsOf(event.claimId()).isEmpty()) {
-                    // A concurrent delivery of the same message won the race on the unique constraint.
+                    // A concurrent delivery won the race on the unique constraint, or the payment is stored and its
+                    // answer was not recorded. Run the workflow again: the payment is not made twice, and recording
+                    // does nothing when the claim is no longer APPROVED.
+                    runAgain(event, kafka);
                     return;
                 }
             } catch (RuntimeException lookupFailure) {
@@ -61,6 +63,23 @@ public class ClaimApprovedConsumer {
             LOG.errorf(e, "Cannot pay claim %s", event.claimId());
             throw e;
         }
+    }
+
+    /**
+     * Runs the workflow again for a claim whose payment is stored. A failure is logged and does not nack the message:
+     * the payment exists, and the message must not be paid again.
+     */
+    private void runAgain(ClaimApproved event, IncomingKafkaRecordMetadata<?, ?> kafka) {
+        try {
+            workflow.run(request(event, kafka));
+        } catch (RuntimeException again) {
+            LOG.errorf(again, "Cannot record the payment answer of claim %s", event.claimId());
+        }
+    }
+
+    private static ClaimPaymentRequest request(ClaimApproved event, IncomingKafkaRecordMetadata<?, ?> kafka) {
+        return new ClaimPaymentRequest(outboxId(kafka), event.claimId(), event.policyNumber(), event.amount(),
+                event.currency());
     }
 
     private static String outboxId(IncomingKafkaRecordMetadata<?, ?> kafka) {
