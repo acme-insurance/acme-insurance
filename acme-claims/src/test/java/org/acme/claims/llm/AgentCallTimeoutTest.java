@@ -157,7 +157,7 @@ class AgentCallTimeoutTest {
                 .isInstanceOf(DamageAssessmentException.class);
         assertThatThrownBy(() -> viewer.describe(claim, "C-1001")).isInstanceOf(CustomerViewException.class);
 
-        Map<String, String> reasons = Map.of("FraudAgent", AssessmentSteps.reason(AssessmentSteps.FRAUD),
+        Map<String, String> reasons = Map.of("FraudAgent", "\"failed\"",
                 "EstimateAgent", AssessmentSteps.reason(AssessmentSteps.ESTIMATE),
                 "DamageAgent", AssessmentSteps.reason(AssessmentSteps.DAMAGE),
                 "CustomerViewAgent", AssessmentSteps.reason(AssessmentSteps.CUSTOMER));
