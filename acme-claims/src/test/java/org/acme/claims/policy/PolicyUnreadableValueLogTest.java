@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Handler;
-import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import java.util.logging.SimpleFormatter;
@@ -54,7 +53,6 @@ class PolicyUnreadableValueLogTest {
             }
         };
         Logger root = Logger.getLogger("");
-        Level previous = root.getLevel();
         root.addHandler(handler);
         try {
             String number = "BADLOG-" + id;
@@ -65,11 +63,11 @@ class PolicyUnreadableValueLogTest {
                     org.acme.claims.KafkaTopic.records(deadLetterTopic, record -> number.equals(unquote(record.key()))))
                     .hasSize(1));
             await().atMost(Duration.ofSeconds(60)).untilAsserted(() -> assertThat(lines)
-                    .anyMatch(line -> line.startsWith("org.acme.claims.policy.")));
+                    .anyMatch(line -> line.startsWith(UnreadablePolicyChangeHandler.class.getName())
+                            && line.contains(CUSTOMER_TOPIC) && line.contains("InvalidFormatException")));
             assertThat(lines).noneMatch(line -> line.contains(secret));
         } finally {
             root.removeHandler(handler);
-            root.setLevel(previous);
         }
     }
 
