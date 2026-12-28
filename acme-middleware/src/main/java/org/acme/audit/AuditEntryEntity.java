@@ -4,6 +4,7 @@ import io.quarkus.hibernate.orm.panache.PanacheEntity;
 import io.quarkus.panache.common.Sort;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
@@ -14,7 +15,7 @@ import java.util.Optional;
  * One row of the audit log table.
  */
 @Entity
-@Table(name = "audit_log")
+@Table(name = "audit_log", indexes = @Index(name = "audit_log_subject_idx", columnList = "subject"))
 public class AuditEntryEntity extends PanacheEntity {
 
     @Column(nullable = false, length = 200)

@@ -11,6 +11,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.OrderColumn;
@@ -41,7 +42,7 @@ import java.util.UUID;
  * Persistent claim. Never exposed by the REST API: see {@code ClaimResponse}.
  */
 @Entity
-@Table(name = "claim")
+@Table(name = "claim", indexes = @Index(name = "claim_status_idx", columnList = "status"))
 public class ClaimEntity extends PanacheEntityBase {
 
     @Id
