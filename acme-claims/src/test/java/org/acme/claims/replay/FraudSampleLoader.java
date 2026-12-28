@@ -15,6 +15,7 @@ import org.acme.claims.fraud.FraudCase;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Turns an export of {@code GET /audit/agent-calls?actor=FraudAgent} into samples.
@@ -63,7 +64,12 @@ public class FraudSampleLoader implements SampleLoader<FraudAssessment> {
     private static EvaluationSample<FraudAssessment> sample(JsonNode entry) {
         UUID claimId = UUID.fromString(entry.path("subject").asString());
         JsonNode details = entry.path("details");
-        FraudCase input = MAPPER.treeToValue(details.path("input"), FraudCase.class);
+        JsonNode inputNode = details.path("input");
+        if (inputNode instanceof ObjectNode object && !object.has("estimateSteersModel")) {
+            // Entries written before the field existed: the estimate did not steer the model.
+            object.put("estimateSteersModel", false);
+        }
+        FraudCase input = MAPPER.treeToValue(inputNode, FraudCase.class);
         FraudAssessment output = MAPPER.treeToValue(details.path("output"), FraudAssessment.class);
         if (input == null || output == null || output.level() == null) {
             throw new IllegalArgumentException("Input or output missing");

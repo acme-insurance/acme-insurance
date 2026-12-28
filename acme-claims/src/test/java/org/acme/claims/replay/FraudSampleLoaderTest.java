@@ -91,6 +91,29 @@ class FraudSampleLoaderTest {
     }
 
     @Test
+    void ac1ReadsAnEntryWithoutEstimateSteersModelAsFalse(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve("export.json");
+        Files.writeString(file, "[" + entry(FIRST, "LOW").replace(",\"estimateSteersModel\":false", "") + "]");
+
+        FraudSampleLoader.Export export = new FraudSampleLoader().read(file);
+
+        assertThat(export.skipped()).isZero();
+        assertThat(export.samples()).hasSize(1);
+        assertThat(export.samples().get(0).parameters().<FraudCase>get(0).estimateSteersModel()).isFalse();
+    }
+
+    @Test
+    void ac2KeepsEstimateSteersModelTrue(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve("export.json");
+        Files.writeString(file, "[" + entry(FIRST, "LOW").replace("\"estimateSteersModel\":false", "\"estimateSteersModel\":true") + "]");
+
+        FraudSampleLoader.Export export = new FraudSampleLoader().read(file);
+
+        assertThat(export.skipped()).isZero();
+        assertThat(export.samples().get(0).parameters().<FraudCase>get(0).estimateSteersModel()).isTrue();
+    }
+
+    @Test
     void ac5ReadsAnEntryRecordedBeforeTheSharedCallAndOneRecordedAfterIt(@TempDir Path dir) throws IOException {
         String after = entry(SECOND, "LOW").replace("\"model\":\"gpt\",",
                 "\"model\":\"gpt\",\"servedModel\":\"gpt-2026\",\"traceId\":null,");
