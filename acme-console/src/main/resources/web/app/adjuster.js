@@ -29,5 +29,5 @@ export function suggestedAmount(claim) {
  * The route of the decision form for a claim, or null when an adjuster cannot decide the claim in this status.
  */
 export function decideHref(status, claimId) {
-  throw new Error('not implemented');
+  return waitsForAdjuster(status) ? `#/adjuster/${encodeURIComponent(claimId)}` : null;
 }
