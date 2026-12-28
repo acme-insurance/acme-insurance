@@ -175,13 +175,19 @@ class ComposeStackTest {
     }
 
     /**
-     * AC1 of the timeout of each command: up uses the long timeout.
+     * AC1 of the timeout of each command: up removes the old stack with the short timeout, then starts with the long one.
      */
     @Test
-    void upPassesTheUpTimeout() {
+    void upRemovesTheOldStackAndItsVolumesBeforeItStarts() {
         List<Duration> timeouts = new ArrayList<>();
-        ComposeStack.up("http://localhost:1", Map.of(), (timeout, environment, command, output) -> timeouts.add(timeout));
-        assertThat(timeouts).containsExactly(ComposeStack.upTimeout());
+        List<List<String>> commands = new ArrayList<>();
+        ComposeStack.up("http://localhost:1", Map.of(), (timeout, environment, command, output) -> {
+            timeouts.add(timeout);
+            commands.add(command);
+        });
+        assertThat(commands).containsExactly(List.of("docker", "compose", "down", "-v"),
+                List.of("docker", "compose", "up", "-d", "--build", "--wait"));
+        assertThat(timeouts).containsExactly(ComposeStack.shortTimeout(), ComposeStack.upTimeout());
     }
 
     /**
