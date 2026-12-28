@@ -140,10 +140,12 @@ public class PersistentClaimService implements ClaimService {
             if (claim == null) {
                 throw new NotFoundException();
             }
-            if (claim.status != ClaimStatus.AWAITING_ADJUSTER) {
+            boolean failed = claim.status == ClaimStatus.ASSESSMENT_FAILED;
+            if (claim.status != ClaimStatus.AWAITING_ADJUSTER && !failed) {
                 throw new ClientErrorException("The claim does not await an adjuster", Response.Status.CONFLICT);
             }
-            if (request.outcome() == ClaimOutcome.APPROVED) {
+            // A failed claim has no stored proposal: the adjuster reads the documents and sets the amount.
+            if (request.outcome() == ClaimOutcome.APPROVED && !failed) {
                 checkWithinEstimate(claim, request.amount());
             }
             decisions.record(claim, request.outcome(), request.amount(), request.adjuster(), request.rationale());
@@ -168,9 +170,14 @@ public class PersistentClaimService implements ClaimService {
     }
 
     /**
-     * Maps a queued claim. The queue query only returns claims with a stored proposal.
+     * Maps a queued claim. The queue query only returns claims with a stored proposal, or claims whose assessment
+     * failed: those have no payable amount and give the failed step as the reason.
      */
     private AdjusterClaimResponse toAdjusterResponse(ClaimEntity claim) {
+        if (claim.status == ClaimStatus.ASSESSMENT_FAILED) {
+            return new AdjusterClaimResponse(claim.id, null, null, null,
+                    List.of("Assessment failed at step " + claim.failureStep));
+        }
         ProposalResponse proposal = mapper.readValue(claim.proposalJson, ProposalResponse.class);
         FraudLevel fraudLevel = proposal.fraud() == null ? null : proposal.fraud().level();
         ValueTier valueTier = proposal.customer() == null ? null : proposal.customer().valueTier();

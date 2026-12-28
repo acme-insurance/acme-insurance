@@ -1,6 +1,7 @@
 import { LitElement, html, css } from 'lit';
 import { panel, pillButton, sectionLabel } from './styles.js';
 import { buildDecisionBody, parseAmount } from './amount.js';
+import { suggestedAmount, waitsForAdjuster } from './adjuster.js';
 import './acme-proposal-cards.js';
 
 /**
@@ -177,7 +178,7 @@ export class AcmeDecisionForm extends LitElement {
     return html`
       <p class="description">${description}</p>
       <acme-proposal-cards .proposal=${proposal}></acme-proposal-cards>
-      ${status === 'AWAITING_ADJUSTER'
+      ${waitsForAdjuster(status)
         ? this._form()
         : html`<p class="message">This claim does not wait for an adjuster. Its status is ${status}.</p>`}
     `;
@@ -200,7 +201,7 @@ export class AcmeDecisionForm extends LitElement {
         </fieldset>
         ${this._outcome === 'APPROVED'
           ? html`<label>Amount in euros
-              <input name="amount" inputmode="decimal" .value=${this._claim.proposal?.coverage?.payableAmount?.toFixed(2) ?? ''} />
+              <input name="amount" inputmode="decimal" .value=${suggestedAmount(this._claim)} />
             </label>`
           : ''}
         <label>Adjuster <input name="adjuster" maxlength="200" /></label>
