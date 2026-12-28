@@ -56,13 +56,16 @@ class IncidentDateZoneTest {
 
         assertThat(violations(utcProvider, parisDate)).hasSize(1);
         assertThat(violations(parisProvider, parisDate)).isEmpty();
+        assertThat(register("2026-07-01")).isEqualTo(201);
     }
 
     /**
-     * AC2: with the default zone, the day after the Paris date is rejected.
+     * AC2: with the default zone, the day after the Paris date is rejected. The Paris date itself is accepted
+     * in the same test, so the rejection shows that the cut-off is the Paris day and not the UTC day.
      */
     @Test
     void ac2TheDayAfterTheParisDateIsRejectedByDefault() {
+        assertThat(register("2026-07-01")).isEqualTo(201);
         assertThat(register("2026-07-02")).isEqualTo(400);
     }
 
