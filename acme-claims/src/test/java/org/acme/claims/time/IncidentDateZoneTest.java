@@ -66,7 +66,7 @@ class IncidentDateZoneTest {
                 .withMapping(BusinessTimeConfig.class)
                 .withDefaultValue("acme.business.zone", "UTC")
                 .build().getConfigMapping(BusinessTimeConfig.class);
-        BusinessClockProvider provider = new BusinessClockProvider(CLOCK, config);
+        BusinessClockProvider provider = BusinessClockProvider.of(CLOCK, config::zone);
         try (var factory = Validation.byDefaultProvider().configure().clockProvider(provider)
                 .buildValidatorFactory()) {
             Validator validator = factory.getValidator();
