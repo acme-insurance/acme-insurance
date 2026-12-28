@@ -1,5 +1,7 @@
 package org.acme.agentcall;
 
+import java.util.concurrent.Semaphore;
+
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
@@ -11,6 +13,9 @@ import jakarta.enterprise.event.Observes;
 @ApplicationScoped
 public class AgentCallLimiter {
 
+    private final int limit;
+    private final Semaphore slots;
+
     /**
      * Creates the limiter.
      *
@@ -18,7 +23,12 @@ public class AgentCallLimiter {
      * @throws IllegalStateException when {@code acme.agents.max-parallel-calls} is lower than 1
      */
     public AgentCallLimiter(AgentCallConfig config) {
-        throw new UnsupportedOperationException();
+        int max = config.maxParallelCalls();
+        if (max < 1) {
+            throw new IllegalStateException("acme.agents.max-parallel-calls (" + max + ") must be at least 1");
+        }
+        this.limit = max;
+        this.slots = new Semaphore(max, true);
     }
 
     /**
@@ -27,7 +37,7 @@ public class AgentCallLimiter {
      * @param event the startup event
      */
     void onStart(@Observes StartupEvent event) {
-        throw new UnsupportedOperationException();
+        // The observer makes the container create the bean, which checks the limit.
     }
 
     /**
@@ -36,14 +46,14 @@ public class AgentCallLimiter {
      * @throws InterruptedException when the thread is interrupted while it waits
      */
     public void acquire() throws InterruptedException {
-        throw new UnsupportedOperationException();
+        slots.acquire();
     }
 
     /**
      * Gives a slot back.
      */
     public void release() {
-        throw new UnsupportedOperationException();
+        slots.release();
     }
 
     /**
@@ -52,7 +62,7 @@ public class AgentCallLimiter {
      * @return the calls that run
      */
     public int running() {
-        throw new UnsupportedOperationException();
+        return limit - slots.availablePermits();
     }
 
     /**
@@ -61,6 +71,6 @@ public class AgentCallLimiter {
      * @return the calls that wait
      */
     public int waiting() {
-        throw new UnsupportedOperationException();
+        return slots.getQueueLength();
     }
 }

@@ -51,7 +51,7 @@ class ParallelCallsTest {
     }
 
     @Test
-    void ac3EightApprovedHailClaimsSentTogetherStoreEightOffersAndTheApplicationStaysUp() {
+    void ac4EightApprovedHailClaimsSentTogetherStoreEightOffersAndTheApplicationStaysUp() {
         model.reset();
         model.answerWith(() -> {
             try {
