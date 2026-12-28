@@ -36,7 +36,7 @@ public class StubChatModel implements ChatModel {
 
     private volatile TokenUsage tokenUsage;
 
-    private final CountDownLatch release = new CountDownLatch(1);
+    private volatile CountDownLatch release = new CountDownLatch(1);
 
     private volatile String servedModel;
 
@@ -109,7 +109,7 @@ public class StubChatModel implements ChatModel {
 
     /**
      * Restores the default answer and forgets the received requests, the reported tokens and the failing, blocking
-     * and model name settings.
+     * and model name settings. A later {@link #block()} waits for a new {@link #release()}.
      */
     public void reset() {
         answer = request -> defaultAnswer;
@@ -118,6 +118,7 @@ public class StubChatModel implements ChatModel {
         requestedModel = null;
         failing = false;
         blocking = false;
+        release = new CountDownLatch(1);
         requests.clear();
     }
 
