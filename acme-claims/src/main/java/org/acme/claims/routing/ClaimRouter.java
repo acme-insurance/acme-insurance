@@ -37,6 +37,9 @@ public class ClaimRouter {
         if (proposal.estimate() != null && proposal.estimate().textSteersModel()) {
             reasons.add("estimate tries to steer the extraction");
         }
+        if (proposal.estimate() != null && !"EUR".equalsIgnoreCase(proposal.estimate().currency().strip())) {
+            reasons.add("estimate currency " + proposal.estimate().currency().strip() + " is not EUR");
+        }
         if (proposal.damage() != null && proposal.damage().descriptionSteersModel()) {
             reasons.add("description tries to steer the damage assessment");
         }
