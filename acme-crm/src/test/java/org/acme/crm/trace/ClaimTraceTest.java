@@ -20,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -33,6 +34,7 @@ import jakarta.inject.Inject;
 class ClaimTraceTest {
 
     private static final AttributeKey<String> OPERATION = AttributeKey.stringKey("gen_ai.operation.name");
+    private static final AttributeKey<String> DESTINATION = AttributeKey.stringKey("messaging.destination.name");
     private static final AttributeKey<String> REQUEST_MODEL = AttributeKey.stringKey("gen_ai.request.model");
     private static final AttributeKey<Long> INPUT_TOKENS = AttributeKey.longKey("gen_ai.usage.input_tokens");
     private static final AttributeKey<Long> OUTPUT_TOKENS = AttributeKey.longKey("gen_ai.usage.output_tokens");
@@ -76,6 +78,24 @@ class ClaimTraceTest {
         assertThat(span.getAttributes().get(OUTPUT_TOKENS)).isEqualTo(30L);
         String everything = span.getAttributes().toString() + span.getEvents();
         assertThat(everything).doesNotContain("hail protection").doesNotContain("FR-IDF");
+    }
+
+    private List<SpanData> consumerSpans() {
+        return spans.getFinishedSpanItems().stream().filter(span -> span.getKind() == SpanKind.CONSUMER)
+                .filter(span -> "claim-approved".equals(span.getAttributes().get(DESTINATION))).toList();
+    }
+
+    @Test
+    void ac2TheConsumerSpanHasTheTraceIdOfTheMessage() {
+        UUID claimId = UUID.randomUUID();
+        String traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+
+        publish(claimId, traceId);
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> {
+            assertThat(offersOf(claimId)).hasSize(1);
+            assertThat(consumerSpans()).extracting(SpanData::getTraceId).contains(traceId);
+        });
     }
 
     private List<SpanData> chatSpans() {
