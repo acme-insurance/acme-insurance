@@ -1,5 +1,7 @@
 package org.acme.claims.customerview;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import org.acme.api.claims.RetentionRisk;
 import org.acme.api.claims.ValueTier;
 
@@ -10,5 +12,6 @@ import org.acme.api.claims.ValueTier;
  * @param retentionRisk how likely the customer is to leave
  * @param summary       short explanation
  */
-public record CustomerAssessment(ValueTier valueTier, RetentionRisk retentionRisk, String summary) {
+public record CustomerAssessment(@NotNull ValueTier valueTier, @NotNull RetentionRisk retentionRisk,
+        @NotBlank String summary) {
 }

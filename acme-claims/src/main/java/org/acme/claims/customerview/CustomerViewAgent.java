@@ -5,6 +5,8 @@ import dev.langchain4j.service.UserMessage;
 import dev.langchain4j.service.V;
 import org.acme.agentcall.AuditSubject;
 import dev.langchain4j.service.guardrail.OutputGuardrails;
+import org.acme.agentcall.AuditedAgentCall;
+import org.acme.guardrail.ValidatedAnswerGuardrail;
 import io.quarkiverse.langchain4j.RegisterAiService;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.faulttolerance.Timeout;
@@ -12,7 +14,8 @@ import org.eclipse.microprofile.faulttolerance.Timeout;
 /**
  * AI Service that assesses what a customer is worth to an insurer. It only receives derived, non-medical facts. The
  * model call timeout comes from {@code acme.llm.timeout}. It keeps no chat memory, so each assessment stands alone,
- * and {@link CustomerAssessmentGuardrail} reprompts once when the answer is incomplete.
+ * the call is recorded in the audit log and every failure is raised as an {@code AgentCallException} (ADR 0014). An
+ * incomplete answer asks the model again once.
  */
 @ApplicationScoped
 @RegisterAiService(chatMemoryProviderSupplier = RegisterAiService.NoChatMemoryProviderSupplier.class)
@@ -37,7 +40,8 @@ public interface CustomerViewAgent {
             - {policy.productType}, {policy.status}
             {/for}
             """)
+    @AuditedAgentCall
+    @OutputGuardrails(ValidatedAnswerGuardrail.class)
     @Timeout
-    @OutputGuardrails(CustomerAssessmentGuardrail.class)
     CustomerAssessment assess(@AuditSubject String claimId, @V("facts") CustomerFacts facts);
 }
