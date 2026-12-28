@@ -44,6 +44,13 @@ public class PaymentsConsumerLimitCheck {
      * @throws IllegalStateException when the limit is too low
      */
     void verify() {
-        throw new UnsupportedOperationException();
+        Duration limit = Duration.ofMillis(
+                config.getOptionalValue(LIMIT_SETTING, Long.class).orElse(CONNECTOR_DEFAULT_MS));
+        Duration needed = payments.settleTimeout().plus(payments.listenerTimeout());
+        if (limit.compareTo(needed) <= 0) {
+            throw new IllegalStateException(LIMIT_SETTING + " (" + limit + ") must be above "
+                    + "acme.claims.payments.settle-timeout plus acme.claims.payments.listener-timeout (" + needed
+                    + "): the connector would close the consumer of claim-approved-payments while a payment waits");
+        }
     }
 }
