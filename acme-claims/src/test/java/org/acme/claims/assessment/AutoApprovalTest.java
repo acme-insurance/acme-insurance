@@ -48,7 +48,7 @@ class AutoApprovalTest {
     StubEstimateExtractor estimates;
 
     @Inject
-    StubFraudScorer frauds;
+    StubFraudAgent frauds;
 
     @Inject
     StubDamageAssessor damages;
@@ -183,9 +183,37 @@ class AutoApprovalTest {
     }
 
     @Test
+    void ac2ACoveredLowFraudClaimOf1000EurIsApprovedWhenTheSettingIsNotSet() {
+        estimates.respondWith(new ExtractedEstimate("Carrosserie Martin", "AB-123-CD",
+                List.of(new EstimateLineItem("Repair", new BigDecimal("1000.00"))), new BigDecimal("1000.00"),
+                "EUR", true));
+        frauds.respondWith(new FraudAssessment(FraudLevel.LOW, List.of(), "No signal."));
+
+        ClaimResponse claim = awaitEnd(register());
+
+        assertThat(claim.status()).isIn(ClaimStatus.APPROVED, ClaimStatus.PAID);
+    }
+
+    @Test
     void ac5AClaimWithARoutingReasonAwaitsAnAdjusterWithoutDecision() {
         UUID id = register();
 
+        ClaimResponse claim = awaitEnd(id);
+
+        assertThat(claim.status()).isEqualTo(ClaimStatus.AWAITING_ADJUSTER);
+        assertThat(claim.decision()).isNull();
+        assertThat(messagesOf(id)).isEmpty();
+        assertThat(decisionEntries(id)).isEmpty();
+    }
+
+    @Test
+    void aClaimWhoseEstimateIsNotInEurosAwaitsAnAdjusterWithoutMessageAndNamesTheCurrency() {
+        estimates.respondWith(new ExtractedEstimate("Carrosserie Martin", "AB-123-CD",
+                List.of(new EstimateLineItem("Repair", new BigDecimal("1200.00"))), new BigDecimal("1200.00"),
+                "CHF", true));
+        frauds.respondWith(new FraudAssessment(FraudLevel.LOW, List.of(), "No signal."));
+
+        UUID id = register();
         ClaimResponse claim = awaitEnd(id);
 
         assertThat(claim.status()).isEqualTo(ClaimStatus.AWAITING_ADJUSTER);

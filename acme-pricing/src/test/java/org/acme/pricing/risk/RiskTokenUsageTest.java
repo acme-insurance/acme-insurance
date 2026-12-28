@@ -91,9 +91,8 @@ class RiskTokenUsageTest {
         JsonNode details = details();
         assertThat(details.get("output").has("failed")).isTrue();
         JsonNode usage = details.get("tokenUsage");
-        int requests = model.requests().size();
-        assertThat(requests).isGreaterThanOrEqualTo(1);
-        assertThat(usage.get("inputTokens").asInt()).isEqualTo(120 * requests);
-        assertThat(usage.get("outputTokens").asInt()).isEqualTo(30 * requests);
+        assertThat(model.requests()).hasSize(2);
+        assertThat(usage.get("inputTokens").asInt()).isEqualTo(240);
+        assertThat(usage.get("outputTokens").asInt()).isEqualTo(60);
     }
 }

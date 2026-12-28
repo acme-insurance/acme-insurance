@@ -17,6 +17,9 @@ import org.acme.pricing.ClaimApprovedConsumer;
 import org.acme.pricing.LossEntity;
 import org.acme.llm.StubChatModel;
 import org.acme.promptversion.PromptVersions;
+import io.smallrye.reactive.messaging.kafka.api.IncomingKafkaRecordMetadata;
+import org.acme.api.claims.ClaimApproved;
+import org.acme.api.claims.IncidentType;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.junit.jupiter.api.BeforeEach;
@@ -168,10 +171,13 @@ class RiskReassessmentTest {
         UUID claimId = UUID.randomUUID();
         var record = new ConsumerRecord<>("claim-approved", 0, 0L, "key", claimJson(claimId, "CUST-1005"));
         record.headers().add("outbox-id", ("risk-ac5-" + claimId).getBytes(StandardCharsets.UTF_8));
+        var kafka = new IncomingKafkaRecordMetadata<>(record, "claim-approved");
+        var event = new ClaimApproved(claimId, "CAR-2024-0042", "CUST-1005", new java.math.BigDecimal("4800.00"),
+                "EUR", java.time.Instant.parse("2026-12-10T10:15:30Z"), IncidentType.HAIL, "FR-69");
 
         // Called directly, one after the other: through Kafka the second copy can start before the first risk is stored.
-        consumer.consume(record);
-        consumer.consume(record);
+        consumer.consume(event, kafka);
+        consumer.consume(event, kafka);
 
         assertThat(risks.ofClaim(claimId)).hasSize(1);
         assertThat(model.requests()).hasSize(1);

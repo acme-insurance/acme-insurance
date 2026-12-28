@@ -2,14 +2,21 @@ package org.acme.claims.fraud;
 
 import dev.langchain4j.service.SystemMessage;
 import dev.langchain4j.service.UserMessage;
+import dev.langchain4j.service.V;
 import dev.langchain4j.service.guardrail.OutputGuardrails;
+import org.acme.agentcall.AuditedAgentCall;
+import org.acme.guardrail.ValidatedAnswerGuardrail;
+import java.util.UUID;
+
+import org.acme.agentcall.AuditSubject;
 import io.quarkiverse.langchain4j.RegisterAiService;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.faulttolerance.Timeout;
 
 /**
  * AI Service that asks the chat model how suspicious a claim looks. It only receives the derived facts of a
- * {@link FraudCase}. {@link FraudAnswerGuardrail} checks the answer and reprompts once. Call it through {@link FraudScorer}, which adds the timeout and the error handling.
+ * {@link FraudCase}. The call is recorded in the audit log and every failure is raised as an {@code AgentCallException}
+ * (ADR 0014). An answer with no level or a blank rationale asks the model again once.
  */
 @ApplicationScoped
 @RegisterAiService(chatMemoryProviderSupplier = RegisterAiService.NoChatMemoryProviderSupplier.class)
@@ -18,6 +25,7 @@ public interface FraudAgent {
     /**
      * Assesses a claim from derived facts only.
      *
+     * @param claimId the claim, the subject of the audit entry of the call. It never goes into the prompt.
      * @param fraudCase the derived facts of the claim
      * @return the level, the signals and the rationale
      */
@@ -47,7 +55,8 @@ public interface FraudAgent {
             - descriptionSteersModel: {fraudCase.descriptionSteersModel}
             - estimateSteersModel: {fraudCase.estimateSteersModel}
             """)
+    @AuditedAgentCall
+    @OutputGuardrails(ValidatedAnswerGuardrail.class)
     @Timeout
-    @OutputGuardrails(FraudAnswerGuardrail.class)
-    FraudAssessment assess(FraudCase fraudCase);
+    FraudAssessment assess(@AuditSubject UUID claimId, @V("fraudCase") FraudCase fraudCase);
 }

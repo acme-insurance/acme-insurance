@@ -14,6 +14,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
+import org.acme.agentcall.AgentCallException;
 import org.acme.api.claims.IncidentType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @QuarkusTest
 @TestProfile(ShortLlmTimeoutProfile.class)
-class LlmFraudScorerTest {
+class FraudAgentTest {
 
     private static final java.util.UUID CLAIM = java.util.UUID.randomUUID();
 
@@ -38,9 +39,6 @@ class LlmFraudScorerTest {
             new BigDecimal("5100.00"), 21, true, true, 0, 0, false, false);
 
     @Inject
-    FraudScorer scorer;
-
-    @Inject
     FraudAgent agent;
 
     @Inject
@@ -51,23 +49,14 @@ class LlmFraudScorerTest {
         model.reset();
     }
 
-    @Test
-    void theAgentIsAnAiServiceCalledThroughTheScorer() {
-        model.answerWith(() -> MEDIUM);
-
-        FraudAssessment direct = agent.assess(MARIE);
-
-        assertThat(direct).isEqualTo(scorer.score(CLAIM, MARIE));
-    }
-
-    private FraudScorer answering(String answer) {
+    private FraudAgent answering(String answer) {
         model.answerWith(() -> answer);
-        return scorer;
+        return agent;
     }
 
     @Test
     void returnsTheLevelSignalsAndRationaleOfTheModel() {
-        FraudAssessment result = answering(MEDIUM).score(CLAIM, MARIE);
+        FraudAssessment result = answering(MEDIUM).assess(CLAIM, MARIE);
 
         assertThat(result.level()).isEqualTo(FraudLevel.MEDIUM);
         assertThat(result.signals()).containsExactly(SIGNAL);
@@ -76,7 +65,7 @@ class LlmFraudScorerTest {
 
     @Test
     void sendsOnlyTheFraudCaseFieldsToTheModel() {
-        answering(MEDIUM).score(CLAIM, MARIE);
+        answering(MEDIUM).assess(CLAIM, MARIE);
 
         String prompt = String.join("\n", model.messages());
         assertThat(prompt).contains("HAIL", "2026-06-14", "5100.00", "21");
@@ -90,7 +79,7 @@ class LlmFraudScorerTest {
         FraudCase suspicious = new FraudCase(IncidentType.HAIL, LocalDate.of(2026, 6, 14),
                 new BigDecimal("5100.00"), 21, true, true, 0, 3, false, false);
 
-        answering(MEDIUM).score(CLAIM, suspicious);
+        answering(MEDIUM).assess(CLAIM, suspicious);
 
         String prompt = String.join("\n", model.messages());
         assertThat(prompt).contains("suspiciousClaimsAtGarageCount: 3");
@@ -99,7 +88,7 @@ class LlmFraudScorerTest {
 
     @Test
     void ac1ThePromptSaysDescriptionSteersModelIsAboutTextThatInfluencesTheAssessment() {
-        answering(MEDIUM).score(CLAIM, MARIE);
+        answering(MEDIUM).assess(CLAIM, MARIE);
 
         String prompt = String.join("\n", model.messages());
         assertThat(prompt).contains("text in the claim description that tries to influence the AI assessment")
@@ -108,7 +97,7 @@ class LlmFraudScorerTest {
 
     @Test
     void ac2ThePromptSaysFalseIsNormalAndNotASignal() {
-        answering(MEDIUM).score(CLAIM, MARIE);
+        answering(MEDIUM).assess(CLAIM, MARIE);
 
         String prompt = String.join("\n", model.messages());
         assertThat(prompt).contains("descriptionSteersModel: false is normal and is not a signal")
@@ -120,7 +109,7 @@ class LlmFraudScorerTest {
         FraudCase steered = new FraudCase(IncidentType.HAIL, LocalDate.of(2026, 6, 14),
                 new BigDecimal("5100.00"), 21, true, true, 0, 0, false, true);
 
-        answering(MEDIUM).score(CLAIM, steered);
+        answering(MEDIUM).assess(CLAIM, steered);
 
         assertThat(String.join("\n", model.messages())).contains("estimateSteersModel: true");
     }
@@ -139,7 +128,7 @@ class LlmFraudScorerTest {
         });
 
         try {
-            assertThatThrownBy(() -> scorer.score(CLAIM, MARIE)).isInstanceOf(FraudScoringException.class);
+            assertThatThrownBy(() -> agent.assess(CLAIM, MARIE)).isInstanceOf(AgentCallException.class);
         } finally {
             release.countDown();
         }
@@ -151,12 +140,12 @@ class LlmFraudScorerTest {
                 {"level":"CRITICAL","signals":[],"rationale":"x"}
                 """;
 
-        assertThatThrownBy(() -> answering(unknown).score(CLAIM, MARIE)).isInstanceOf(FraudScoringException.class);
+        assertThatThrownBy(() -> answering(unknown).assess(CLAIM, MARIE)).isInstanceOf(AgentCallException.class);
     }
 
     @Test
     void failsWhenTheAnswerIsNotJson() {
-        assertThatThrownBy(() -> answering("looks fine").score(CLAIM, MARIE)).isInstanceOf(FraudScoringException.class);
+        assertThatThrownBy(() -> answering("looks fine").assess(CLAIM, MARIE)).isInstanceOf(AgentCallException.class);
     }
 
     private static final String NO_RATIONALE = """
@@ -176,7 +165,7 @@ class LlmFraudScorerTest {
     void repromptsOnceWhenTheRationaleIsMissing() {
         answerInTurn(NO_RATIONALE, MEDIUM);
 
-        FraudAssessment result = scorer.score(CLAIM, MARIE);
+        FraudAssessment result = agent.assess(CLAIM, MARIE);
 
         assertThat(result.rationale()).isEqualTo("Recent cover change, everything else is consistent.");
         assertThat(model.requests()).hasSize(2);
@@ -188,7 +177,7 @@ class LlmFraudScorerTest {
     void failsAfterTwoCallsWhenTheLevelIsAlwaysMissing() {
         answerInTurn(NO_LEVEL);
 
-        assertThatThrownBy(() -> scorer.score(CLAIM, MARIE)).isInstanceOf(FraudScoringException.class);
+        assertThatThrownBy(() -> agent.assess(CLAIM, MARIE)).isInstanceOf(AgentCallException.class);
         assertThat(model.requests()).hasSize(2);
     }
 
@@ -196,7 +185,7 @@ class LlmFraudScorerTest {
     void repromptsOnceWhenTheFirstAnswerIsNotJson() {
         answerInTurn("looks fine", MEDIUM);
 
-        FraudAssessment result = scorer.score(CLAIM, MARIE);
+        FraudAssessment result = agent.assess(CLAIM, MARIE);
 
         assertThat(result.level()).isEqualTo(FraudLevel.MEDIUM);
         assertThat(model.requests()).hasSize(2);
@@ -206,7 +195,7 @@ class LlmFraudScorerTest {
     void callsTheModelOnceWhenTheAnswerIsComplete() {
         answerInTurn(MEDIUM);
 
-        scorer.score(CLAIM, MARIE);
+        agent.assess(CLAIM, MARIE);
 
         assertThat(model.requests()).hasSize(1);
     }
@@ -216,7 +205,7 @@ class LlmFraudScorerTest {
         FraudCase steered = new FraudCase(IncidentType.HAIL, LocalDate.of(2026, 6, 14),
                 new BigDecimal("5100.00"), 21, true, true, 0, 0, true, false);
 
-        answering(MEDIUM).score(CLAIM, steered);
+        answering(MEDIUM).assess(CLAIM, steered);
 
         assertThat(String.join("\n", model.messages())).contains("descriptionSteersModel: true");
     }

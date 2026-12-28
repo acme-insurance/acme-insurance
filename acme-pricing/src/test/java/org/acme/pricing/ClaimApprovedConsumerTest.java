@@ -112,7 +112,7 @@ class ClaimApprovedConsumerTest {
                 () -> assertThat(losses.hasOutboxId("outbox-after-no-amount")).isTrue());
         assertThat(losses.hasOutboxId("outbox-no-amount")).isFalse();
         assertThat(losses.all()).extracting(l -> l.claimId).doesNotContain(badClaim);
-        assertDeadLettered(badJson);
+        assertDeadLetteredWithClaim(badClaim);
     }
 
     @Test
@@ -125,7 +125,18 @@ class ClaimApprovedConsumerTest {
         await().atMost(Duration.ofSeconds(30)).untilAsserted(
                 () -> assertThat(losses.hasOutboxId("outbox-after-no-region")).isTrue());
         assertThat(losses.hasOutboxId("outbox-no-region")).isFalse();
-        assertDeadLettered(badJson);
+        assertDeadLetteredWithClaim(badClaim);
+    }
+
+    private void assertDeadLetteredWithClaim(UUID claimId) {
+        var task = companion.consumeStrings().withProp("group.id", "test-dlq-" + UUID.randomUUID())
+                .withProp("auto.offset.reset", "earliest").fromTopics(DEAD_LETTER_TOPIC);
+        try {
+            await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(task.getRecords())
+                    .extracting(r -> r.value()).anyMatch(v -> v.contains(claimId.toString())));
+        } finally {
+            task.stop();
+        }
     }
 
     private void assertDeadLettered(String json) {

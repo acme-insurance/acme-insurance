@@ -38,7 +38,8 @@ final class ComposeStack {
     }
 
     /**
-     * Builds and starts the stack, with the model base URL given to Claims, Pricing and CRM.
+     * Builds and starts the stack on empty volumes, with the model base URL given to Claims, Pricing and CRM. A stack that is
+     * already there is removed first, with its volumes.
      */
     static void up(String openAiBaseUrl) {
         up(openAiBaseUrl, Map.of());
@@ -60,6 +61,8 @@ final class ComposeStack {
         Map<String, String> environment = new HashMap<>(extraEnvironment);
         environment.put("QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL", openAiBaseUrl);
         environment.put("OPENAI_API_KEY", FAKE_OPENAI_KEY);
+        // PostgreSQL runs its init scripts only on an empty volume: a stack left from older code would miss new databases.
+        runner.run(shortTimeout(), environment, composeCommand("down", "-v"), ProcessBuilder.Redirect.INHERIT);
         runner.run(upTimeout(), environment, composeCommand("up", "-d", "--build", "--wait"), ProcessBuilder.Redirect.INHERIT);
     }
 
