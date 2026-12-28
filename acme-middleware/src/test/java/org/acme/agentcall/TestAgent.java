@@ -26,4 +26,10 @@ public interface TestAgent {
     @Timeout
     TestAnswer repeatWithPhoto(@AuditSubject String claimId, @V("text") String text,
             @NotAudited @V("photo") String photo);
+
+    @SystemMessage("You repeat the text.")
+    @UserMessage("Text: {text}")
+    @AuditedAgentCall
+    @Timeout
+    TestAnswer repeatWithNote(@AuditSubject String claimId, String text, String note);
 }
