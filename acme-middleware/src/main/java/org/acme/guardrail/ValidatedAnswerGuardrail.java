@@ -3,14 +3,18 @@ package org.acme.guardrail;
 import java.lang.reflect.Method;
 import java.lang.reflect.Type;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 import dev.langchain4j.guardrail.OutputGuardrail;
 import dev.langchain4j.invocation.InvocationContext;
 import dev.langchain4j.guardrail.OutputGuardrailRequest;
 import dev.langchain4j.guardrail.OutputGuardrailResult;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import tools.jackson.core.JacksonException;
@@ -19,6 +23,10 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * Output guardrail that reads an answer into the return type of the AI Service method and applies the Bean
  * Validation constraints of that record. It asks the model again, naming the invalid fields.
+ *
+ * <p>
+ * When the invocation context has no return type, the type is read from the AI Service method. Overloads with the
+ * same name and argument count must share a return type.
  */
 @ApplicationScoped
 public class ValidatedAnswerGuardrail implements OutputGuardrail {
@@ -27,15 +35,32 @@ public class ValidatedAnswerGuardrail implements OutputGuardrail {
 
     private final Validator validator;
 
+    private final Function<String, Class<?>> interfaceLookup;
+
+    private final Map<MethodKey, Type> returnTypes = new ConcurrentHashMap<>();
+
     /**
      * Creates the guardrail.
      *
      * @param mapper the JSON mapper used to read the answer
      * @param validator the Bean Validation validator
      */
+    @Inject
     public ValidatedAnswerGuardrail(ObjectMapper mapper, Validator validator) {
+        this(mapper, validator, ValidatedAnswerGuardrail::loadInterface);
+    }
+
+    /**
+     * Creates the guardrail with its own lookup of the AI Service interface.
+     *
+     * @param mapper the JSON mapper used to read the answer
+     * @param validator the Bean Validation validator
+     * @param interfaceLookup finds an AI Service interface by name
+     */
+    ValidatedAnswerGuardrail(ObjectMapper mapper, Validator validator, Function<String, Class<?>> interfaceLookup) {
         this.mapper = mapper;
         this.validator = validator;
+        this.interfaceLookup = interfaceLookup;
     }
 
     @Override
@@ -66,31 +91,46 @@ public class ValidatedAnswerGuardrail implements OutputGuardrail {
 
     /**
      * Quarkus LangChain4j does not fill the return type of the invocation context, so it is read from the AI Service
-     * method when it is missing.
+     * method when it is missing. The result is cached per method and argument count. A failed lookup is not cached.
      */
-    private static Type returnType(InvocationContext context) {
+    private Type returnType(InvocationContext context) {
         Type type = context.methodReturnType();
         if (type != null) {
             return type;
         }
-        Class<?> service;
-        try {
-            service = Class.forName(context.interfaceName(), false, Thread.currentThread().getContextClassLoader());
-        } catch (ClassNotFoundException e) {
-            throw new IllegalStateException("AI Service not found: " + context.interfaceName(), e);
-        }
+        MethodKey key = new MethodKey(context.interfaceName(), context.methodName(), context.methodArguments().size());
+        return returnTypes.computeIfAbsent(key, this::findReturnType);
+    }
+
+    private Type findReturnType(MethodKey key) {
+        Class<?> service = interfaceLookup.apply(key.interfaceName());
         Set<Type> types = new HashSet<>();
         for (Method method : service.getMethods()) {
-            if (method.getName().equals(context.methodName())
-                    && method.getParameterCount() == context.methodArguments().size()) {
+            if (method.getName().equals(key.methodName()) && method.getParameterCount() == key.argumentCount()) {
                 types.add(method.getGenericReturnType());
             }
         }
-        if (types.size() != 1) {
-            throw new IllegalStateException("Cannot find the return type of " + context.interfaceName() + "."
-                    + context.methodName());
+        if (types.size() > 1) {
+            throw new IllegalStateException("Cannot find the return type of " + key.interfaceName() + "."
+                    + key.methodName() + ": the overloads with " + key.argumentCount()
+                    + " arguments have different return types");
+        }
+        if (types.isEmpty()) {
+            throw new IllegalStateException(
+                    "Cannot find the return type of " + key.interfaceName() + "." + key.methodName());
         }
         return types.iterator().next();
+    }
+
+    private static Class<?> loadInterface(String name) {
+        try {
+            return Class.forName(name, false, Thread.currentThread().getContextClassLoader());
+        } catch (ClassNotFoundException e) {
+            throw new IllegalStateException("AI Service not found: " + name, e);
+        }
+    }
+
+    private record MethodKey(String interfaceName, String methodName, int argumentCount) {
     }
 
     private static String stripCodeFence(String text) {
