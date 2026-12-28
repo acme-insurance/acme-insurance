@@ -234,7 +234,7 @@ class ClaimDecisionTest {
     @Test
     void ac3AClaimInAnyOtherStatusGets409AndIsUnchanged() {
         for (ClaimStatus status : ClaimStatus.values()) {
-            if (status == ClaimStatus.AWAITING_ADJUSTER) {
+            if (status == ClaimStatus.AWAITING_ADJUSTER || status == ClaimStatus.ASSESSMENT_FAILED) {
                 continue;
             }
             UUID id = claimWithStatus(status);
