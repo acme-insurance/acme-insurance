@@ -1,7 +1,6 @@
 import { LitElement, html, css } from 'lit';
+import { payableLabel } from './adjuster.js';
 import { panel, sectionLabel, statusPill, tag } from './styles.js';
-
-const euro = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
 
 /**
  * Screen 03: the claims that wait for an adjuster. Each row shows the payable amount in euros, the fraud level, the
@@ -82,7 +81,7 @@ export class AcmeAdjusterInbox extends LitElement {
     return html`
       <li>
         <a href="#/adjuster/${claim.id}">
-          <span class="amount">${euro.format(claim.payableAmount)}</span>
+          <span class="amount">${payableLabel(claim.payableAmount)}</span>
           <span class="status-pill">Fraud ${claim.fraudLevel ?? 'n/a'}</span>
           <span class="status-pill">Tier ${claim.valueTier ?? 'n/a'}</span>
           <span class="tags">
