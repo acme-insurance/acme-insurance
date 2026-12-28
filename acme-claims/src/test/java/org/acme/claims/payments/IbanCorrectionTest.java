@@ -58,6 +58,8 @@ class IbanCorrectionTest {
         ClaimApprovedMessages.publish(claimId, ClaimApprovedMessages.marie(claimId), UUID.randomUUID().toString());
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(ClaimPaymentWorkflowTest.statusOf(claimId))
                 .isEqualTo(ClaimStatus.PAYMENT_REJECTED));
+        // The status is committed one step before the instance starts to wait: a signal sent in between is lost.
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(workflow.waitingInstance(claimId)).isPresent());
         return claimId;
     }
 
