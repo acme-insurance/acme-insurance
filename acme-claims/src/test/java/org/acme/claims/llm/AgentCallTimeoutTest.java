@@ -19,7 +19,7 @@ import org.acme.api.claims.IncidentType;
 import org.acme.audit.AuditEntry;
 import org.acme.audit.AuditLog;
 import org.acme.claims.AssessmentSteps;
-import org.acme.claims.customerview.CustomerViewException;
+import org.acme.agentcall.AgentCallException;
 import org.acme.claims.customerview.CustomerViewer;
 import org.acme.claims.damage.DamageAssessmentException;
 import org.acme.claims.damage.DamageAssessor;
@@ -146,7 +146,7 @@ class AgentCallTimeoutTest {
                 () -> extractor.extract(claim, ESTIMATE));
         callEndsInterrupted("DamageAgent", DamageAssessmentException.class,
                 () -> assessor.assess(claim, DESCRIPTION, photos()));
-        callEndsInterrupted("CustomerViewAgent", CustomerViewException.class, () -> viewer.describe(claim, "C-1001"));
+        callEndsInterrupted("CustomerViewAgent", AgentCallException.class, () -> viewer.describe(claim, "C-1001"));
     }
 
     @Test
@@ -155,12 +155,12 @@ class AgentCallTimeoutTest {
         assertThatThrownBy(() -> extractor.extract(claim, ESTIMATE)).isInstanceOf(EstimateExtractionException.class);
         assertThatThrownBy(() -> assessor.assess(claim, DESCRIPTION, photos()))
                 .isInstanceOf(DamageAssessmentException.class);
-        assertThatThrownBy(() -> viewer.describe(claim, "C-1001")).isInstanceOf(CustomerViewException.class);
+        assertThatThrownBy(() -> viewer.describe(claim, "C-1001")).isInstanceOf(AgentCallException.class);
 
         Map<String, String> reasons = Map.of("FraudAgent", "\"failed\"",
                 "EstimateAgent", AssessmentSteps.reason(AssessmentSteps.ESTIMATE),
                 "DamageAgent", AssessmentSteps.reason(AssessmentSteps.DAMAGE),
-                "CustomerViewAgent", AssessmentSteps.reason(AssessmentSteps.CUSTOMER));
+                "CustomerViewAgent", "The model call failed or timed out");
         List<AuditEntry> entries = auditLog.entriesOf(claim.toString());
         reasons.forEach((actor, reason) -> {
             List<AuditEntry> own = entries.stream().filter(e -> e.actor().equals(actor)).toList();

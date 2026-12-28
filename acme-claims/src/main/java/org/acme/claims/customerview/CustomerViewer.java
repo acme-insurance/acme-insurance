@@ -14,7 +14,8 @@ public interface CustomerViewer {
      * @param claimId the id of the claim being assessed, the subject of the audit entry
      * @param customerId the customer id
      * @return the view, or empty when the customer is unknown (the model is then not called)
-     * @throws CustomerViewException if the model times out or its answer cannot be mapped
+     * @throws org.acme.agentcall.AgentCallException if the model times out, fails or answers something unusable, or
+     *         the call cannot be recorded
      */
     Optional<CustomerView> describe(UUID claimId, String customerId);
 }

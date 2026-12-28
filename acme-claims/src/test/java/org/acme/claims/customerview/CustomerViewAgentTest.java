@@ -43,7 +43,7 @@ class CustomerViewAgentTest {
 
     @Test
     void theModelReceivesTheSameFactsAsBefore() {
-        agent.assess(new CustomerFacts(12, 2, List.of(new PolicyFacts(PolicyType.CAR, PolicyStatus.ACTIVE),
+        agent.assess("claim-1", new CustomerFacts(12, 2, List.of(new PolicyFacts(PolicyType.CAR, PolicyStatus.ACTIVE),
                 new PolicyFacts(PolicyType.LIFE, PolicyStatus.EXPIRED))));
 
         String prompt = String.join("\n", model.messages());
