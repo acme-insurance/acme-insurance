@@ -149,6 +149,36 @@ class RiskReassessmentTest {
     }
 
     @Test
+    void ac1ARationaleOf2001CharactersThenAValidAnswerStoresTheSecondAnswerAfterTwoRequests() {
+        AtomicInteger calls = new AtomicInteger();
+        model.answerWith(() -> calls.getAndIncrement() == 0 ? riskAnswer(2001) : ANSWER);
+        UUID claimId = UUID.randomUUID();
+
+        publish("risk-long-" + claimId, claimId, "CUST-1009");
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(risks.ofClaim(claimId)).hasSize(1));
+        assertThat(model.requests()).hasSize(2);
+        assertThat(risks.ofClaim(claimId).getFirst().rationale)
+                .isEqualTo("Several hail losses in the region and one on the policy.");
+    }
+
+    @Test
+    void ac3ARationaleOfExactly2000CharactersIsStoredAfterOneRequest() {
+        model.answerWith(() -> riskAnswer(2000));
+        UUID claimId = UUID.randomUUID();
+
+        publish("risk-limit-" + claimId, claimId, "CUST-1010");
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(risks.ofClaim(claimId)).hasSize(1));
+        assertThat(model.requests()).hasSize(1);
+        assertThat(risks.ofClaim(claimId).getFirst().rationale).hasSize(2000);
+    }
+
+    private static String riskAnswer(int rationaleLength) {
+        return "{\"level\":\"LOW\",\"rationale\":\"" + "a".repeat(rationaleLength) + "\"}";
+    }
+
+    @Test
     void ac4AModelThatAlwaysFailsKeepsTheLossStoresNoRiskAndDeadLettersTheMessage() {
         model.answerWith(() -> {
             throw new IllegalStateException("model down");
