@@ -46,6 +46,7 @@ public class AuditedAgentCallInterceptor {
     private final LlmConfig config;
     private final PromptVersions promptVersions;
     private final ObjectMapper mapper;
+    private final AgentCallLimiter limiter;
 
     /**
      * Creates the interceptor.
@@ -54,13 +55,15 @@ public class AuditedAgentCallInterceptor {
      * @param config LLM configuration, for the model name when the request does not name one
      * @param promptVersions computes the prompt version of the agent
      * @param mapper writes the details of the audit entry
+     * @param limiter limits the calls that run at the same time
      */
     public AuditedAgentCallInterceptor(AuditLog auditLog, LlmConfig config, PromptVersions promptVersions,
-            ObjectMapper mapper) {
+            ObjectMapper mapper, AgentCallLimiter limiter) {
         this.auditLog = auditLog;
         this.config = config;
         this.promptVersions = promptVersions;
         this.mapper = mapper;
+        this.limiter = limiter;
     }
 
     /**
@@ -77,10 +80,15 @@ public class AuditedAgentCallInterceptor {
         Object[] arguments = context.getParameters();
         String subject = subjectOf(method, parameters, arguments);
         Object input = inputOf(parameters, arguments);
-        long start = System.nanoTime();
         try (TokenUsageScope tokens = TokenUsageScope.open()) {
+            long start = System.nanoTime();
+            boolean slot = false;
             Object answer;
             try {
+                // The wait for a slot comes before the Fault Tolerance timeout and the duration start.
+                limiter.acquire();
+                slot = true;
+                start = System.nanoTime();
                 answer = context.proceed();
             } catch (InterruptedException e) {
                 try {
@@ -93,6 +101,10 @@ public class AuditedAgentCallInterceptor {
             } catch (Exception e) {
                 record(method, subject, input, new Failure(FAILED_REASON), start, tokens);
                 throw new AgentCallException(CALL_FAILED, e);
+            } finally {
+                if (slot) {
+                    limiter.release();
+                }
             }
             record(method, subject, input, answer, start, tokens);
             return answer;
