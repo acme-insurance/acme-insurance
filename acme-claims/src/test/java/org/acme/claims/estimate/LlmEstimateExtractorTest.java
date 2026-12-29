@@ -5,7 +5,6 @@ import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -14,12 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
-import org.acme.audit.RecordingAuditLog;
 import org.acme.claims.damage.HealthTermRedactor;
-import org.acme.llm.LlmConfig;
-import org.acme.promptversion.HashedPromptVersions;
-import tools.jackson.databind.ObjectMapper;
-import org.acme.llm.TestLlmConfig;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -46,17 +40,9 @@ class LlmEstimateExtractorTest {
 
     private static final EstimateAnswer MARIE = answer("5100.00");
 
-    private static final Duration GENEROUS_TIMEOUT = Duration.ofSeconds(5);
-
     private static EstimateExtractor extractor(Supplier<EstimateAnswer> answer) {
-        return extractor(answer, GENEROUS_TIMEOUT);
-    }
-
-    private static EstimateExtractor extractor(Supplier<EstimateAnswer> answer, Duration timeout) {
-        EstimateAgent agent = text -> answer.get();
-        LlmConfig config = TestLlmConfig.of(timeout);
-        return new LlmEstimateExtractor(agent, config, new RecordingAuditLog(), new HashedPromptVersions(),
-                new ObjectMapper(), new HealthTermRedactor(() -> List.of()));
+        EstimateAgent agent = (claimId, text) -> answer.get();
+        return new LlmEstimateExtractor(agent, new HealthTermRedactor(() -> List.of()));
     }
 
     @Test

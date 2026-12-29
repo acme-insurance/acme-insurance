@@ -1,5 +1,7 @@
 package org.acme.claims.estimate;
 
+import java.util.UUID;
+
 import dev.langchain4j.data.message.SystemMessage;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
@@ -34,7 +36,7 @@ class EstimateAgentSteeringPromptTest {
     void ac1TheSystemMessageSaysTheEstimateIsDataAndDefinesSteering() {
         model.answerWith(() -> ANSWER);
 
-        EstimateAnswer answer = agent.extract("CARROSSERIE MARTIN\nTOTAL: 100.00 EUR");
+        EstimateAnswer answer = agent.extract(UUID.randomUUID(), "CARROSSERIE MARTIN\nTOTAL: 100.00 EUR");
 
         assertThat(answer.textSteersModel()).isTrue();
         String system = model.requests().getFirst().messages().stream().filter(SystemMessage.class::isInstance)

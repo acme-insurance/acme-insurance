@@ -158,7 +158,7 @@ class AgentCallTimeoutTest {
         assertThatThrownBy(() -> viewer.describe(claim, "C-1001")).isInstanceOf(AgentCallException.class);
 
         Map<String, String> reasons = Map.of("FraudAgent", "\"failed\"",
-                "EstimateAgent", AssessmentSteps.reason(AssessmentSteps.ESTIMATE),
+                "EstimateAgent", "\"failed\"",
                 "DamageAgent", AssessmentSteps.reason(AssessmentSteps.DAMAGE),
                 "CustomerViewAgent", "The model call failed or timed out");
         List<AuditEntry> entries = auditLog.entriesOf(claim.toString());
