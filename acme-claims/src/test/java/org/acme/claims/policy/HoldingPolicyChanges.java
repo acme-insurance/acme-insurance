@@ -3,6 +3,7 @@ package org.acme.claims.policy;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.inject.Alternative;
 import jakarta.inject.Singleton;
+import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 import org.acme.api.policy.PolicyRecord;
 
@@ -30,6 +31,7 @@ public class HoldingPolicyChanges extends PolicyChanges {
     private final AtomicInteger highest = new AtomicInteger();
     private final List<String> log = new ArrayList<>();
     private volatile String heldKey;
+    private volatile String failingKey;
     private volatile CountDownLatch held = new CountDownLatch(1);
     private volatile CountDownLatch release = new CountDownLatch(1);
 
@@ -48,6 +50,15 @@ public class HoldingPolicyChanges extends PolicyChanges {
         held = new CountDownLatch(1);
         release = new CountDownLatch(1);
         heldKey = key;
+    }
+
+    /**
+     * Makes the next policy event that has this key fail once with a database error.
+     *
+     * @param key the Kafka key of the event to fail
+     */
+    public void failEventWithKeyOnce(String key) {
+        failingKey = key;
     }
 
     /**
@@ -116,6 +127,10 @@ public class HoldingPolicyChanges extends PolicyChanges {
                     Thread.currentThread().interrupt();
                     throw new IllegalStateException("Interrupted while holding an event", e);
                 }
+            }
+            if (key != null && key.equals(failingKey)) {
+                failingKey = null;
+                throw new PersistenceException("The database is down");
             }
             super.applyPolicy(key, value);
         } finally {

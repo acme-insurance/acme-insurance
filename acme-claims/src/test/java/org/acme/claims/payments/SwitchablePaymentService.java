@@ -2,6 +2,7 @@ package org.acme.claims.payments;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
+import jakarta.persistence.PersistenceException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -28,6 +29,10 @@ public class SwitchablePaymentService implements PaymentService {
         FAIL,
         /** Fails on every payment and on every lookup, as when the database is down. */
         FAIL_WITH_LOOKUP,
+        /** Fails the first payment of a claim with a database error, then pays like the fake Payments. */
+        FAIL_ONCE_DATABASE,
+        /** Fails on every payment with a database error. */
+        FAIL_DATABASE,
         /** Records the payment, then fails, as when a concurrent delivery wins the race. */
         RACED,
         /** Waits on {@link #release} before it pays. */
@@ -121,6 +126,13 @@ public class SwitchablePaymentService implements PaymentService {
         return switch (mode) {
             case NORMAL -> delegate.pay(outboxId, claimId, policyNumber, amount, currency);
             case FAIL, FAIL_WITH_LOOKUP -> throw new IllegalStateException("Payments cannot process the payment");
+            case FAIL_ONCE_DATABASE -> {
+                if (attemptsFor(claimId) == 1) {
+                    throw new PersistenceException("The database is down");
+                }
+                yield delegate.pay(outboxId, claimId, policyNumber, amount, currency);
+            }
+            case FAIL_DATABASE -> throw new PersistenceException("The database is down");
             case RACED -> {
                 boolean paid = delegate.pay(outboxId, claimId, policyNumber, amount, currency);
                 // Only the delivery that lost the race fails. The run that follows finds the payment and returns.
