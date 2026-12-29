@@ -1,5 +1,6 @@
 import { LitElement, html, css } from 'lit';
 import { sectionLabel } from './styles.js';
+import { changedWarning } from './audit.js';
 
 const FIXED_NOTES = [
   'Outbox: events to other applications are stored in the same transaction as the decision.',
@@ -60,6 +61,11 @@ export class AcmePlatformNote extends LitElement {
         font-family: var(--font-mono);
         font-size: .75rem;
         color: var(--ink-dim);
+      }
+      .warning {
+        margin: .15rem 0 0;
+        color: var(--accent);
+        font-weight: 600;
       }
       .message {
         color: var(--ink-dim);
@@ -146,6 +152,7 @@ export class AcmePlatformNote extends LitElement {
               <li>
                 <span>${entry.action}</span>
                 <time datetime=${entry.recordedAt}>${new Date(entry.recordedAt).toLocaleTimeString()}</time>
+                ${changedWarning(entry) ? html`<p class="warning" role="alert">${changedWarning(entry)}</p>` : ''}
                 <pre>${AcmePlatformNote.formatDetails(entry.details)}</pre>
               </li>
             `,
