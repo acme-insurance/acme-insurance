@@ -4,7 +4,9 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -17,6 +19,7 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.awaitility.Awaitility;
+import org.awaitility.core.ConditionTimeoutException;
 import org.testcontainers.containers.BindMode;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
@@ -134,7 +137,30 @@ final class PolicyTopicEnvironment {
                 consumer.poll(Duration.ofMillis(500)).forEach(read::add);
                 return read.size() >= minimum;
             });
+        } catch (ConditionTimeoutException e) {
+            throw new IllegalStateException("Read " + read.size() + " of " + minimum + " records from " + topic
+                    + ", keys: " + read.stream().map(ConsumerRecord::key).toList()
+                    + "\nReplication slot: " + replicationSlot()
+                    + "\nEnd of the Debezium log:\n" + endOfDebeziumLog(), e);
         }
         return read;
+    }
+
+    private static String replicationSlot() {
+        try (Connection connection = DriverManager.getConnection(
+                postgres.getJdbcUrl().replace("/" + postgres.getDatabaseName(), "/acme_policy"),
+                postgres.getUsername(), postgres.getPassword());
+                Statement statement = connection.createStatement();
+                ResultSet slot = statement.executeQuery("SELECT format('active=%s, confirmed=%s, current=%s', "
+                        + "active, confirmed_flush_lsn, pg_current_wal_lsn()) FROM pg_replication_slots")) {
+            return slot.next() ? slot.getString(1) : "none";
+        } catch (SQLException e) {
+            return "unknown, " + e.getMessage();
+        }
+    }
+
+    private static String endOfDebeziumLog() {
+        List<String> lines = debezium.getLogs().lines().toList();
+        return String.join("\n", lines.subList(Math.max(0, lines.size() - 60), lines.size()));
     }
 }
