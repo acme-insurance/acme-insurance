@@ -4,6 +4,8 @@ import dev.langchain4j.service.SystemMessage;
 import dev.langchain4j.service.UserMessage;
 import io.quarkiverse.langchain4j.RegisterAiService;
 import jakarta.enterprise.context.ApplicationScoped;
+import java.time.temporal.ChronoUnit;
+
 import org.eclipse.microprofile.faulttolerance.Timeout;
 
 /**
@@ -25,6 +27,12 @@ public interface TestAgent {
     @Timeout
     TestAnswer repeatWithPhoto(@AuditSubject String claimId, String text,
             @NotAudited String photo);
+
+    @SystemMessage("You repeat the text.")
+    @UserMessage("Text: {text}")
+    @AuditedAgentCall
+    @Timeout(value = 200, unit = ChronoUnit.MILLIS)
+    TestAnswer repeatWithShortTimeout(@AuditSubject String claimId, String text);
 
     @SystemMessage("You repeat the text.")
     @UserMessage("Text: {text}")
