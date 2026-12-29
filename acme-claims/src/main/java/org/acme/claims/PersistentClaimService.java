@@ -22,6 +22,7 @@ import org.acme.api.claims.FraudLevel;
 import org.acme.api.claims.PaymentResponse;
 import org.acme.api.claims.ProposalResponse;
 import org.acme.api.claims.ValueTier;
+import org.acme.audit.AuditEntry;
 import org.acme.audit.AuditLog;
 import org.acme.claims.payments.PaymentService;
 import org.jboss.logging.Logger;
@@ -115,9 +116,12 @@ public class PersistentClaimService implements ClaimService {
             if (ClaimEntity.findById(id) == null) {
                 throw new NotFoundException();
             }
-            return auditLog.entriesOf(id.toString()).stream()
+            String subject = id.toString();
+            List<AuditEntry> entries = auditLog.entriesOf(subject);
+            Optional<Long> changedId = auditLog.checkChain(subject).fault().map(AuditEntry::id);
+            return entries.stream()
                     .map(entry -> new AuditEntryResponse(entry.actor(), entry.action(), entry.details(),
-                            entry.recordedAt()))
+                            entry.recordedAt(), changedId.filter(changed -> changed == entry.id()).isPresent()))
                     .toList();
         });
     }
