@@ -1,7 +1,6 @@
 package org.acme.crm.offer;
 
 import dev.langchain4j.service.SystemMessage;
-import dev.langchain4j.service.V;
 import dev.langchain4j.service.guardrail.OutputGuardrails;
 import dev.langchain4j.service.UserMessage;
 import io.quarkiverse.langchain4j.RegisterAiService;
@@ -40,5 +39,5 @@ public interface OfferAgent {
     @AuditedAgentCall
     @OutputGuardrails(ValidatedAnswerGuardrail.class)
     @Timeout
-    HailOffer write(@AuditSubject String claimId, @V("facts") OfferFacts facts);
+    HailOffer write(@AuditSubject String claimId, OfferFacts facts);
 }

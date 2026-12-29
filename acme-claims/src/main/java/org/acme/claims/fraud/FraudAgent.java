@@ -2,7 +2,6 @@ package org.acme.claims.fraud;
 
 import dev.langchain4j.service.SystemMessage;
 import dev.langchain4j.service.UserMessage;
-import dev.langchain4j.service.V;
 import dev.langchain4j.service.guardrail.OutputGuardrails;
 import org.acme.agentcall.AuditedAgentCall;
 import org.acme.guardrail.ValidatedAnswerGuardrail;
@@ -58,5 +57,5 @@ public interface FraudAgent {
     @AuditedAgentCall
     @OutputGuardrails(ValidatedAnswerGuardrail.class)
     @Timeout
-    FraudAssessment assess(@AuditSubject UUID claimId, @V("fraudCase") FraudCase fraudCase);
+    FraudAssessment assess(@AuditSubject UUID claimId, FraudCase fraudCase);
 }

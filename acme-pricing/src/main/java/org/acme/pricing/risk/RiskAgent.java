@@ -2,7 +2,6 @@ package org.acme.pricing.risk;
 
 import dev.langchain4j.service.SystemMessage;
 import dev.langchain4j.service.UserMessage;
-import dev.langchain4j.service.V;
 import org.acme.agentcall.AuditSubject;
 import org.acme.agentcall.AuditedAgentCall;
 import org.acme.guardrail.ValidatedAnswerGuardrail;
@@ -42,5 +41,5 @@ public interface RiskAgent {
     @AuditedAgentCall
     @OutputGuardrails(ValidatedAnswerGuardrail.class)
     @Timeout
-    RiskAssessment assess(@AuditSubject String claimId, @V("facts") RiskFacts facts);
+    RiskAssessment assess(@AuditSubject String claimId, RiskFacts facts);
 }
