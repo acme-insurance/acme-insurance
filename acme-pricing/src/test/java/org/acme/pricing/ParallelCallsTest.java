@@ -39,6 +39,8 @@ class ParallelCallsTest {
         public Map<String, String> getConfigOverrides() {
             return Map.of("acme.agents.max-parallel-calls", "1",
                     "mp.messaging.incoming.claim-approved.throttled.unprocessed-record-max-age.ms", "4000",
+                    // The startup check wants the age limit above the call timeout plus the model timeout.
+                    "acme.llm.call-timeout", "2", "acme.llm.timeout", "PT1S",
                     "mp.messaging.incoming.claim-approved.auto.commit.interval.ms", "500");
         }
     }
