@@ -2,7 +2,6 @@ package org.acme.agentcall;
 
 import dev.langchain4j.service.SystemMessage;
 import dev.langchain4j.service.UserMessage;
-import dev.langchain4j.service.V;
 import io.quarkiverse.langchain4j.RegisterAiService;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.time.temporal.ChronoUnit;
@@ -20,18 +19,24 @@ public interface TestAgent {
     @UserMessage("Text: {text}")
     @AuditedAgentCall
     @Timeout
-    TestAnswer repeat(@AuditSubject String claimId, @V("text") String text);
+    TestAnswer repeat(@AuditSubject String claimId, String text);
 
     @SystemMessage("You repeat the text.")
     @UserMessage("Text: {text}")
     @AuditedAgentCall
     @Timeout
-    TestAnswer repeatWithPhoto(@AuditSubject String claimId, @V("text") String text,
-            @NotAudited @V("photo") String photo);
+    TestAnswer repeatWithPhoto(@AuditSubject String claimId, String text,
+            @NotAudited String photo);
 
     @SystemMessage("You repeat the text.")
     @UserMessage("Text: {text}")
     @AuditedAgentCall
     @Timeout(value = 200, unit = ChronoUnit.MILLIS)
-    TestAnswer repeatWithShortTimeout(@AuditSubject String claimId, @V("text") String text);
+    TestAnswer repeatWithShortTimeout(@AuditSubject String claimId, String text);
+
+    @SystemMessage("You repeat the text.")
+    @UserMessage("Text: {text}")
+    @AuditedAgentCall
+    @Timeout
+    TestAnswer repeatWithNote(@AuditSubject String claimId, String text, String note);
 }

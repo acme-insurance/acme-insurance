@@ -142,4 +142,15 @@ class AuditedAgentCallTest {
         assertThat(details.get("model").asString()).isEqualTo("gpt-4o-mini");
         assertThat(details.get("servedModel").asString()).isEqualTo("gpt-4o-mini-2024-07-18");
     }
+
+    @Test
+    void ac1SeveralRecordedParametersAreRecordedByJavaName() throws Exception {
+        String subject = UUID.randomUUID().toString();
+
+        agent.repeatWithNote(subject, "hello", "a note");
+
+        JsonNode input = onlyEntry(subject).get("input");
+        assertThat(input.get("text").asString()).isEqualTo("hello");
+        assertThat(input.get("note").asString()).isEqualTo("a note");
+    }
 }

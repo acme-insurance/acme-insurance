@@ -95,7 +95,7 @@ public class PersistentAuditLog implements AuditLog {
     }
 
     private static AuditEntry toEntry(AuditEntryEntity row) {
-        return new AuditEntry(row.subject, row.actor, row.action, row.details, row.recordedAt);
+        return new AuditEntry(row.id, row.subject, row.actor, row.action, row.details, row.recordedAt);
     }
 
     private static String hash(AuditEntryEntity row, String previousHash) {

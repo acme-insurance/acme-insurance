@@ -2,7 +2,6 @@ package org.acme.claims.customerview;
 
 import dev.langchain4j.service.SystemMessage;
 import dev.langchain4j.service.UserMessage;
-import dev.langchain4j.service.V;
 import org.acme.agentcall.AuditSubject;
 import dev.langchain4j.service.guardrail.OutputGuardrails;
 import org.acme.agentcall.AuditedAgentCall;
@@ -43,5 +42,5 @@ public interface CustomerViewAgent {
     @AuditedAgentCall
     @OutputGuardrails(ValidatedAnswerGuardrail.class)
     @Timeout
-    CustomerAssessment assess(@AuditSubject String claimId, @V("facts") CustomerFacts facts);
+    CustomerAssessment assess(@AuditSubject String claimId, CustomerFacts facts);
 }
