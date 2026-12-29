@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import dev.langchain4j.model.chat.request.ChatRequest;
 import io.quarkus.test.junit.QuarkusTest;
@@ -15,7 +16,7 @@ import org.acme.api.claims.ClaimStatus;
 import org.acme.audit.AuditEntry;
 import org.acme.audit.AuditLog;
 import org.acme.claims.AssessmentSteps;
-import org.acme.claims.documents.DocumentService;
+import org.acme.claims.estimate.EstimateExtractor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,7 +62,7 @@ class EstimateAuditTest {
     AuditLog auditLog;
 
     @Inject
-    DocumentService documents;
+    EstimateExtractor extractor;
 
     @Inject
     ObjectMapper mapper;
@@ -134,20 +135,46 @@ class EstimateAuditTest {
     }
 
     @Test
-    void ac2TheEntryHoldsTheTextSentToTheModelAndTheStoredEstimateStep() {
+    void ac1TheEntryHoldsTheAnswerOfTheAgentAndTheProposalKeepsItsRationale() {
         UUID id = registerMarie();
         ClaimResponse claim = awaitEnd(id);
 
         JsonNode details = mapper.readTree(onlyEstimateEntry(id).details());
 
-        String sent = documents.find("DOC-EST-1001").orElseThrow().text();
-        assertThat(details.get("input").get("text").asString()).isEqualTo(sent);
-        assertThat(model.messages()).anyMatch(message -> message.contains(sent));
-        assertThat(details.get("output")).isEqualTo(mapper.readTree(mapper.writeValueAsString(claim.proposal().estimate())));
+        JsonNode expected = mapper.readTree(ESTIMATE_ANSWER);
+        JsonNode output = details.get("output");
+        assertThat(output.get("garageName")).isEqualTo(expected.get("garageName"));
+        assertThat(output.get("total")).isEqualTo(expected.get("total"));
+        assertThat(output.get("lineItems")).isEqualTo(expected.get("lineItems"));
+        assertThat(details.get("output").has("rationale")).isFalse();
+        assertThat(claim.proposal().estimate().rationale()).isEqualTo("Extracted 4 line items from the garage "
+                + "estimate, total 5100.00 EUR, consistent with the sum of the lines.");
+        assertThat(claim.proposal().estimate().garageName()).isEqualTo("CARROSSERIE MARTIN - Lyon");
     }
 
     @Test
-    void ac3AnEstimateThatThrowsFailsTheClaimAndTheEntryHoldsTheFixedReason() {
+    void ac2ABlankGarageNameIsFollowedByAValidAnswerAndTheValidAnswerIsUsed() {
+        AtomicInteger estimateCalls = new AtomicInteger();
+        model.answerWith((ChatRequest request) -> {
+            String prompt = request.messages().toString();
+            if (prompt.contains("Extract the data of the garage estimate")
+                    && estimateCalls.incrementAndGet() == 1) {
+                return ESTIMATE_ANSWER.replace("Carrosserie Martin", "  ");
+            }
+            return answerFor(prompt);
+        });
+        UUID id = registerMarie();
+
+        ClaimResponse claim = awaitEnd(id);
+
+        assertThat(claim.status()).isEqualTo(ClaimStatus.AWAITING_ADJUSTER);
+        assertThat(claim.proposal().estimate().garageName()).isEqualTo("CARROSSERIE MARTIN - Lyon");
+        assertThat(mapper.readTree(onlyEstimateEntry(id).details()).get("output").get("garageName").asString())
+                .isEqualTo("Carrosserie Martin");
+    }
+
+    @Test
+    void ac3AModelThatFailsFailsTheClaimAtTheEstimateStepWithTheSameReason() {
         model.answerWith(() -> {
             throw new IllegalStateException("secret-model-message");
         });
@@ -156,9 +183,23 @@ class EstimateAuditTest {
         ClaimResponse claim = awaitEnd(id);
 
         assertThat(claim.status()).isEqualTo(ClaimStatus.ASSESSMENT_FAILED);
+        assertThat(claim.failure().step()).isEqualTo("estimate");
+        assertThat(claim.failure().reason()).isEqualTo(AssessmentSteps.reason("estimate"));
         AuditEntry entry = onlyEstimateEntry(id);
-        assertThat(mapper.readTree(entry.details()).get("output"))
-                .isEqualTo(mapper.valueToTree(AssessmentSteps.reason("estimate")));
+        assertThat(mapper.readTree(entry.details()).get("output").get("failed").asString()).isNotBlank();
         assertThat(entry.details()).doesNotContain("secret-model-message");
+    }
+
+    @Test
+    void ac4AHealthTermOfTheEstimateIsRedactedInTheEntryAndInTheRequest() {
+        UUID id = UUID.randomUUID();
+
+        extractor.extract(id, "CARROSSERIE MARTIN - Lyon\nSeat cleaning, I have a sore neck 80.00\n"
+                + "TOTAL: 5,100.00 EUR");
+
+        String details = onlyEstimateEntry(id).details();
+        assertThat(mapper.readTree(details).get("input").asString()).contains("a sore [redacted] 80.00");
+        assertThat(details).doesNotContain("neck");
+        assertThat(model.messages()).noneMatch(message -> message.contains("neck"));
     }
 }

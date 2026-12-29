@@ -4,6 +4,7 @@ import io.smallrye.common.annotation.RunOnVirtualThread;
 import io.smallrye.reactive.messaging.kafka.api.IncomingKafkaRecordMetadata;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.acme.api.claims.ClaimApproved;
+import org.acme.claims.messaging.ConsumerRetry;
 import org.apache.kafka.common.header.Header;
 import org.eclipse.microprofile.reactive.messaging.Acknowledgment;
 import org.eclipse.microprofile.reactive.messaging.Incoming;
@@ -15,9 +16,9 @@ import java.nio.charset.StandardCharsets;
  * Pays the claims of the {@code claim-approved} topic. A message is acknowledged when the method returns, once the
  * payment is recorded (paid or rejected by the bank) or recognized as a duplicate. When the payment is stored but the
  * workflow failed, the workflow runs once more before the message is acknowledged; when that run fails too, the
- * message is nacked. A message that cannot be read or
- * paid makes the method throw: it is nacked and goes to the dead-letter topic of its channel (see
- * {@code application.properties}).
+ * message is nacked. A database error is tried again (see {@link ConsumerRetry}). A message that cannot be read, has
+ * no {@code outbox-id}, or cannot be paid makes the method throw: it is nacked and goes to the dead-letter topic of
+ * its channel (see {@code application.properties}).
  */
 @ApplicationScoped
 public class ClaimApprovedConsumer {
@@ -27,10 +28,12 @@ public class ClaimApprovedConsumer {
 
     private final PaymentService payments;
     private final ClaimPaymentWorkflow workflow;
+    private final ConsumerRetry retry;
 
-    public ClaimApprovedConsumer(PaymentService payments, ClaimPaymentWorkflow workflow) {
+    public ClaimApprovedConsumer(PaymentService payments, ClaimPaymentWorkflow workflow, ConsumerRetry retry) {
         this.payments = payments;
         this.workflow = workflow;
+        this.retry = retry;
     }
 
     /**
@@ -47,6 +50,10 @@ public class ClaimApprovedConsumer {
             LOG.error("Unreadable claim approval, sent to the dead-letter topic");
             throw new IllegalArgumentException("Unreadable claim approval");
         }
+        retry.run(() -> pay(event, kafka));
+    }
+
+    private void pay(ClaimApproved event, IncomingKafkaRecordMetadata<?, ?> kafka) {
         try {
             workflow.run(request(event, kafka));
         } catch (RuntimeException e) {
