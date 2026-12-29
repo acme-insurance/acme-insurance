@@ -1,6 +1,8 @@
 package org.acme.claims.estimate;
 
 import org.acme.agentcall.AuditSubject;
+import org.acme.agentcall.AuditedAgentCall;
+import org.acme.guardrail.ValidatedAnswerGuardrail;
 import dev.langchain4j.service.SystemMessage;
 import java.util.UUID;
 
@@ -12,8 +14,10 @@ import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.faulttolerance.Timeout;
 
 /**
- * AI Service that reads the data of a garage estimate. Call it through {@link EstimateExtractor}, which adds the
- * timeout, the validation and the error handling.
+ * AI Service that reads the data of a garage estimate. The call is recorded in the audit log and every failure is
+ * raised as an {@code AgentCallException} (ADR 0014). An answer with a total that is not in the estimate, or with a
+ * blank field, asks the model again once. Call it through {@link EstimateExtractor}, which redacts the health terms,
+ * maps the answer and raises {@link EstimateExtractionException}.
  */
 @ApplicationScoped
 @RegisterAiService(chatMemoryProviderSupplier = RegisterAiService.NoChatMemoryProviderSupplier.class)
@@ -41,7 +45,8 @@ public interface EstimateAgent {
             Estimate:
             {estimateText}
             """)
-    @OutputGuardrails(EstimateTotalGuardrail.class)
+    @AuditedAgentCall
+    @OutputGuardrails({ EstimateTotalGuardrail.class, ValidatedAnswerGuardrail.class })
     @Timeout
     EstimateAnswer extract(@AuditSubject UUID claimId, @V("estimateText") String estimateText);
 }

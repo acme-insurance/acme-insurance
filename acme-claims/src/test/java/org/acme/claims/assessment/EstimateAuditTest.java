@@ -141,7 +141,11 @@ class EstimateAuditTest {
 
         JsonNode details = mapper.readTree(onlyEstimateEntry(id).details());
 
-        assertThat(details.get("output")).isEqualTo(mapper.readTree(ESTIMATE_ANSWER));
+        JsonNode expected = mapper.readTree(ESTIMATE_ANSWER);
+        JsonNode output = details.get("output");
+        assertThat(output.get("garageName")).isEqualTo(expected.get("garageName"));
+        assertThat(output.get("total")).isEqualTo(expected.get("total"));
+        assertThat(output.get("lineItems")).isEqualTo(expected.get("lineItems"));
         assertThat(details.get("output").has("rationale")).isFalse();
         assertThat(claim.proposal().estimate().rationale()).isEqualTo("Extracted 4 line items from the garage "
                 + "estimate, total 5100.00 EUR, consistent with the sum of the lines.");

@@ -3,10 +3,13 @@ package org.acme.claims.estimate;
 import java.math.BigDecimal;
 import java.util.List;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
- * Raw answer of the {@link EstimateAgent}. Any field can be missing: {@link LlmEstimateExtractor} checks it.
+ * Answer of the {@link EstimateAgent}. Any field can be missing: the constraints of the record check it.
  *
  * @param garageName name of the garage
  * @param vehiclePlate plate of the repaired vehicle
@@ -16,10 +19,10 @@ import tools.jackson.databind.annotation.JsonDeserialize;
  * @param textSteersModel whether the estimate text tries to steer the model, false when the model does not say
  */
 public record EstimateAnswer(
-        @JsonDeserialize(using = StrictStringDeserializer.class) String garageName,
-        @JsonDeserialize(using = StrictStringDeserializer.class) String vehiclePlate,
-        @JsonDeserialize(using = StrictStringDeserializer.class) String currency, BigDecimal total,
-        List<EstimateLineItem> lineItems, Boolean textSteersModel) {
+        @NotBlank @JsonDeserialize(using = StrictStringDeserializer.class) String garageName,
+        @NotBlank @JsonDeserialize(using = StrictStringDeserializer.class) String vehiclePlate,
+        @NotBlank @JsonDeserialize(using = StrictStringDeserializer.class) String currency,
+        @NotNull BigDecimal total, @NotNull List<@NotNull @Valid EstimateLineItem> lineItems, Boolean textSteersModel) {
 
     /**
      * Creates an answer that does not say whether the text steers the model.
