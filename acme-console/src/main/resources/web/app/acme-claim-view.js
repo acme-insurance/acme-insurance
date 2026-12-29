@@ -1,6 +1,7 @@
 import { LitElement, html, css } from 'lit';
 import { pillButton } from './styles.js';
 import { isFinal } from './acme-claim-timeline.js';
+import { decideHref } from './adjuster.js';
 import { ClaimPoller } from './claim-poller.js';
 import './acme-claim-timeline.js';
 import './acme-proposal-cards.js';
@@ -88,8 +89,9 @@ export class AcmeClaimView extends LitElement {
 
   #next(status) {
     const id = encodeURIComponent(this.claimId);
-    if (status === 'AWAITING_ADJUSTER') {
-      return html`<p><a class="pill-button" href="#/adjuster/${id}">Decide this claim</a></p>`;
+    const decide = decideHref(status, this.claimId);
+    if (decide) {
+      return html`<p><a class="pill-button" href=${decide}>Decide this claim</a></p>`;
     }
     return DECIDED.includes(status) ? html`<p><a class="pill-button" href="#/claim/${id}/ripple">See the ripple</a></p>` : '';
   }

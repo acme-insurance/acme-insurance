@@ -68,4 +68,25 @@ class AdjusterHelpersTest {
                 context.eval("js", "({proposal: {coverage: {payableAmount: 4800}}})")).asString())
                 .isEqualTo("4800.00");
     }
+
+    @Test
+    void ac1TheClaimViewLinksAFailedClaimToTheDecisionForm() {
+        assertThat(exports.getMember("decideHref").execute("ASSESSMENT_FAILED", "c 1").asString())
+                .isEqualTo("#/adjuster/c%201");
+    }
+
+    @Test
+    void ac2TheClaimViewStillLinksAnAwaitingClaimToTheDecisionForm() {
+        assertThat(exports.getMember("decideHref").execute("AWAITING_ADJUSTER", "abc").asString())
+                .isEqualTo("#/adjuster/abc");
+    }
+
+    @Test
+    void ac3TheClaimViewShowsNoDecideLinkInAnyOtherStatus() {
+        Value href = exports.getMember("decideHref");
+
+        for (String status : new String[] {"REGISTERED", "APPROVED", "REJECTED", "PAID", "PAYMENT_REJECTED"}) {
+            assertThat(href.execute(status, "abc").isNull()).as(status).isTrue();
+        }
+    }
 }
