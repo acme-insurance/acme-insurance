@@ -1,7 +1,11 @@
 package org.acme.claims.estimate;
 
+import org.acme.agentcall.AuditSubject;
 import dev.langchain4j.service.SystemMessage;
+import java.util.UUID;
+
 import dev.langchain4j.service.UserMessage;
+import dev.langchain4j.service.V;
 import dev.langchain4j.service.guardrail.OutputGuardrails;
 import io.quarkiverse.langchain4j.RegisterAiService;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -18,6 +22,7 @@ public interface EstimateAgent {
     /**
      * Extracts the data of a garage estimate.
      *
+     * @param claimId the claim, the subject of the audit entry
      * @param estimateText the text of the estimate
      * @return the garage, the plate, the currency, the total, the line items and the steering flag
      */
@@ -38,5 +43,5 @@ public interface EstimateAgent {
             """)
     @OutputGuardrails(EstimateTotalGuardrail.class)
     @Timeout
-    EstimateAnswer extract(String estimateText);
+    EstimateAnswer extract(@AuditSubject UUID claimId, @V("estimateText") String estimateText);
 }

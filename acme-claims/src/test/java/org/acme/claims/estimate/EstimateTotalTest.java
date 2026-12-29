@@ -61,7 +61,7 @@ class EstimateTotalTest {
     void ac1ATotalThatIsInTheEstimateIsAcceptedAfterOneRequest() throws IOException {
         model.answerWith(() -> ANSWER.formatted("5100.00"));
 
-        EstimateAnswer result = agent.extract(estimateText());
+        EstimateAnswer result = agent.extract(UUID.randomUUID(), estimateText());
 
         assertThat(result.total()).isEqualByComparingTo(new BigDecimal("5100.00"));
         assertThat(model.requests()).hasSize(1);
@@ -72,7 +72,7 @@ class EstimateTotalTest {
         AtomicInteger calls = new AtomicInteger();
         model.answerWith(() -> ANSWER.formatted(calls.getAndIncrement() == 0 ? "9100.00" : "5100.00"));
 
-        EstimateAnswer result = agent.extract(estimateText());
+        EstimateAnswer result = agent.extract(UUID.randomUUID(), estimateText());
 
         assertThat(result.total()).isEqualByComparingTo(new BigDecimal("5100.00"));
         assertThat(model.requests()).hasSize(2);
