@@ -135,7 +135,7 @@ class AgentModelTest {
 
     @Test
     void ac3EachAgentHasTheCostOfItsOwnModel() {
-        Instant from = Instant.now().minusSeconds(1);
+        Instant from = Instant.now();
         assessMarie();
 
         JsonPath rows = given().queryParam("from", from.toString())

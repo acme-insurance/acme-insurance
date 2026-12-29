@@ -13,6 +13,7 @@ import org.acme.agentcall.AuditedAgentCall;
 import org.acme.agentcall.NotAudited;
 import org.acme.guardrail.ValidatedAnswerGuardrail;
 import io.quarkiverse.langchain4j.RegisterAiService;
+import org.acme.llm.AgentChatModelSupplier;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.faulttolerance.Timeout;
 
@@ -23,7 +24,8 @@ import org.eclipse.microprofile.faulttolerance.Timeout;
  * {@link DamageAssessment} asks the model again once.
  */
 @ApplicationScoped
-@RegisterAiService(chatMemoryProviderSupplier = RegisterAiService.NoChatMemoryProviderSupplier.class)
+@RegisterAiService(chatLanguageModelSupplier = AgentChatModelSupplier.class,
+        chatMemoryProviderSupplier = RegisterAiService.NoChatMemoryProviderSupplier.class)
 public interface DamageAgent {
 
     /**

@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.acme.audit.AuditLog;
+import org.acme.llm.AgentModelScope;
 import org.acme.llm.LlmConfig;
 import org.acme.promptversion.PromptVersions;
 import org.acme.tokenusage.TokenUsageDetails;
@@ -80,7 +81,8 @@ public class AuditedAgentCallInterceptor {
         Object[] arguments = context.getParameters();
         String subject = subjectOf(method, parameters, arguments);
         Object input = inputOf(parameters, arguments);
-        try (TokenUsageScope tokens = TokenUsageScope.open()) {
+        try (TokenUsageScope tokens = TokenUsageScope.open();
+                AgentModelScope scope = AgentModelScope.open(modelOf(method))) {
             long start = System.nanoTime();
             boolean slot = false;
             Object answer;
@@ -118,7 +120,7 @@ public class AuditedAgentCallInterceptor {
             TokenUsageScope tokens) {
         try {
             Class<?> agent = method.getDeclaringClass();
-            String model = tokens.requestedModel() != null ? tokens.requestedModel() : config.modelName();
+            String model = tokens.requestedModel() != null ? tokens.requestedModel() : modelOf(method);
             long durationMs = Duration.ofNanos(System.nanoTime() - startNanos).toMillis();
             String details = mapper.writeValueAsString(new Details(model, tokens.servedModel(),
                     promptVersions.of(agent), input, output, durationMs, tokens.usage(), null));
@@ -126,6 +128,13 @@ public class AuditedAgentCallInterceptor {
         } catch (RuntimeException e) {
             throw new AgentCallException(NOT_RECORDED);
         }
+    }
+
+    /**
+     * The model of the agent: its own setting, or the default model.
+     */
+    private String modelOf(Method method) {
+        return config.models().getOrDefault(method.getDeclaringClass().getSimpleName(), config.modelName());
     }
 
     /**
