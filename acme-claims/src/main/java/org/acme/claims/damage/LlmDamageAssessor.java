@@ -10,10 +10,13 @@ import java.util.UUID;
 import dev.langchain4j.data.message.ImageContent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import org.acme.agentcall.AgentCallException;
 import org.acme.claims.documents.Document;
 
 /**
- * {@link DamageAssessor} backed by the {@link DamageAgent} AI Service.
+ * {@link DamageAssessor} backed by the {@link DamageAgent} AI Service. It checks the photos, redacts the description
+ * before the call, so that the audit entry never holds a health term, and raises a {@link DamageAssessmentException}
+ * for every failure of the agent call.
  */
 @ApplicationScoped
 public class LlmDamageAssessor implements DamageAssessor {
@@ -46,8 +49,12 @@ public class LlmDamageAssessor implements DamageAssessor {
         for (Document photo : photos) {
             images.add(ImageContent.from(Base64.getEncoder().encodeToString(photo.content()), photo.contentType()));
         }
-        return agent.assess(claimId, redactor.redact(claimDescription), photos.stream().map(Document::id).toList(),
-                images);
+        try {
+            return agent.assess(claimId, redactor.redact(claimDescription), photos.stream().map(Document::id).toList(),
+                    images);
+        } catch (AgentCallException e) {
+            throw new DamageAssessmentException("The model call failed or its answer cannot be mapped", e);
+        }
     }
 
     private static void validate(List<Document> photos) {
