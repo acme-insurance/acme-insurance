@@ -11,6 +11,7 @@ import java.util.Optional;
 import org.eclipse.microprofile.config.Config;
 import org.junit.jupiter.api.Test;
 
+import io.quarkus.runtime.StartupEvent;
 import io.smallrye.config.SmallRyeConfigBuilder;
 
 /**
@@ -72,5 +73,19 @@ class LlmChannelLimitCheckTest {
         assertThatThrownBy(() -> LlmTimeoutCheck.check(llm(30, 60, "claim-approved", "other"),
                 config(Map.of(LIMIT, "180000", other, "1000")))).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining(other);
+    }
+
+    @Test
+    void ac2StartupFailsWhenACheckedChannelLimitIsTooLow() {
+        LlmTimeoutCheck check = new LlmTimeoutCheck(llm(30, 60, "claim-approved"), config(Map.of(LIMIT, "90000")));
+        assertThatThrownBy(() -> check.onStart(new StartupEvent())).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(LIMIT);
+    }
+
+    @Test
+    void ac4StartupFailsWhenACheckedChannelHasNoLimitAndTheSumIs60SecondsOrMore() {
+        LlmTimeoutCheck check = new LlmTimeoutCheck(llm(30, 60, "claim-approved"), config(Map.of()));
+        assertThatThrownBy(() -> check.onStart(new StartupEvent())).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(LIMIT);
     }
 }
