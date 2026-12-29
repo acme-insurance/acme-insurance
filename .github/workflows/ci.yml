@@ -1,6 +1,8 @@
 name: CI
 
-# Changes to docs, specs and pipeline files only do not build the application.
+# Every pull request runs `build`, docs-only ones too: a required check that never runs blocks the merge.
+# The merge queue runs it again on the pull request merged with the latest main (merge_group).
+# On main, a push that only changes docs, specs or pipeline files does not build the application.
 on:
   push:
     branches: [main]
@@ -10,11 +12,7 @@ on:
       - '.sdlc/**'
       - '.claude/**'
   pull_request:
-    paths-ignore:
-      - 'wiki/**'
-      - '**/*.md'
-      - '.sdlc/**'
-      - '.claude/**'
+  merge_group:
 
 # A new push to a pull request cancels the run it replaces. Runs on main are never cancelled.
 concurrency:
