@@ -70,6 +70,10 @@ class AuditedAgentCallInterruptTest {
         public Map<String, ModelPrice> prices() {
             return Map.of();
         }
+        @Override
+        public Optional<List<String>> checkedChannels() {
+            return Optional.empty();
+        }
     }, agent -> "v1", JsonMapper.builder().build(),
             new AgentCallLimiter(() -> 1));
 

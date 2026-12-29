@@ -2,7 +2,9 @@ package org.acme.llm;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
@@ -25,6 +27,13 @@ public interface LlmConfig {
      */
     @WithDefault("60")
     int callTimeout();
+
+    /**
+     * Names of the incoming channels whose consumer calls the model. For each one, the application fails to start
+     * unless {@code mp.messaging.incoming.<channel>.throttled.unprocessed-record-max-age.ms} (60 s when not set) is above
+     * {@link #callTimeout()} plus {@link #timeout()}. Not set by default, which checks nothing.
+     */
+    Optional<List<String>> checkedChannels();
 
     /**
      * Name of the chat model, recorded in the audit log. There is no default: a missing value fails the startup.

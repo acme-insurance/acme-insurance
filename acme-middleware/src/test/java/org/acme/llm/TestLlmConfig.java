@@ -1,7 +1,9 @@
 package org.acme.llm;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Plain {@link LlmConfig} for unit tests that build agents by hand.
@@ -10,9 +12,22 @@ import java.util.Map;
  * @param callTimeout the call timeout in seconds
  * @param modelName the model name
  * @param prices the prices per model
+ * @param checkedChannels the channels whose limit is checked
  */
 public record TestLlmConfig(Duration timeout, int callTimeout, String modelName,
-        Map<String, ModelPrice> prices) implements LlmConfig {
+        Map<String, ModelPrice> prices, Optional<List<String>> checkedChannels) implements LlmConfig {
+
+    /**
+     * Creates a configuration without checked channels.
+     *
+     * @param timeout the model timeout
+     * @param callTimeout the call timeout in seconds
+     * @param modelName the model name
+     * @param prices the prices per model
+     */
+    public TestLlmConfig(Duration timeout, int callTimeout, String modelName, Map<String, ModelPrice> prices) {
+        this(timeout, callTimeout, modelName, prices, Optional.empty());
+    }
 
     /**
      * Creates a configuration without prices.
