@@ -2,6 +2,7 @@ package org.acme.claims.estimate;
 
 import dev.langchain4j.service.SystemMessage;
 import dev.langchain4j.service.UserMessage;
+import dev.langchain4j.service.guardrail.OutputGuardrails;
 import io.quarkiverse.langchain4j.RegisterAiService;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.faulttolerance.Timeout;
@@ -35,6 +36,7 @@ public interface EstimateAgent {
             Estimate:
             {estimateText}
             """)
+    @OutputGuardrails(EstimateTotalGuardrail.class)
     @Timeout
     EstimateAnswer extract(String estimateText);
 }

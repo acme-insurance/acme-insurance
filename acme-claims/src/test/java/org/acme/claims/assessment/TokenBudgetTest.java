@@ -29,8 +29,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TokenBudgetTest {
 
     private static final String ESTIMATE_ANSWER = """
-            {"garageName":"Carrosserie Martin","vehiclePlate":"AB-123-CD","currency":"EUR","total":100.00,
-             "lineItems":[{"description":"Roof","amount":100.00}]}
+            {"garageName":"Carrosserie Martin","vehiclePlate":"AB-123-CD","currency":"EUR","total":5100.00,
+             "lineItems":[{"description":"Roof","amount":5100.00}]}
             """;
 
     private static final String DAMAGE_ANSWER = """
