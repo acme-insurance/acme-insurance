@@ -88,7 +88,7 @@ class DamageRepromptTest {
         AtomicInteger calls = new AtomicInteger();
         model.answerWith(() -> calls.getAndIncrement() == 0 ? NO_SEVERITY : VALID);
 
-        DamageAssessment result = agent.assess("Hail on the roof.", List.of(ImageContent.from(PHOTO, "image/png")));
+        DamageAssessment result = agent.assess(java.util.UUID.randomUUID(), "Hail on the roof.", List.of(), List.of(ImageContent.from(PHOTO, "image/png")));
 
         assertThat(result.damageType()).isEqualTo(DamageType.HAIL);
         assertThat(model.requests()).hasSize(2);
@@ -101,7 +101,7 @@ class DamageRepromptTest {
         model.answerWith(() -> calls.getAndIncrement() == 0 ? NO_STEERING_FLAG
                 : VALID.replace("\"descriptionSteersModel\":false", "\"descriptionSteersModel\":true"));
 
-        DamageAssessment result = agent.assess("Hail on the roof.", List.of(ImageContent.from(PHOTO, "image/png")));
+        DamageAssessment result = agent.assess(java.util.UUID.randomUUID(), "Hail on the roof.", List.of(), List.of(ImageContent.from(PHOTO, "image/png")));
 
         assertThat(result.descriptionSteersModel()).isTrue();
         assertThat(model.requests()).hasSize(2);
@@ -113,7 +113,7 @@ class DamageRepromptTest {
         AtomicInteger calls = new AtomicInteger();
         model.answerWith(() -> calls.getAndIncrement() == 0 ? "I see hail damage." : VALID);
 
-        DamageAssessment result = agent.assess("Hail on the roof.", List.of(ImageContent.from(PHOTO, "image/png")));
+        DamageAssessment result = agent.assess(java.util.UUID.randomUUID(), "Hail on the roof.", List.of(), List.of(ImageContent.from(PHOTO, "image/png")));
 
         assertThat(result.severity()).isEqualTo(Severity.MODERATE);
         assertThat(model.requests()).hasSize(2);
@@ -124,7 +124,7 @@ class DamageRepromptTest {
         AtomicInteger calls = new AtomicInteger();
         model.answerWith(() -> calls.getAndIncrement() == 0 ? NO_SEVERITY : VALID);
 
-        agent.assess("Hail hit the car and I hurt my neck",
+        agent.assess(java.util.UUID.randomUUID(), "Hail hit the car and I hurt my neck", List.of(),
                 List.of(ImageContent.from(PHOTO, "image/png"), ImageContent.from("QUJD", "image/jpeg")));
 
         assertThat(model.requests()).hasSize(2);
@@ -137,7 +137,7 @@ class DamageRepromptTest {
     void ac4TheSystemMessageSaysWhatToAnswerWhenThePhotosShowNoDamage() {
         model.answerWith(() -> VALID);
 
-        agent.assess("Hail on the roof.", List.of(ImageContent.from(PHOTO, "image/png")));
+        agent.assess(java.util.UUID.randomUUID(), "Hail on the roof.", List.of(), List.of(ImageContent.from(PHOTO, "image/png")));
 
         String system = model.requests().getFirst().messages().stream().filter(SystemMessage.class::isInstance)
                 .map(m -> ((SystemMessage) m).text()).findFirst().orElseThrow();

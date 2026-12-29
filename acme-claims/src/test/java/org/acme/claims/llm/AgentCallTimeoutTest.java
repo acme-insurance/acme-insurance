@@ -159,7 +159,7 @@ class AgentCallTimeoutTest {
 
         Map<String, String> reasons = Map.of("FraudAgent", "\"failed\"",
                 "EstimateAgent", AssessmentSteps.reason(AssessmentSteps.ESTIMATE),
-                "DamageAgent", AssessmentSteps.reason(AssessmentSteps.DAMAGE),
+                "DamageAgent", "\"failed\"",
                 "CustomerViewAgent", "The model call failed or timed out");
         List<AuditEntry> entries = auditLog.entriesOf(claim.toString());
         reasons.forEach((actor, reason) -> {

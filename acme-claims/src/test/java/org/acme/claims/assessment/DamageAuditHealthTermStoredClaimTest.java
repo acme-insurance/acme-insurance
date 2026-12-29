@@ -99,6 +99,8 @@ class DamageAuditHealthTermStoredClaimTest {
                 .filter(entry -> entry.actor().equals("DamageAgent")).findFirst().orElseThrow().details();
         assertThat(mapper.readTree(details).get("input").get("description").asString())
                 .isEqualTo("Hail damaged the roof and I have a sore [redacted]");
+        assertThat(details).doesNotContain("neck");
+        assertThat(model.messages().toString()).doesNotContain("neck");
     }
 
     private static ClaimResponse read(UUID id) {

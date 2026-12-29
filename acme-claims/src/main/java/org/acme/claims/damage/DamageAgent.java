@@ -1,6 +1,7 @@
 package org.acme.claims.damage;
 
 import java.util.List;
+import java.util.UUID;
 
 import dev.langchain4j.data.message.ImageContent;
 import dev.langchain4j.service.SystemMessage;
@@ -22,7 +23,9 @@ public interface DamageAgent {
     /**
      * Assesses the damage shown by the photos.
      *
+     * @param claimId the claim
      * @param description the description of the claim, as written by the customer
+     * @param documentIds the ids of the photos
      * @param photos the photos, sent as image content in the same request
      * @return the assessment mapped from the model answer
      */
@@ -53,5 +56,5 @@ public interface DamageAgent {
     @InputGuardrails(HealthTermGuardrail.class)
     @OutputGuardrails(DamageAnswerGuardrail.class)
     @Timeout
-    DamageAssessment assess(String description, List<ImageContent> photos);
+    DamageAssessment assess(UUID claimId, String description, List<String> documentIds, List<ImageContent> photos);
 }
