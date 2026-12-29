@@ -5,6 +5,7 @@ import io.smallrye.config.SmallRyeConfig;
 import io.smallrye.config.SmallRyeConfigBuilder;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import org.acme.claims.messaging.ConsumerRetryConfig;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -46,8 +47,10 @@ class PaymentsConsumerLimitCheckTest {
         SmallRyeConfig config = new SmallRyeConfigBuilder()
                 .withConverter(Duration.class, 100, new DurationConverter())
                 .withMapping(PaymentWorkflowConfig.class)
+                .withMapping(ConsumerRetryConfig.class)
                 .withDefaultValues(settings)
                 .build();
-        return new PaymentsConsumerLimitCheck(config, config.getConfigMapping(PaymentWorkflowConfig.class));
+        return new PaymentsConsumerLimitCheck(config, config.getConfigMapping(PaymentWorkflowConfig.class),
+                config.getConfigMapping(ConsumerRetryConfig.class));
     }
 }
