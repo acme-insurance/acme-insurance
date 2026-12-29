@@ -1,19 +1,26 @@
 package org.acme.claims.damage;
 
 import java.util.List;
+import java.util.UUID;
 
 import dev.langchain4j.data.message.ImageContent;
 import dev.langchain4j.service.SystemMessage;
 import dev.langchain4j.service.UserMessage;
 import dev.langchain4j.service.guardrail.InputGuardrails;
 import dev.langchain4j.service.guardrail.OutputGuardrails;
+import org.acme.agentcall.AuditSubject;
+import org.acme.agentcall.AuditedAgentCall;
+import org.acme.agentcall.NotAudited;
+import org.acme.guardrail.ValidatedAnswerGuardrail;
 import io.quarkiverse.langchain4j.RegisterAiService;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.faulttolerance.Timeout;
 
 /**
  * AI Service that asks the chat model what damage the photos of a claim show. {@link HealthTermGuardrail} removes
- * health terms from the description before the request leaves the application.
+ * health terms from the description before the request leaves the application. The call is recorded in the audit
+ * log and every failure is raised as an {@code AgentCallException} (ADR 0014). An answer that breaks the constraints of
+ * {@link DamageAssessment} asks the model again once.
  */
 @ApplicationScoped
 @RegisterAiService(chatMemoryProviderSupplier = RegisterAiService.NoChatMemoryProviderSupplier.class)
@@ -22,8 +29,10 @@ public interface DamageAgent {
     /**
      * Assesses the damage shown by the photos.
      *
+     * @param claimId the claim, the subject of the audit entry. It never goes into the prompt.
      * @param description the description of the claim, as written by the customer
-     * @param photos the photos, sent as image content in the same request
+     * @param documentIds the ids of the photos, recorded in the audit entry. They never go into the prompt.
+     * @param photos the photos, sent as image content in the same request, never recorded
      * @return the assessment mapped from the model answer
      */
     @SystemMessage("""
@@ -51,7 +60,9 @@ public interface DamageAgent {
             {description}
             """)
     @InputGuardrails(HealthTermGuardrail.class)
-    @OutputGuardrails(DamageAnswerGuardrail.class)
+    @AuditedAgentCall
+    @OutputGuardrails(ValidatedAnswerGuardrail.class)
     @Timeout
-    DamageAssessment assess(String description, List<ImageContent> photos);
+    DamageAssessment assess(@AuditSubject UUID claimId, String description, List<String> documentIds,
+            @NotAudited List<ImageContent> photos);
 }

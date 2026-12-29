@@ -81,7 +81,7 @@ class DamageAgentHealthTest {
 
     @Test
     void ac1TheRequestHoldsRedactedAndNoHealthTerm() {
-        agent.assess("Hail hit the car and I hurt my neck", List.of(ImageContent.from(PHOTO, "image/png")));
+        agent.assess(java.util.UUID.randomUUID(), "Hail hit the car and I hurt my neck", List.of(), List.of(ImageContent.from(PHOTO, "image/png")));
 
         assertThat(model.requests()).hasSize(1);
         String prompt = model.requests().getFirst().messages().toString();
@@ -90,14 +90,14 @@ class DamageAgentHealthTest {
 
     @Test
     void ac1ThePhotosStillReachTheModel() {
-        agent.assess("I hurt my neck", List.of(ImageContent.from(PHOTO, "image/png")));
+        agent.assess(java.util.UUID.randomUUID(), "I hurt my neck", List.of(), List.of(ImageContent.from(PHOTO, "image/png")));
 
         assertThat(model.requests().getFirst().messages().toString()).contains(PHOTO);
     }
 
     @Test
     void ac2ADescriptionWithoutHealthTermIsSentUnchanged() {
-        agent.assess("Hail damaged the roof and the hood.", List.of(ImageContent.from(PHOTO, "image/png")));
+        agent.assess(java.util.UUID.randomUUID(), "Hail damaged the roof and the hood.", List.of(), List.of(ImageContent.from(PHOTO, "image/png")));
 
         String prompt = model.requests().getFirst().messages().stream()
                 .filter(dev.langchain4j.data.message.UserMessage.class::isInstance).toList().toString();

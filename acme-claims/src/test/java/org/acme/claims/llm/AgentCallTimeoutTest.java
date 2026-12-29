@@ -18,7 +18,6 @@ import jakarta.inject.Inject;
 import org.acme.api.claims.IncidentType;
 import org.acme.audit.AuditEntry;
 import org.acme.audit.AuditLog;
-import org.acme.claims.AssessmentSteps;
 import org.acme.agentcall.AgentCallException;
 import org.acme.claims.customerview.CustomerViewer;
 import org.acme.claims.damage.DamageAssessmentException;
@@ -28,7 +27,6 @@ import org.acme.claims.estimate.EstimateExtractionException;
 import org.acme.claims.estimate.EstimateExtractor;
 import org.acme.claims.fraud.FraudCase;
 import org.acme.claims.fraud.FraudAgent;
-import org.acme.agentcall.AgentCallException;
 import org.acme.claims.policy.Policy;
 import org.acme.claims.policy.PolicyService;
 import org.junit.jupiter.api.AfterEach;
@@ -159,7 +157,7 @@ class AgentCallTimeoutTest {
 
         Map<String, String> reasons = Map.of("FraudAgent", "\"failed\"",
                 "EstimateAgent", "\"failed\"",
-                "DamageAgent", AssessmentSteps.reason(AssessmentSteps.DAMAGE),
+                "DamageAgent", "\"failed\"",
                 "CustomerViewAgent", "The model call failed or timed out");
         List<AuditEntry> entries = auditLog.entriesOf(claim.toString());
         reasons.forEach((actor, reason) -> {

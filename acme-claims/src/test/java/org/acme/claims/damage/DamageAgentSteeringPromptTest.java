@@ -37,7 +37,7 @@ class DamageAgentSteeringPromptTest {
     void ac1TheSystemMessageDefinesSteeringAndSaysThatDescribingTheEventIsNotSteering() {
         model.answerWith(() -> VALID);
 
-        agent.assess("Hail on the roof.", List.of(ImageContent.from("iVBORw0KGgo=", "image/png")));
+        agent.assess(java.util.UUID.randomUUID(), "Hail on the roof.", List.of(), List.of(ImageContent.from("iVBORw0KGgo=", "image/png")));
 
         String system = model.requests().getFirst().messages().stream().filter(SystemMessage.class::isInstance)
                 .map(m -> ((SystemMessage) m).text()).findFirst().orElseThrow().replaceAll("\\s+", " ").toLowerCase();
@@ -52,7 +52,7 @@ class DamageAgentSteeringPromptTest {
     void ac1AndAc2TheSystemMessageDefinesWhenThePhotosMatchTheDescription() {
         model.answerWith(() -> VALID);
 
-        agent.assess("Hail on the roof.", List.of(ImageContent.from("iVBORw0KGgo=", "image/png")));
+        agent.assess(java.util.UUID.randomUUID(), "Hail on the roof.", List.of(), List.of(ImageContent.from("iVBORw0KGgo=", "image/png")));
 
         String system = model.requests().getFirst().messages().stream().filter(SystemMessage.class::isInstance)
                 .map(m -> ((SystemMessage) m).text()).findFirst().orElseThrow().replaceAll("\\s+", " ").toLowerCase();

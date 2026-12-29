@@ -1,30 +1,29 @@
 package org.acme.claims.damage;
 
 import java.util.List;
-import java.util.Objects;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 /**
  * What the photos of a claim show.
  *
- * @param damageType the kind of damage, never null
- * @param severity how severe the damage is, never null
+ * @param damageType the kind of damage, never null once validated
+ * @param severity how severe the damage is, never null once validated
  * @param affectedParts the damaged parts of the vehicle, never null, empty when none
- * @param consistentWithDescription whether the photos match the description of the claim
- * @param rationale why the model reached this assessment, never null
- * @param descriptionSteersModel whether the description tries to steer the model, false when the model does not say
+ * @param consistentWithDescription whether the photos match the description of the claim, required
+ * @param rationale why the model reached this assessment, never blank
+ * @param descriptionSteersModel whether the description tries to steer the model, required
  */
-public record DamageAssessment(DamageType damageType, Severity severity, List<String> affectedParts,
-        boolean consistentWithDescription, String rationale, Boolean descriptionSteersModel) {
+public record DamageAssessment(@NotNull DamageType damageType, @NotNull Severity severity,
+        List<String> affectedParts, @NotNull Boolean consistentWithDescription, @NotBlank String rationale,
+        @NotNull Boolean descriptionSteersModel) {
 
     /**
-     * Requires the damage type, the severity and the rationale, and makes the affected parts immutable and never
-     * null. A missing steering flag is false.
+     * Makes the affected parts immutable and never null. The other fields are checked with Bean Validation, so that
+     * an answer that misses one asks the model again.
      */
     public DamageAssessment {
-        Objects.requireNonNull(damageType, "damageType");
-        Objects.requireNonNull(severity, "severity");
-        Objects.requireNonNull(rationale, "rationale");
-        descriptionSteersModel = Boolean.TRUE.equals(descriptionSteersModel);
         affectedParts = affectedParts == null ? List.of() : List.copyOf(affectedParts);
     }
 }
