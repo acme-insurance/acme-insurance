@@ -2,9 +2,7 @@ package org.acme.agentcall;
 
 import java.util.concurrent.Semaphore;
 
-import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
 
 /**
  * Limits the agent calls that run at the same time in one instance (ADR 0014). A call waits for a slot before its
@@ -24,20 +22,21 @@ public class AgentCallLimiter {
      */
     public AgentCallLimiter(AgentCallConfig config) {
         int max = config.maxParallelCalls();
-        if (max < 1) {
-            throw new IllegalStateException("acme.agents.max-parallel-calls (" + max + ") must be at least 1");
-        }
+        check(max);
         this.limit = max;
         this.slots = new Semaphore(max, true);
     }
 
     /**
-     * Makes the application create the limiter at startup, so a wrong limit fails the startup.
+     * Fails when the limit is lower than 1.
      *
-     * @param event the startup event
+     * @param max the configured limit
+     * @throws IllegalStateException when the limit is lower than 1
      */
-    void onStart(@Observes StartupEvent event) {
-        // The observer makes the container create the bean, which checks the limit.
+    static void check(int max) {
+        if (max < 1) {
+            throw new IllegalStateException("acme.agents.max-parallel-calls (" + max + ") must be at least 1");
+        }
     }
 
     /**
