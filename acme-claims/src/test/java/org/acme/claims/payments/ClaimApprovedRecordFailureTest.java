@@ -28,6 +28,9 @@ class ClaimApprovedRecordFailureTest {
     @Inject
     PaymentService payments;
 
+    @Inject
+    FailOnceClaimPaymentRecorder recorder;
+
     private static String acceptedByTheBank(UUID claimId) {
         return ClaimApprovedMessages.marie(claimId).replace("CAR-2024-0042", "CAR-2024-0043");
     }
@@ -68,5 +71,18 @@ class ClaimApprovedRecordFailureTest {
         assertThat(status).isEqualTo(202);
         await().atMost(Duration.ofSeconds(30)).untilAsserted(
                 () -> assertThat(ClaimPaymentWorkflowTest.statusOf(claimId)).isEqualTo(ClaimStatus.PAID));
+    }
+
+    @Test
+    void ac1AnAnswerThatFailsToRecordOnBothRunsSendsTheMessageToTheDeadLetterTopic() {
+        UUID claimId = ClaimPaymentWorkflowTest.approvedClaim();
+        recorder.failTimes(claimId, 2);
+
+        ClaimApprovedMessages.publish(claimId, acceptedByTheBank(claimId), UUID.randomUUID().toString());
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(
+                () -> assertThat(KafkaTopic.recordsWithKey(DEAD_LETTER_TOPIC, claimId.toString())).hasSize(1));
+        assertThat(ClaimPaymentWorkflowTest.statusOf(claimId)).isEqualTo(ClaimStatus.APPROVED);
+        assertThat(payments.paymentsOf(claimId)).hasSize(1);
     }
 }

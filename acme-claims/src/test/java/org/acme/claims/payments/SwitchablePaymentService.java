@@ -122,8 +122,12 @@ public class SwitchablePaymentService implements PaymentService {
             case NORMAL -> delegate.pay(outboxId, claimId, policyNumber, amount, currency);
             case FAIL, FAIL_WITH_LOOKUP -> throw new IllegalStateException("Payments cannot process the payment");
             case RACED -> {
-                delegate.pay(outboxId, claimId, policyNumber, amount, currency);
-                throw new IllegalStateException("Unique constraint violated by a concurrent delivery");
+                boolean paid = delegate.pay(outboxId, claimId, policyNumber, amount, currency);
+                // Only the delivery that lost the race fails. The run that follows finds the payment and returns.
+                if (attemptsFor(claimId) == 1) {
+                    throw new IllegalStateException("Unique constraint violated by a concurrent delivery");
+                }
+                yield paid;
             }
             case HOLD -> hold(outboxId, claimId, policyNumber, amount, currency);
         };
