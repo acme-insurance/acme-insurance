@@ -1,6 +1,5 @@
 package org.acme.e2e;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import java.time.Duration;
@@ -38,6 +37,6 @@ class NoTraceReceiverTest {
         marie.approve();
 
         await().atMost(Duration.ofMinutes(2)).pollInterval(Duration.ofSeconds(1)).ignoreExceptions()
-                .untilAsserted(() -> assertThat(marie.outcomeSizes()).containsExactly(1, 1, 1));
+                .untilAsserted(() -> marie.assertOnceForTheApprovedAmount());
     }
 }

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -15,6 +16,9 @@ import java.util.UUID;
 
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
+import org.acme.api.claims.PaymentResponse;
+import org.acme.api.crm.InteractionResponse;
+import org.acme.api.pricing.LossResponse;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -70,6 +74,29 @@ final class MarieClaimDriver {
         return List.of(count(CLAIMS + "/claims/" + claimId + "/payments"),
                 count(PRICING + "/claims/" + claimId + "/losses"),
                 count(CRM + "/claims/" + claimId + "/interactions"));
+    }
+
+    /**
+     * Checks that the claim has one payment, one loss and one interaction, and that the payment and the loss are for
+     * the approved amount.
+     */
+    void assertOnceForTheApprovedAmount() throws Exception {
+        List<PaymentResponse> payments = list(CLAIMS + "/claims/" + claimId + "/payments", new TypeReference<>() { });
+        assertThat(payments).hasSize(1);
+        assertThat(payments.getFirst().amount()).isEqualByComparingTo(new BigDecimal("4800.00"));
+        assertThat(payments.getFirst().currency()).isEqualTo("EUR");
+        List<LossResponse> losses = list(PRICING + "/claims/" + claimId + "/losses", new TypeReference<>() { });
+        assertThat(losses).hasSize(1);
+        assertThat(losses.getFirst().amount()).isEqualByComparingTo(new BigDecimal("4800.00"));
+        List<InteractionResponse> interactions = list(CRM + "/claims/" + claimId + "/interactions",
+                new TypeReference<>() { });
+        assertThat(interactions).hasSize(1);
+    }
+
+    private <T> List<T> list(String url, TypeReference<List<T>> type) throws Exception {
+        HttpResponse<String> response = get(url);
+        assertThat(response.statusCode()).isEqualTo(200);
+        return mapper.readValue(response.body(), type);
     }
 
     /**
