@@ -15,6 +15,9 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.context.Scope;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
@@ -35,6 +38,8 @@ class AuditedAgentCallTest {
     PromptVersions promptVersions;
     @Inject
     ObjectMapper mapper;
+    @Inject
+    Tracer tracer;
 
     @BeforeEach
     void setUp() {
@@ -152,5 +157,20 @@ class AuditedAgentCallTest {
         JsonNode input = onlyEntry(subject).get("input");
         assertThat(input.get("text").asString()).isEqualTo("hello");
         assertThat(input.get("note").asString()).isEqualTo("a note");
+    }
+
+    @Test
+    void ac1RecordsTheIdOfTheTraceOfTheCall() throws Exception {
+        String subject = UUID.randomUUID().toString();
+        Span span = tracer.spanBuilder("test-call").startSpan();
+        try (Scope ignored = span.makeCurrent()) {
+            agent.repeat(subject, "hello");
+        } finally {
+            span.end();
+        }
+
+        JsonNode details = onlyEntry(subject);
+        assertThat(span.getSpanContext().isValid()).isTrue();
+        assertThat(details.get("traceId").asString()).isEqualTo(span.getSpanContext().getTraceId());
     }
 }
