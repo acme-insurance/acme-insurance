@@ -22,6 +22,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 
 /**
@@ -32,18 +33,40 @@ import java.util.function.Function;
 @RunOnVirtualThread
 public class ProxyResource {
 
-    private final Map<Upstream, UpstreamClient> clients = new EnumMap<>(Upstream.class);
+    private final ConsoleConfig config;
+    private final Map<Upstream, AtomicReference<UpstreamClient>> clients = new EnumMap<>(Upstream.class);
 
     public ProxyResource(ConsoleConfig config) {
+        this.config = config;
         for (Upstream upstream : Upstream.values()) {
-            clients.put(upstream, QuarkusRestClientBuilder.newBuilder()
-                    .baseUri(upstream.baseUrl(config))
-                    .connectTimeout(config.timeout().toMillis(), TimeUnit.MILLISECONDS)
-                    .readTimeout(config.timeout().toMillis(), TimeUnit.MILLISECONDS)
-                    // A kept-alive connection stays tied to the address it was opened with, so a restarted application
-                    // at a new address would never be reached while the page keeps calling.
-                    .property(QuarkusRestClientProperties.KEEP_ALIVE_ENABLED, false)
-                    .build(UpstreamClient.class));
+            clients.put(upstream, new AtomicReference<>(newClient(upstream)));
+        }
+    }
+
+    private UpstreamClient newClient(Upstream upstream) {
+        return QuarkusRestClientBuilder.newBuilder()
+                .baseUri(upstream.baseUrl(config))
+                .connectTimeout(config.timeout().toMillis(), TimeUnit.MILLISECONDS)
+                .readTimeout(config.timeout().toMillis(), TimeUnit.MILLISECONDS)
+                // A kept-alive connection stays tied to the address it was opened with.
+                .property(QuarkusRestClientProperties.KEEP_ALIVE_ENABLED, false)
+                .build(UpstreamClient.class);
+    }
+
+    /**
+     * The HTTP client keeps the address of a host name for up to five minutes while calls continue, so a restarted
+     * application at a new address would not be reached. After a call got no answer, a new client replaces the one that
+     * failed and resolves the host name again. The call that failed is not sent again.
+     */
+    private void replace(Upstream upstream, UpstreamClient failed) {
+        AtomicReference<UpstreamClient> current = clients.get(upstream);
+        if (current.compareAndSet(failed, newClient(upstream))) {
+            try {
+                ((AutoCloseable) failed).close();
+            } catch (Exception e) {
+                Log.debugf("Could not close the client of the %s application: %s", upstream.applicationName(),
+                        e.getClass().getSimpleName());
+            }
         }
     }
 
@@ -71,13 +94,15 @@ public class ProxyResource {
 
     private Response forward(String app, Function<UpstreamClient, Response> call) {
         Upstream upstream = Upstream.of(app);
+        UpstreamClient client = clients.get(upstream).get();
         try {
-            return copy(call.apply(clients.get(upstream)));
+            return copy(call.apply(client));
         } catch (WebApplicationException e) {
             // The client raises an exception for a 4xx or 5xx answer: that answer is still the one to return.
             return copy(e.getResponse());
         } catch (ProcessingException e) {
             Log.warnf("The %s application did not answer: %s", app, e.getClass().getSimpleName());
+            replace(upstream, client);
             return Response.status(Response.Status.BAD_GATEWAY)
                     .entity(new ProxyError(upstream.applicationName(),
                             "The " + upstream.applicationName() + " application did not answer"))
