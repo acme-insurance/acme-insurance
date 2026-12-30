@@ -61,7 +61,7 @@ public class FakeActivePolicies implements ActivePolicies {
         LocalDate today = LocalDate.now(clock);
         return policies.stream()
                 .filter(policy -> policy.customerId().equals(customerId))
-                .map(SamplePolicy::startDate)
+                .map(policy -> policy.customerSince() != null ? policy.customerSince() : policy.startDate())
                 .min(Comparator.naturalOrder())
                 .map(start -> OptionalInt.of((int) ChronoUnit.YEARS.between(start, today)))
                 .orElseGet(OptionalInt::empty);
@@ -87,8 +87,10 @@ public class FakeActivePolicies implements ActivePolicies {
      * @param options the options of the policy
      * @param startDate first day of the policy
      * @param endDate last day of the policy
+     * @param customerSince the date the customer joined, as in the Policy database; may be absent, then the
+     *                      start date of the policy stands in for it
      */
     record SamplePolicy(String number, String customerId, ProductType productType, List<PolicyOption> options,
-                        LocalDate startDate, LocalDate endDate) {
+                        LocalDate startDate, LocalDate endDate, LocalDate customerSince) {
     }
 }

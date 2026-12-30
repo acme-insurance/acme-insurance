@@ -52,13 +52,19 @@ class FakeActivePoliciesTest {
     }
 
     @Test
-    void yearsAsCustomerCountsFromTheEarliestStartDate() {
-        var policies = new FakeActivePolicies(() -> "sample/policies.json", mapper, fixed("2026-12-15"));
-        assertThat(policies.yearsAsCustomer("C-1001")).hasValue(10);
+    void ac1_yearsAsCustomerCountsFromTheCustomerSinceDate() {
+        var policies = new FakeActivePolicies(SAMPLE, mapper, fixed("2026-12-30"));
+        assertThat(policies.yearsAsCustomer("C-1001")).hasValue(12);
     }
 
     @Test
-    void yearsAsCustomerIsEmptyForAnUnknownCustomer() {
+    void ac2_yearsAsCustomerDoesNotCountTheYearBeforeTheAnniversary() {
+        var policies = new FakeActivePolicies(SAMPLE, mapper, fixed("2026-02-28"));
+        assertThat(policies.yearsAsCustomer("C-1001")).hasValue(11);
+    }
+
+    @Test
+    void ac4_yearsAsCustomerIsEmptyForAnUnknownCustomer() {
         var policies = new FakeActivePolicies(() -> "sample/policies.json", mapper, fixed("2026-12-15"));
         assertThat(policies.yearsAsCustomer("C-UNKNOWN")).isEmpty();
     }

@@ -21,7 +21,7 @@ class PolicyFactsTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Set<String> ALLOWED_KEYS =
-            Set.of("number", "customerId", "productType", "options", "startDate", "endDate");
+            Set.of("number", "customerId", "productType", "options", "startDate", "endDate", "customerSince");
 
     @Inject
     ActivePolicies policies;

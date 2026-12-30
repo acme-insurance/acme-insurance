@@ -5,11 +5,16 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.acme.api.claims.IncidentType;
 import org.acme.crm.policy.ActivePolicies;
+import org.acme.crm.policy.FakeActivePolicies;
 import org.acme.crm.policy.PolicyFacts;
 import org.acme.crm.policy.ProductType;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -30,6 +35,9 @@ class HailOfferCreatorTest {
 
     @Inject
     HailOfferEligibility eligibility;
+
+    @Inject
+    ObjectMapper mapper;
 
     @Test
     void ac1_missingYearsAsCustomerStoresNoOfferAndSkipsTheAgent() {
@@ -65,6 +73,21 @@ class HailOfferCreatorTest {
         assertThat(stored).isTrue();
         assertThat(agent.facts).containsExactly(new OfferFacts(ProductType.CAR, 3, 5));
         assertThat(offersOf(claimId)).hasSize(1);
+    }
+
+    @Test
+    void ac3_marieGetsTheYearsSinceHerCustomerSinceDateInTheFacts() {
+        RecordingAgent agent = new RecordingAgent();
+        UUID claimId = UUID.randomUUID();
+        Clock clock = Clock.fixed(Instant.parse("2026-12-30T10:00:00Z"), ZoneOffset.UTC);
+        ActivePolicies policies = new FakeActivePolicies(() -> "sample/policies.json", mapper, clock);
+        HailOfferCreator creator = new HailOfferCreator(policies, eligibility, agent);
+
+        boolean stored = creator.proposeIfEligible("C-1001", claimId, "CAR-2024-0042", IncidentType.HAIL);
+
+        assertThat(stored).isTrue();
+        assertThat(agent.facts).hasSize(1);
+        assertThat(agent.facts.getFirst().yearsAsCustomer()).isEqualTo(12);
     }
 
     @Test
