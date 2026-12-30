@@ -33,7 +33,8 @@ public interface ActivePolicies {
     OptionalInt monthsBeforeRenewal(String policyNumber);
 
     /**
-     * Counts the whole years from the earliest start date of the customer's policies to today.
+     * Counts the whole years from the customer since date to today. The date is the one of the Policy
+     * database, which can be older than any policy still listed.
      *
      * @param customerId the customer id
      * @return the number of whole years, empty when the customer is unknown
