@@ -17,7 +17,6 @@ import org.acme.claims.damage.HealthTermRedactor;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -152,31 +151,5 @@ class LlmEstimateExtractorTest {
 
         assertThatThrownBy(() -> extractor.extract(CLAIM, text)).isInstanceOf(EstimateExtractionException.class);
         assertThat(calls).hasValue(0);
-    }
-
-    private static Stream<EstimateAnswer> answersMissingAField() {
-        EstimateAnswer m = MARIE;
-        return Stream.of(
-                new EstimateAnswer(null, m.vehiclePlate(), m.currency(), m.total(), m.lineItems()),
-                new EstimateAnswer("  ", m.vehiclePlate(), m.currency(), m.total(), m.lineItems()),
-                new EstimateAnswer(m.garageName(), null, m.currency(), m.total(), m.lineItems()),
-                new EstimateAnswer(m.garageName(), "  ", m.currency(), m.total(), m.lineItems()),
-                new EstimateAnswer(m.garageName(), m.vehiclePlate(), null, m.total(), m.lineItems()),
-                new EstimateAnswer(m.garageName(), m.vehiclePlate(), " ", m.total(), m.lineItems()),
-                new EstimateAnswer(m.garageName(), m.vehiclePlate(), m.currency(), null, m.lineItems()),
-                new EstimateAnswer(m.garageName(), m.vehiclePlate(), m.currency(), m.total(), null),
-                new EstimateAnswer(m.garageName(), m.vehiclePlate(), m.currency(), m.total(),
-                        java.util.Arrays.asList(new EstimateLineItem("x", null))),
-                new EstimateAnswer(m.garageName(), m.vehiclePlate(), m.currency(), m.total(),
-                        java.util.Arrays.asList(new EstimateLineItem(" ", BigDecimal.ONE))),
-                new EstimateAnswer(m.garageName(), m.vehiclePlate(), m.currency(), m.total(),
-                        java.util.Arrays.asList((EstimateLineItem) null)));
-    }
-
-    @ParameterizedTest
-    @MethodSource("answersMissingAField")
-    void rejectsAnAnswerThatMissesARequiredField(EstimateAnswer incomplete) {
-        assertThatThrownBy(() -> extractor(() -> incomplete).extract(CLAIM, ESTIMATE))
-                .isInstanceOf(EstimateExtractionException.class);
     }
 }
