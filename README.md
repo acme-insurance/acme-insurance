@@ -113,6 +113,8 @@ export OPENAI_API_KEY=...
 
   Claims, Pricing and CRM listen on ports 8080, 8085 and 8090. Each has its own PostgreSQL database and keeps its data across restarts.
 
+  The stack also runs `grafana/otel-lgtm`, which receives the traces of the three applications (ADR 0016). Open Grafana on http://localhost:3000 (admin/admin) and look in Explore, with the Tempo data source. The applications work without this container.
+
   The same PostgreSQL also holds `acme_policy`, the database of the legacy Policy admin (customers, policies, coverages). `policy-db/` has its schema and seed, run once on an empty volume. PostgreSQL runs with `wal_level=logical` for Debezium (ADR 0013).
 
 ## Models per agent
