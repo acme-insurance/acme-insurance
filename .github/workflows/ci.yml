@@ -20,7 +20,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
+  # Compiles and installs every module without tests (about 35 s locally), so a compile error fails before any test
+  # runner starts. The test jobs reuse the installed acme artifacts instead of building them again.
+  compile:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -29,20 +31,70 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      # Maven 3.9.x is preinstalled on ubuntu-latest; Docker is available for Dev Services.
-      # -T 4 builds modules that do not depend on each other in parallel; tests listen on a random HTTP port.
-      - run: mvn -B -T 4 clean verify
+      # Maven 3.9.x is preinstalled on ubuntu-latest.
+      - run: mvn -B -T 4 install -DskipTests
+      - uses: actions/upload-artifact@v4
+        with:
+          name: acme-artifacts
+          path: ~/.m2/repository/org/acme
+          retention-days: 1
+
+  # Claims is split by package: one job for all of Claims took about 8 min, the longest shard takes about 4.5 min
+  # (measured on 4 cores, December 30). A new test lands in a shard by its package; claims-other takes the rest.
+  # A -Dtest pattern also selects *IT classes for surefire, so the payments shard excludes them: failsafe runs them.
+  test:
+    needs: compile
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: claims-payments
+            args: -pl acme-claims -Dtest='org/acme/claims/payments/**,!**/*IT'
+          - shard: claims-assessment
+            args: -pl acme-claims -Dtest='org/acme/claims/assessment/**' -DskipITs
+          - shard: claims-other
+            args: -pl acme-claims -Dtest='!org/acme/claims/payments/**,!org/acme/claims/assessment/**' -DskipITs
+          - shard: others
+            args: -T 4 -pl acme-api,acme-middleware,acme-pricing,acme-crm,acme-console
+    name: test (${{ matrix.shard }})
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - uses: actions/download-artifact@v4
+        with:
+          name: acme-artifacts
+          path: ~/.m2/repository/org/acme
+      # Docker is available for Dev Services; tests listen on a random HTTP port.
+      - run: mvn -B verify -Dsurefire.failIfNoSpecifiedTests=false ${{ matrix.args }}
       - name: Slowest test classes
         if: always()
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
           {
-            echo '### Slowest test classes'
+            echo "### Slowest test classes ($SHARD)"
             echo
             echo '| Seconds | Class |'
             echo '| ---: | --- |'
-            for f in */target/surefire-reports/TEST-*.xml; do
+            for f in */target/surefire-reports/TEST-*.xml */target/failsafe-reports/TEST-*.xml; do
               [ -f "$f" ] || continue
               time=$(grep -o '<testsuite [^>]*' "$f" | grep -o ' time="[0-9.,]*"' | head -1 | tr -dc '0-9.')
               echo "$time $(basename "$f" .xml | sed 's/^TEST-//')"
             done | sort -rn | head -10 | awk '{ printf "| %s | %s |\n", $1, $2 }'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # The required check of the main ruleset and the merge queue. It keeps the name of the former single job, so the
+  # ruleset needs no change, and it fails when the compile job or any test shard did not succeed.
+  build:
+    needs: [compile, test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "compile: ${{ needs.compile.result }}, test: ${{ needs.test.result }}"
+          test "${{ needs.compile.result }}" = success && test "${{ needs.test.result }}" = success
