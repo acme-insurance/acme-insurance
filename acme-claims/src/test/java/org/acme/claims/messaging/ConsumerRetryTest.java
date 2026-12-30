@@ -1,6 +1,8 @@
 package org.acme.claims.messaging;
 
 import jakarta.persistence.PersistenceException;
+import org.hibernate.exception.ConstraintViolationException;
+import org.hibernate.exception.DataException;
 import org.junit.jupiter.api.Test;
 
 import java.sql.SQLException;
@@ -56,6 +58,58 @@ class ConsumerRetryTest {
         })).isInstanceOf(PersistenceException.class);
 
         assertThat(calls).hasValue(3);
+    }
+
+    @Test
+    void aConstraintViolationIsThrownAtTheFirstAttempt() {
+        AtomicInteger calls = new AtomicInteger();
+
+        assertThatThrownBy(() -> retry.run(() -> {
+            calls.incrementAndGet();
+            throw new PersistenceException("could not execute statement", new ConstraintViolationException(
+                    "duplicate key", new SQLException("duplicate key value", "23505"), "uk_claim"));
+        })).isInstanceOf(PersistenceException.class);
+
+        assertThat(calls).hasValue(1);
+    }
+
+    @Test
+    void dataThatIsTooLongIsThrownAtTheFirstAttempt() {
+        AtomicInteger calls = new AtomicInteger();
+
+        assertThatThrownBy(() -> retry.run(() -> {
+            calls.incrementAndGet();
+            throw new PersistenceException("could not execute statement", new DataException(
+                    "value too long", new SQLException("value too long for type", "22001")));
+        })).isInstanceOf(PersistenceException.class);
+
+        assertThat(calls).hasValue(1);
+    }
+
+    @Test
+    void anIntegrityErrorKnownOnlyByItsSqlStateIsThrownAtTheFirstAttempt() {
+        AtomicInteger calls = new AtomicInteger();
+
+        assertThatThrownBy(() -> retry.run(() -> {
+            calls.incrementAndGet();
+            throw new IllegalStateException("wrapped", new SQLException("not null violation", "23502"));
+        })).isInstanceOf(IllegalStateException.class);
+
+        assertThat(calls).hasValue(1);
+    }
+
+    @Test
+    void aLostConnectionIsTriedAgain() {
+        AtomicInteger calls = new AtomicInteger();
+
+        retry.run(() -> {
+            if (calls.incrementAndGet() == 1) {
+                throw new PersistenceException("could not execute statement",
+                        new SQLException("connection lost", "08006"));
+            }
+        });
+
+        assertThat(calls).hasValue(2);
     }
 
     @Test
