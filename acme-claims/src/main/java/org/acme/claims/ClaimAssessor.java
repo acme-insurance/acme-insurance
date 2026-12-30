@@ -9,6 +9,7 @@ import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.CoverageStep;
 import org.acme.api.claims.IncidentType;
 import org.acme.api.claims.ProposalResponse;
+import org.acme.agentcall.ModelErrors;
 import org.acme.agentusage.AgentUsageReport;
 import org.acme.audit.AuditLog;
 import org.acme.claims.coverage.CoverageChecker;
@@ -401,7 +402,7 @@ public class ClaimAssessor {
             LOG.warnf("Claim %s token usage could not be read before step %s: %s (root cause %s)", claimId, step,
                     e.getClass().getName(), rootCause(e).getClass().getName());
             throw new StepFailure(step, AssessmentSteps.TOKEN_USAGE_UNREADABLE_REASON,
-                    AssessmentRetry.isTransient(e));
+                    ModelErrors.isTransient(e));
         }
         if (spent >= budget.tokenBudget()) {
             throw new StepFailure(step, AssessmentSteps.TOKEN_BUDGET_REASON);
@@ -431,7 +432,7 @@ public class ClaimAssessor {
         } catch (RuntimeException e) {
             LOG.warnf("Step %s failed: %s (root cause %s)", step, e.getClass().getName(),
                     rootCause(e).getClass().getName());
-            throw new StepFailure(step, AssessmentSteps.reason(step), AssessmentRetry.isTransient(e));
+            throw new StepFailure(step, AssessmentSteps.reason(step), ModelErrors.isTransient(e));
         }
     }
 }
