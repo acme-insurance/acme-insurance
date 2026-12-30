@@ -16,6 +16,8 @@ import org.acme.promptversion.PromptVersions;
 import org.acme.tokenusage.TokenUsageDetails;
 import org.acme.tokenusage.TokenUsageScope;
 
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
 import jakarta.annotation.Priority;
 import jakarta.interceptor.AroundInvoke;
 import jakarta.interceptor.Interceptor;
@@ -123,11 +125,19 @@ public class AuditedAgentCallInterceptor {
             String model = tokens.requestedModel() != null ? tokens.requestedModel() : modelOf(method);
             long durationMs = Duration.ofNanos(System.nanoTime() - startNanos).toMillis();
             String details = mapper.writeValueAsString(new Details(model, tokens.servedModel(),
-                    promptVersions.of(agent), input, output, durationMs, tokens.usage(), null));
+                    promptVersions.of(agent), input, output, durationMs, tokens.usage(), currentTraceId()));
             auditLog.record(subject, agent.getSimpleName(), ACTION, details);
         } catch (RuntimeException e) {
             throw new AgentCallException(NOT_RECORDED);
         }
+    }
+
+    /**
+     * The id of the current trace, or null outside any trace.
+     */
+    private static String currentTraceId() {
+        SpanContext context = Span.current().getSpanContext();
+        return context.isValid() ? context.getTraceId() : null;
     }
 
     /**
