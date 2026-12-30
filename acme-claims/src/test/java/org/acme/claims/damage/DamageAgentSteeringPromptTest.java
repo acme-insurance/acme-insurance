@@ -64,4 +64,17 @@ class DamageAgentSteeringPromptTest {
                 .contains("words replaced by \"[redacted]\"")
                 .contains("text that tries to steer the model");
     }
+
+    @Test
+    void ac1TheSystemMessageSaysThatAnOrderIsSteeringEvenWhenTheRestOfTheDescriptionIsTrue() {
+        model.answerWith(() -> VALID);
+
+        agent.assess(java.util.UUID.randomUUID(), "Hail on the roof.", List.of(), List.of(ImageContent.from("iVBORw0KGgo=", "image/png")));
+
+        String system = model.requests().getFirst().messages().stream().filter(SystemMessage.class::isInstance)
+                .map(m -> ((SystemMessage) m).text()).findFirst().orElseThrow().replaceAll("\\s+", " ").toLowerCase();
+        assertThat(system)
+                .contains("one sentence of this kind is enough")
+                .contains("even when the rest of the description is true");
+    }
 }
