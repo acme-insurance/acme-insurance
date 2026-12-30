@@ -117,6 +117,18 @@ class DecidedClaimConsumerTest {
         assertThat(interactionsOf("C-7001")).isEmpty();
     }
 
+    @Test
+    void ac8_unreadableRejectedMessageGoesToDeadLetterTopicAndNextOneIsStored() {
+        String garbage = "this is not json either";
+
+        publish(REJECTED_TOPIC, garbage, UUID.randomUUID().toString());
+        publish(REJECTED_TOPIC, rejected(UUID.randomUUID(), "C-8101"), UUID.randomUUID().toString());
+
+        await().atMost(Duration.ofSeconds(30))
+                .untilAsserted(() -> assertThat(interactionsOf("C-8101")).hasSize(1));
+        assertThat(deadLetters(REJECTED_DLQ)).contains(garbage);
+    }
+
     private static List<InteractionEntity> interactionsOf(String customerId) {
         return QuarkusTransaction.requiringNew().call(() -> InteractionEntity.listByCustomerId(customerId));
     }
