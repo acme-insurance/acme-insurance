@@ -1,6 +1,8 @@
 package org.acme.agentcall;
 
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
@@ -13,6 +15,8 @@ public class AgentCallLimiter {
 
     private final int limit;
     private final Semaphore slots;
+    private final int lowLimit;
+    private final AtomicInteger lowRunning = new AtomicInteger();
 
     /**
      * Creates the limiter.
@@ -24,6 +28,13 @@ public class AgentCallLimiter {
         int max = config.maxParallelCalls();
         check(max);
         this.limit = max;
+        int low = config.lowPriorityMaxParallelCalls();
+        if (low < 0) {
+            throw new IllegalStateException("acme.agents.low-priority-max-parallel-calls (" + low
+                    + ") must not be negative");
+        }
+        // The default of 2 must not break an application whose limit is lower: low-priority calls never exceed it.
+        this.lowLimit = Math.min(low, max);
         this.slots = new Semaphore(max, true);
     }
 
@@ -71,5 +82,40 @@ public class AgentCallLimiter {
      */
     public int waiting() {
         return slots.getQueueLength();
+    }
+
+    /**
+     * Takes a slot for a low-priority call without waiting.
+     *
+     * @return whether the call got a slot
+     */
+    public boolean tryAcquireLow() {
+        int running;
+        do {
+            running = lowRunning.get();
+            if (running >= lowLimit) {
+                return false;
+            }
+        } while (!lowRunning.compareAndSet(running, running + 1));
+        boolean acquired = false;
+        try {
+            // The timed form honors the queue: a free slot goes to a waiting call first.
+            acquired = slots.tryAcquire(0, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            if (!acquired) {
+                lowRunning.decrementAndGet();
+            }
+        }
+        return acquired;
+    }
+
+    /**
+     * Gives back the slot of a low-priority call.
+     */
+    public void releaseLow() {
+        lowRunning.decrementAndGet();
+        slots.release();
     }
 }

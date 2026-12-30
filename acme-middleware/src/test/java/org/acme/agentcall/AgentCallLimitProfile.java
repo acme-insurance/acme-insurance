@@ -11,6 +11,7 @@ public class AgentCallLimitProfile implements QuarkusTestProfile {
 
     @Override
     public Map<String, String> getConfigOverrides() {
-        return Map.of("acme.agents.max-parallel-calls", "2", "quarkus.fault-tolerance.global.timeout.value", "60");
+        return Map.of("acme.agents.max-parallel-calls", "2", "acme.agents.low-priority-max-parallel-calls", "1",
+                "quarkus.fault-tolerance.global.timeout.value", "60");
     }
 }
