@@ -61,9 +61,9 @@ class ClaimCleanupRaceTest {
         SwitchablePaymentService.release.countDown();
 
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(payments.paymentsOf(claimId)).hasSize(1));
-        await().during(Duration.ofSeconds(2)).atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
-            assertThat(QuarkusTransaction.requiringNew().call(() -> ClaimEntity.count())).isZero();
-            assertThat(KafkaTopic.recordsWithKey(DEAD_LETTER_TOPIC, claimId.toString())).isEmpty();
-        });
+        // The record is acknowledged once the recorder is done with it, dead letter included.
+        ClaimApprovedOffsets.awaitAllAcknowledged();
+        assertThat(QuarkusTransaction.requiringNew().call(() -> ClaimEntity.count())).isZero();
+        assertThat(KafkaTopic.recordsWithKey(DEAD_LETTER_TOPIC, claimId.toString())).isEmpty();
     }
 }

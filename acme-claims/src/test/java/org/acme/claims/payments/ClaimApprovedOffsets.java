@@ -18,7 +18,7 @@ import java.util.Map;
 /**
  * Test helper that tells how far the payments consumer group is behind on the {@code claim-approved} topic.
  */
-final class ClaimApprovedOffsets {
+public final class ClaimApprovedOffsets {
 
     static final String CONSUMER_GROUP = "acme-claims-payments";
 
@@ -59,7 +59,7 @@ final class ClaimApprovedOffsets {
      * afterwards sees the effect of every message published before the call. Use it instead of a fixed wait when a
      * test checks that a duplicate changed nothing.
      */
-    static void awaitAllAcknowledged() {
+    public static void awaitAllAcknowledged() {
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(unacknowledgedMessages()).isZero());
     }
 }
