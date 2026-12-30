@@ -1,7 +1,6 @@
 package org.acme.claims.estimate;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -55,26 +54,12 @@ public class LlmEstimateExtractor implements EstimateExtractor {
     }
 
     private static ExtractedEstimate map(EstimateAnswer answer, String estimateText) {
-        if (answer == null || answer.lineItems() == null) {
-            throw new IllegalArgumentException("The answer or its line items are missing");
-        }
-        List<EstimateLineItem> lineItems = new ArrayList<>();
-        BigDecimal sum = BigDecimal.ZERO;
-        for (EstimateLineItem item : answer.lineItems()) {
-            if (item == null || item.amount() == null) {
-                throw new IllegalArgumentException("A line item or its amount is missing");
-            }
-            text(item.description(), "description");
-            lineItems.add(item);
-            sum = sum.add(item.amount());
-        }
-        if (answer.total() == null) {
-            throw new IllegalArgumentException("total is missing");
-        }
+        BigDecimal sum = answer.lineItems().stream().map(EstimateLineItem::amount).reduce(BigDecimal.ZERO,
+                BigDecimal::add);
         boolean consistent = answer.total().subtract(sum).abs().compareTo(TOLERANCE) <= 0;
-        return new ExtractedEstimate(garageName(text(answer.garageName(), "garageName"), estimateText),
-                text(answer.vehiclePlate(), "vehiclePlate"), lineItems, answer.total(),
-                text(answer.currency(), "currency"), consistent, Boolean.TRUE.equals(answer.textSteersModel()));
+        return new ExtractedEstimate(garageName(answer.garageName(), estimateText), answer.vehiclePlate(),
+                List.copyOf(answer.lineItems()), answer.total(), answer.currency(), consistent,
+                Boolean.TRUE.equals(answer.textSteersModel()));
     }
 
     /**
@@ -86,12 +71,5 @@ public class LlmEstimateExtractor implements EstimateExtractor {
         return estimateText.lines().map(String::strip)
                 .filter(line -> line.toLowerCase(Locale.ROOT).contains(wanted))
                 .findFirst().orElse(answered);
-    }
-
-    private static String text(String value, String field) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(field + " is null or blank");
-        }
-        return value;
     }
 }
