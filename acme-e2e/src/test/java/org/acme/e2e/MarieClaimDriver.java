@@ -1,0 +1,107 @@
+package org.acme.e2e;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.acme.api.claims.ClaimResponse;
+import org.acme.api.claims.ClaimStatus;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * Registers Marie's hail claim on the Compose stack and approves it. Shared by the end-to-end tests that only need the
+ * claim to be approved.
+ */
+final class MarieClaimDriver {
+
+    static final String CLAIMS = "http://localhost:8080";
+    static final String PRICING = "http://localhost:8085";
+    static final String CRM = "http://localhost:8090";
+
+    private final HttpClient http = HttpClient.newHttpClient();
+    private final ObjectMapper mapper = new ObjectMapper();
+    private UUID claimId;
+
+    /**
+     * Waits for the three applications, registers the claim and waits until an adjuster can decide.
+     */
+    void register() throws Exception {
+        for (String base : List.of(CLAIMS, PRICING, CRM)) {
+            await().atMost(Duration.ofMinutes(2)).pollInterval(Duration.ofSeconds(1)).ignoreExceptions()
+                    .untilAsserted(() -> assertThat(get(base + "/q/health/ready").statusCode()).isEqualTo(200));
+        }
+        Map<String, Object> registration = Map.of(
+                "policyNumber", "CAR-2024-0042",
+                "incidentDate", "2026-11-20",
+                "incidentType", "HAIL",
+                "description", "Hail damaged the roof, the hood and the windscreen",
+                "documentIds", List.of("DOC-EST-1001", "DOC-IMG-1001", "DOC-IMG-1002", "DOC-IMG-1003"));
+        HttpResponse<String> created = post(CLAIMS + "/claims", registration);
+        assertThat(created.statusCode()).isEqualTo(201);
+        claimId = mapper.readValue(created.body(), ClaimResponse.class).id();
+        await().atMost(Duration.ofMinutes(2)).pollInterval(Duration.ofSeconds(1)).ignoreExceptions()
+                .untilAsserted(() -> assertThat(status()).isEqualTo(ClaimStatus.AWAITING_ADJUSTER));
+    }
+
+    /**
+     * Approves the claim for 4800.00 EUR.
+     */
+    void approve() throws Exception {
+        Map<String, Object> decision = Map.of("outcome", "APPROVED", "amount", "4800.00", "adjuster", "j.dupont",
+                "rationale", "The repair estimate is fair.");
+        assertThat(post(CLAIMS + "/claims/" + claimId + "/decision", decision).statusCode()).isEqualTo(200);
+    }
+
+    /**
+     * The number of payments in Claims, losses in Pricing and interactions in CRM for the claim.
+     */
+    List<Integer> outcomeSizes() throws Exception {
+        return List.of(count(CLAIMS + "/claims/" + claimId + "/payments"),
+                count(PRICING + "/claims/" + claimId + "/losses"),
+                count(CRM + "/claims/" + claimId + "/interactions"));
+    }
+
+    /**
+     * The trace ids of the audit entries of the claim, without the entries that have none.
+     */
+    List<String> traceIds() throws Exception {
+        HttpResponse<String> response = get(CLAIMS + "/claims/" + claimId + "/audit");
+        assertThat(response.statusCode()).isEqualTo(200);
+        List<JsonNode> entries = mapper.readValue(response.body(), new TypeReference<>() { });
+        return entries.stream().filter(entry -> "agent-call".equals(entry.path("action").asString()))
+                .map(entry -> mapper.readTree(entry.path("details").asString()).path("traceId").asString(""))
+                .filter(id -> !id.isBlank()).distinct().toList();
+    }
+
+    private ClaimStatus status() throws Exception {
+        return mapper.readValue(get(CLAIMS + "/claims/" + claimId).body(), ClaimResponse.class).status();
+    }
+
+    private int count(String url) throws Exception {
+        HttpResponse<String> response = get(url);
+        assertThat(response.statusCode()).isEqualTo(200);
+        return mapper.readTree(response.body()).size();
+    }
+
+    HttpResponse<String> get(String url) throws IOException, InterruptedException {
+        return http.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(30)).build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> post(String url, Object body) throws IOException, InterruptedException {
+        return http.send(HttpRequest.newBuilder(URI.create(url)).header("Content-Type", "application/json")
+                .timeout(Duration.ofSeconds(30)).POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body)))
+                .build(), HttpResponse.BodyHandlers.ofString());
+    }
+}
