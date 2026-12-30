@@ -10,7 +10,12 @@ import org.apache.kafka.common.TopicPartition;
 import org.eclipse.microprofile.config.Config;
 
 import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 /**
  * Remembers which partitions of the Policy topics this instance holds (ADR 0013). After a restart the Kafka group
@@ -28,24 +33,37 @@ public class PolicyPartitionAssignments implements KafkaConsumerRebalanceListene
      */
     public static final String LISTENER_NAME = "policy-partitions";
 
+    private static final List<String> CHANNELS = List.of("policy-customers", "policy-policies", "policy-coverages");
+
+    private final Set<String> topics;
+    private final Map<String, Set<Integer>> held = new ConcurrentHashMap<>();
+    private final Map<String, Integer> sizes = new ConcurrentHashMap<>();
+
     @Inject
     public PolicyPartitionAssignments(Config config) {
-        throw new UnsupportedOperationException();
+        this(topicsOf(config));
+    }
+
+    private static Set<String> topicsOf(Config config) {
+        return CHANNELS.stream()
+                .map(channel -> config.getValue("mp.messaging.incoming." + channel + ".topic", String.class))
+                .collect(Collectors.toCollection(TreeSet::new));
     }
 
     PolicyPartitionAssignments(Set<String> topics) {
-        throw new UnsupportedOperationException();
+        this.topics = new TreeSet<>(topics);
     }
 
     /**
      * Records the partitions of a topic that the consumer holds.
      *
      * @param topic the topic
-     * @param held the partition numbers the consumer holds now
+     * @param partitions the partition numbers the consumer holds now
      * @param topicPartitions the number of partitions of the topic
      */
-    void assigned(String topic, Collection<Integer> held, int topicPartitions) {
-        throw new UnsupportedOperationException();
+    void assigned(String topic, Collection<Integer> partitions, int topicPartitions) {
+        sizes.put(topic, topicPartitions);
+        held.put(topic, Set.copyOf(partitions));
     }
 
     /**
@@ -55,7 +73,8 @@ public class PolicyPartitionAssignments implements KafkaConsumerRebalanceListene
      * @param lost the partition numbers taken away
      */
     void revoked(String topic, Collection<Integer> lost) {
-        throw new UnsupportedOperationException();
+        held.computeIfPresent(topic, (key, current) -> current.stream().filter(p -> !lost.contains(p))
+                .collect(Collectors.toUnmodifiableSet()));
     }
 
     /**
@@ -65,7 +84,8 @@ public class PolicyPartitionAssignments implements KafkaConsumerRebalanceListene
      * @return {@code true} when all its partitions are assigned
      */
     boolean isAssigned(String topic) {
-        throw new UnsupportedOperationException();
+        Set<Integer> current = held.getOrDefault(topic, Set.of());
+        return !current.isEmpty() && current.size() == sizes.getOrDefault(topic, Integer.MAX_VALUE);
     }
 
     /**
@@ -74,21 +94,33 @@ public class PolicyPartitionAssignments implements KafkaConsumerRebalanceListene
      * @return the topic names
      */
     Collection<String> topics() {
-        throw new UnsupportedOperationException();
+        return topics;
     }
 
     @Override
     public void onPartitionsAssigned(Consumer<?, ?> consumer, Collection<TopicPartition> partitions) {
-        throw new UnsupportedOperationException();
+        for (String topic : topics) {
+            Set<Integer> mine = numbers(topic, partitions);
+            if (!mine.isEmpty()) {
+                Set<Integer> all = new java.util.HashSet<>(held.getOrDefault(topic, Set.of()));
+                all.addAll(mine);
+                assigned(topic, all, consumer.partitionsFor(topic).size());
+            }
+        }
     }
 
     @Override
     public void onPartitionsRevoked(Consumer<?, ?> consumer, Collection<TopicPartition> partitions) {
-        throw new UnsupportedOperationException();
+        topics.forEach(topic -> revoked(topic, numbers(topic, partitions)));
     }
 
     @Override
     public void onPartitionsLost(Consumer<?, ?> consumer, Collection<TopicPartition> partitions) {
-        throw new UnsupportedOperationException();
+        onPartitionsRevoked(consumer, partitions);
+    }
+
+    private static Set<Integer> numbers(String topic, Collection<TopicPartition> partitions) {
+        return partitions.stream().filter(p -> p.topic().equals(topic)).map(TopicPartition::partition)
+                .collect(Collectors.toUnmodifiableSet());
     }
 }
