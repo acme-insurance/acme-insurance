@@ -25,7 +25,7 @@ public class SentCorrections {
      * @param claimId the claim id
      * @return how many signals were received
      */
-    long countFor(UUID claimId) {
+    public long countFor(UUID claimId) {
         return claimIds.stream().filter(claimId::equals).count();
     }
 }

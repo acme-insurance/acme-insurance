@@ -12,7 +12,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 import org.acme.api.claims.IncidentType;
@@ -41,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
  * A model slower than {@code acme.llm.call-timeout} ends each of the four agent calls with the agent's own exception.
  */
 @QuarkusTest
-@TestProfile(AgentCallTimeoutTest.OneSecondCall.class)
+@TestProfile(ShortLlmTimeoutProfile.class)
 class AgentCallTimeoutTest {
 
     /**
@@ -55,17 +54,6 @@ class AgentCallTimeoutTest {
 
     private static final FraudCase CASE = new FraudCase(IncidentType.HAIL, LocalDate.of(2026, 11, 20),
             new BigDecimal("5100.00"), 21, true, true, 0, 0, false, false);
-
-    /**
-     * Model timeout 500 ms, call timeout 1 s.
-     */
-    public static class OneSecondCall implements QuarkusTestProfile {
-
-        @Override
-        public Map<String, String> getConfigOverrides() {
-            return Map.of("acme.llm.timeout", "500ms", "acme.llm.call-timeout", "1");
-        }
-    }
 
     @Inject
     StubChatModel model;

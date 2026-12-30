@@ -35,7 +35,7 @@ import static org.awaitility.Awaitility.await;
  * Checks {@code acme.claims.max-parallel-assessments}: the limit is two in this profile.
  */
 @QuarkusTest
-@TestProfile(ParallelLimitProfile.class)
+@TestProfile(RegisteredClaimProfile.class)
 class ParallelAssessmentLimitTest {
 
     @Inject
