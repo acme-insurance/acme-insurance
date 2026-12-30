@@ -115,6 +115,10 @@ export OPENAI_API_KEY=...
 
   The same PostgreSQL also holds `acme_policy`, the database of the legacy Policy admin (customers, policies, coverages). `policy-db/` has its schema and seed, run once on an empty volume. PostgreSQL runs with `wal_level=logical` for Debezium (ADR 0013).
 
+## Models per agent
+
+`acme.llm.model-name` is the model of every agent. To move one agent to another model, set `acme.llm.models.<agent>`, for example `acme.llm.models.FraudAgent=gpt-4o`. The audit log and `GET /usage/tokens` follow the requested model. A name that is not an agent of the application fails the startup.
+
 ## End-to-end tests
 
 Run the end-to-end suite from the repository root:

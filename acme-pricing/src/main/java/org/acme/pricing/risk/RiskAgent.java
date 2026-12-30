@@ -7,6 +7,7 @@ import org.acme.agentcall.AuditedAgentCall;
 import org.acme.guardrail.ValidatedAnswerGuardrail;
 import dev.langchain4j.service.guardrail.OutputGuardrails;
 import io.quarkiverse.langchain4j.RegisterAiService;
+import org.acme.llm.AgentChatModelSupplier;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.faulttolerance.Timeout;
 
@@ -16,7 +17,8 @@ import org.eclipse.microprofile.faulttolerance.Timeout;
  * raised as an {@code AgentCallException} (ADR 0014). A blank rationale or a missing level asks the model again once.
  */
 @ApplicationScoped
-@RegisterAiService(chatMemoryProviderSupplier = RegisterAiService.NoChatMemoryProviderSupplier.class)
+@RegisterAiService(chatLanguageModelSupplier = AgentChatModelSupplier.class,
+        chatMemoryProviderSupplier = RegisterAiService.NoChatMemoryProviderSupplier.class)
 public interface RiskAgent {
 
     /**

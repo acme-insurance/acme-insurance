@@ -4,6 +4,7 @@ import dev.langchain4j.service.SystemMessage;
 import dev.langchain4j.service.guardrail.OutputGuardrails;
 import dev.langchain4j.service.UserMessage;
 import io.quarkiverse.langchain4j.RegisterAiService;
+import org.acme.llm.AgentChatModelSupplier;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.acme.agentcall.AuditSubject;
 import org.acme.agentcall.AuditedAgentCall;
@@ -16,7 +17,8 @@ import org.eclipse.microprofile.faulttolerance.Timeout;
  * and every failure is raised as an {@link org.acme.agentcall.AgentCallException} (ADR 0014).
  */
 @ApplicationScoped
-@RegisterAiService(chatMemoryProviderSupplier = RegisterAiService.NoChatMemoryProviderSupplier.class)
+@RegisterAiService(chatLanguageModelSupplier = AgentChatModelSupplier.class,
+        chatMemoryProviderSupplier = RegisterAiService.NoChatMemoryProviderSupplier.class)
 public interface OfferAgent {
 
     /**

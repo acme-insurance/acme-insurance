@@ -41,6 +41,13 @@ public interface LlmConfig {
     String modelName();
 
     /**
+     * The model of each agent, by agent name: {@code acme.llm.models.<agent>}, for example
+     * {@code acme.llm.models.FraudAgent}. An agent without an entry uses {@link #modelName()}. {@link LlmModelCheck}
+     * fails the startup when a name is not an agent of the application.
+     */
+    Map<String, String> models();
+
+    /**
      * Prices per model, by model name: {@code acme.llm.prices."<model>".input-per-million}. A model without an entry
      * has no price.
      */

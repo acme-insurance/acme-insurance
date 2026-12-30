@@ -13,9 +13,11 @@ import java.util.Optional;
  * @param modelName the model name
  * @param prices the prices per model
  * @param checkedChannels the channels whose limit is checked
+ * @param models the model of each agent
  */
 public record TestLlmConfig(Duration timeout, int callTimeout, String modelName,
-        Map<String, ModelPrice> prices, Optional<List<String>> checkedChannels) implements LlmConfig {
+        Map<String, ModelPrice> prices, Optional<List<String>> checkedChannels, Map<String, String> models)
+        implements LlmConfig {
 
     /**
      * Creates a configuration without checked channels.
@@ -27,6 +29,20 @@ public record TestLlmConfig(Duration timeout, int callTimeout, String modelName,
      */
     public TestLlmConfig(Duration timeout, int callTimeout, String modelName, Map<String, ModelPrice> prices) {
         this(timeout, callTimeout, modelName, prices, Optional.empty());
+    }
+
+    /**
+     * Creates a configuration without a model per agent.
+     *
+     * @param timeout the model timeout
+     * @param callTimeout the call timeout in seconds
+     * @param modelName the model name
+     * @param prices the prices per model
+     * @param checkedChannels the channels whose limit is checked
+     */
+    public TestLlmConfig(Duration timeout, int callTimeout, String modelName, Map<String, ModelPrice> prices,
+            Optional<List<String>> checkedChannels) {
+        this(timeout, callTimeout, modelName, prices, checkedChannels, Map.of());
     }
 
     /**
