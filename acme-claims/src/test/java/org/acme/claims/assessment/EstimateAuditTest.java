@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 
 import dev.langchain4j.model.chat.request.ChatRequest;
 import io.quarkus.test.junit.QuarkusTest;
@@ -20,6 +21,9 @@ import org.acme.claims.estimate.EstimateExtractor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -152,14 +156,24 @@ class EstimateAuditTest {
         assertThat(claim.proposal().estimate().garageName()).isEqualTo("CARROSSERIE MARTIN - Lyon");
     }
 
-    @Test
-    void ac2ABlankGarageNameIsFollowedByAValidAnswerAndTheValidAnswerIsUsed() {
+    private static Stream<Arguments> invalidAnswers() {
+        return Stream.of(
+                Arguments.of("Carrosserie Martin", "  "),
+                Arguments.of("AB-123-CD", "  "),
+                Arguments.of("\"EUR\"", "\"\""),
+                Arguments.of("\"total\":5100.00,", ""),
+                Arguments.of("\"amount\":1450.00", "\"amount\":null"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidAnswers")
+    void ac1AnInvalidAnswerIsFollowedByAValidAnswerAndTheValidAnswerIsUsed(String target, String replacement) {
         AtomicInteger estimateCalls = new AtomicInteger();
         model.answerWith((ChatRequest request) -> {
             String prompt = request.messages().toString();
             if (prompt.contains("Extract the data of the garage estimate")
                     && estimateCalls.incrementAndGet() == 1) {
-                return ESTIMATE_ANSWER.replace("Carrosserie Martin", "  ");
+                return ESTIMATE_ANSWER.replace(target, replacement);
             }
             return answerFor(prompt);
         });
