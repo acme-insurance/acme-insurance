@@ -48,6 +48,7 @@ public class AuditedAgentCallInterceptor {
     private final PromptVersions promptVersions;
     private final ObjectMapper mapper;
     private final AgentCallLimiter limiter;
+    private final AgentCallMetrics metrics;
 
     /**
      * Creates the interceptor.
@@ -57,14 +58,17 @@ public class AuditedAgentCallInterceptor {
      * @param promptVersions computes the prompt version of the agent
      * @param mapper writes the details of the audit entry
      * @param limiter limits the calls that run at the same time
+     * @param metrics records the tokens and the duration of the calls
      */
     public AuditedAgentCallInterceptor(AuditLog auditLog, LlmConfig config, PromptVersions promptVersions,
-            ObjectMapper mapper, AgentCallLimiter limiter) {
+            ObjectMapper mapper, AgentCallLimiter limiter,
+            AgentCallMetrics metrics) {
         this.auditLog = auditLog;
         this.config = config;
         this.promptVersions = promptVersions;
         this.mapper = mapper;
         this.limiter = limiter;
+        this.metrics = metrics;
     }
 
     /**
@@ -94,21 +98,21 @@ public class AuditedAgentCallInterceptor {
                 answer = context.proceed();
             } catch (InterruptedException e) {
                 try {
-                    record(method, subject, input, new Failure(FAILED_REASON), start, tokens);
+                    record(method, subject, input, new Failure(FAILED_REASON), start, tokens, true);
                 } finally {
                     // Catching the exception cleared the flag: set it again for the caller.
                     Thread.currentThread().interrupt();
                 }
                 throw new AgentCallException(CALL_FAILED, e);
             } catch (Exception e) {
-                record(method, subject, input, new Failure(FAILED_REASON), start, tokens);
+                record(method, subject, input, new Failure(FAILED_REASON), start, tokens, true);
                 throw new AgentCallException(CALL_FAILED, e);
             } finally {
                 if (slot) {
                     limiter.release();
                 }
             }
-            record(method, subject, input, answer, start, tokens);
+            record(method, subject, input, answer, start, tokens, false);
             return answer;
         }
     }
@@ -117,11 +121,13 @@ public class AuditedAgentCallInterceptor {
      * Records the call. The exception of a failed write carries no message of the model or of the log.
      */
     private void record(Method method, String subject, Object input, Object output, long startNanos,
-            TokenUsageScope tokens) {
+            TokenUsageScope tokens, boolean failed) {
         try {
             Class<?> agent = method.getDeclaringClass();
             String model = tokens.requestedModel() != null ? tokens.requestedModel() : modelOf(method);
-            long durationMs = Duration.ofNanos(System.nanoTime() - startNanos).toMillis();
+            long durationNanos = System.nanoTime() - startNanos;
+            long durationMs = Duration.ofNanos(durationNanos).toMillis();
+            metrics.record(agent.getSimpleName(), model, durationNanos, tokens.usage(), failed);
             String details = mapper.writeValueAsString(new Details(model, tokens.servedModel(),
                     promptVersions.of(agent), input, output, durationMs, tokens.usage(), null));
             auditLog.record(subject, agent.getSimpleName(), ACTION, details);

@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
+import org.acme.llm.LlmConfig;
 import org.acme.llm.StubChatModel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,11 +51,16 @@ class AgentCallMetricsTest {
     StubChatModel model;
     @Inject
     MeterRegistry registry;
+    @Inject
+    LlmConfig config;
+
+    private String modelName() {
+        return config.modelName();
+    }
 
     @BeforeEach
     void programTheModel() {
         model.reset();
-        model.requestedModel("metrics-model");
         model.answerWith((ChatRequest request) -> answerFor(request.messages().toString()));
     }
 
@@ -77,12 +83,12 @@ class AgentCallMetricsTest {
     }
 
     private double tokens(String type) {
-        return registry.find("acme.agent.call.tokens").tag("model", "metrics-model").tag("type", type).counters()
+        return registry.find("acme.agent.call.tokens").tag("model", modelName()).tag("type", type).counters()
                 .stream().mapToDouble(c -> c.count()).sum();
     }
 
     private long calls() {
-        return registry.find("acme.agent.call.duration").tag("model", "metrics-model").timers().stream()
+        return registry.find("acme.agent.call.duration").tag("model", modelName()).timers().stream()
                 .mapToLong(Timer::count).sum();
     }
 
@@ -117,7 +123,7 @@ class AgentCallMetricsTest {
         registerMarie();
 
         assertThat(calls() - before).isEqualTo(4);
-        assertThat(registry.find("acme.agent.call.duration").tag("model", "metrics-model").timers())
+        assertThat(registry.find("acme.agent.call.duration").tag("model", modelName()).timers())
                 .allSatisfy(t -> assertThat(t.totalTime(java.util.concurrent.TimeUnit.NANOSECONDS)).isPositive());
     }
 

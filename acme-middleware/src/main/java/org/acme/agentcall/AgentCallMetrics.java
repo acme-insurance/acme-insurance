@@ -1,9 +1,15 @@
 package org.acme.agentcall;
 
+import java.util.concurrent.TimeUnit;
+
 import org.acme.tokenusage.TokenUsageDetails;
 
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
 
 /**
  * Records the tokens and the duration of agent calls in Micrometer meters (ADR 0016). Meters carry the agent and the
@@ -12,14 +18,22 @@ import jakarta.enterprise.context.ApplicationScoped;
 @ApplicationScoped
 public class AgentCallMetrics {
 
+    static final String DURATION = "acme.agent.call.duration";
+    static final String TOKENS = "acme.agent.call.tokens";
+
     private final MeterRegistry registry;
 
     /**
-     * Creates the recorder.
+     * Creates the recorder. An application without a Micrometer registry records nothing.
      *
-     * @param registry where the meters are registered
+     * @param registries the registry of the application, when it has one
      */
-    public AgentCallMetrics(MeterRegistry registry) {
+    @Inject
+    public AgentCallMetrics(Instance<MeterRegistry> registries) {
+        this(registries.isResolvable() ? registries.get() : null);
+    }
+
+    AgentCallMetrics(MeterRegistry registry) {
         this.registry = registry;
     }
 
@@ -33,6 +47,22 @@ public class AgentCallMetrics {
      * @param failed whether the call failed
      */
     void record(String agent, String model, long durationNanos, TokenUsageDetails usage, boolean failed) {
-        throw new UnsupportedOperationException();
+        if (registry == null) {
+            return;
+        }
+        String outcome = failed ? "failure" : "success";
+        Timer.builder(DURATION).description("Duration of an agent call").tag("agent", agent).tag("model", model)
+                .tag("outcome", outcome).register(registry).record(durationNanos, TimeUnit.NANOSECONDS);
+        if (!failed && usage != null) {
+            count(agent, model, "input", usage.inputTokens());
+            count(agent, model, "output", usage.outputTokens());
+        }
+    }
+
+    private void count(String agent, String model, String type, Integer tokens) {
+        if (tokens != null) {
+            Counter.builder(TOKENS).description("Tokens of agent calls").baseUnit("tokens").tag("agent", agent)
+                    .tag("model", model).tag("type", type).register(registry).increment(tokens);
+        }
     }
 }
