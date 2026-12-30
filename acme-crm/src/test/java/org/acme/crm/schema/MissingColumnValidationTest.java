@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import javax.sql.DataSource;
 import java.sql.SQLException;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
@@ -22,6 +23,12 @@ class MissingColumnValidationTest {
 
     @Inject
     SessionFactory sessionFactory;
+
+    @Test
+    void ac3HibernateValidatesTheSchemaAtStartup() {
+        assertThat(sessionFactory.getProperties())
+                .containsEntry("jakarta.persistence.schema-generation.database.action", "validate");
+    }
 
     @Test
     void ac3ValidationFailsNamingAColumnThatNoMigrationCreates() throws SQLException {
