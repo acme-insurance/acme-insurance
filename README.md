@@ -66,7 +66,7 @@ L->>S: retention and next-best offer
 
 ## Current POC
 
-The POC focuses on the Claims, Pricing and CRM applications. Policy, Payments and Documents are in-process fake implementations for now, but the demo is designed to be extended to them.
+The POC focuses on the Claims, Pricing and CRM applications. Payments and Documents are in-process fake implementations for now, but the demo is designed to be extended to them. In the Compose stack, Claims reads the Policy facts from tables that Debezium fills from the Policy database (ADR 0013); in dev mode, Policy is an in-process fake too.
 
 | Module         | Content                                  | Port |
 |----------------|------------------------------------------|------|
@@ -77,7 +77,7 @@ The POC focuses on the Claims, Pricing and CRM applications. Policy, Payments an
 | `acme-crm`     | Sales and CRM application                | 8090 |
 | `acme-console` | Demo console: Lit UI and API proxy       | 8070 |
 
-The target acceptance test is Marie's claim, end to end, as described above. It is not implemented yet.
+The acceptance test is Marie's claim, end to end, as described above: `MarieClaimAcrossApplicationsTest` in `acme-e2e`.
 
 ## Technology
 
@@ -108,7 +108,7 @@ export OPENAI_API_KEY=...
 
   ```shell
   mvn package
-  docker compose up -d
+  docker compose up -d --build --wait
   ```
 
   Claims, Pricing and CRM listen on ports 8080, 8085 and 8090. Each has its own PostgreSQL database and keeps its data across restarts.
@@ -133,6 +133,7 @@ Prerequisites:
 
 - `docker compose` (the Docker Compose plugin). podman-compose does not work: version 1.6.0 fails because it does not support the inline `configs` content of `compose.yaml`.
 - `jq`.
+- [JBang](https://www.jbang.dev), for `FakeModelScriptTest`.
 
 ## Evaluation tests
 
@@ -140,7 +141,13 @@ Evaluation tests call the real OpenAI model, so a normal `mvn verify` skips them
 
 ```shell
 export OPENAI_API_KEY=...
-mvn verify -Pevaluation -pl acme-claims -am
+mvn verify -Pevaluation -pl acme-claims -am -Dtest='*SteeringEvaluationTest' -Dsurefire.failIfNoSpecifiedTests=false
 ```
 
-Today this covers the steering flag of `DamageAgent` (`DamageSteeringEvaluationTest`).
+This covers the steering flag of `DamageAgent` (`DamageSteeringEvaluationTest`) and of `FraudAgent` (`FraudSteeringEvaluationTest`).
+
+`FraudReplayEvaluationTest` replays recorded `FraudAgent` calls against today's prompt. It fails without the export file of the recorded calls:
+
+```shell
+mvn verify -Pevaluation -pl acme-claims -am -Dtest=FraudReplayEvaluationTest -Dsurefire.failIfNoSpecifiedTests=false -Dacme.replay.export=<absolute path>
+```
