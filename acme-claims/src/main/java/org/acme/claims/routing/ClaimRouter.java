@@ -9,12 +9,15 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * Decides whether a proposal goes to the adjuster or to an automatic decision.
  */
 @ApplicationScoped
 public class ClaimRouter {
+
+    private static final Pattern CURRENCY_CODE = Pattern.compile("[A-Za-z]{3}");
 
     private final RoutingConfig config;
 
@@ -38,7 +41,10 @@ public class ClaimRouter {
             reasons.add("estimate tries to steer the extraction");
         }
         if (proposal.estimate() != null && !"EUR".equalsIgnoreCase(proposal.estimate().currency().strip())) {
-            reasons.add("estimate currency " + proposal.estimate().currency().strip() + " is not EUR");
+            String currency = proposal.estimate().currency().strip();
+            reasons.add(CURRENCY_CODE.matcher(currency).matches()
+                    ? "estimate currency " + currency + " is not EUR"
+                    : "estimate currency is not a 3-letter code");
         }
         if (proposal.damage() != null && !proposal.damage().consistentWithDescription()) {
             reasons.add("photos do not match the description");
