@@ -18,7 +18,6 @@ import org.acme.tokenusage.TokenUsageScope;
 
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
-import jakarta.annotation.Priority;
 import jakarta.interceptor.AroundInvoke;
 import jakarta.interceptor.Interceptor;
 import jakarta.interceptor.InvocationContext;
@@ -30,15 +29,19 @@ import tools.jackson.databind.ObjectMapper;
  */
 @AuditedAgentCall
 @Interceptor
-@Priority(Interceptor.Priority.PLATFORM_AFTER)
+@jakarta.annotation.Priority(Interceptor.Priority.PLATFORM_AFTER)
 public class AuditedAgentCallInterceptor {
 
     static final String ACTION = "agent-call";
     static final String FAILED_REASON = "The model call failed or timed out";
     static final String CALL_FAILED = "The agent call failed";
+    static final String SHED = "The agent call was shed";
     static final String NOT_RECORDED = "The agent call could not be recorded in the audit log";
 
     private record Failure(String failed) {
+    }
+
+    private record Shed(boolean shed) {
     }
 
     private record Details(String model, String servedModel, String promptVersion, Object input, Object output,
@@ -92,10 +95,18 @@ public class AuditedAgentCallInterceptor {
             long start = System.nanoTime();
             boolean slot = false;
             Object answer;
+            boolean low = priorityOf(method, context) == Priority.LOW;
+            if (low) {
+                // A low-priority call never waits: it takes a slot now or it is shed.
+                shedUnlessSlot(method, subject, input, start, tokens);
+                slot = true;
+            }
             try {
                 // The wait for a slot comes before the Fault Tolerance timeout and the duration start.
-                limiter.acquire();
-                slot = true;
+                if (!low) {
+                    limiter.acquire();
+                    slot = true;
+                }
                 start = System.nanoTime();
                 answer = context.proceed();
             } catch (InterruptedException e) {
@@ -111,12 +122,40 @@ public class AuditedAgentCallInterceptor {
                 throw new AgentCallException(CALL_FAILED, e);
             } finally {
                 if (slot) {
-                    limiter.release();
+                    if (low) {
+                        limiter.releaseLow();
+                    } else {
+                        limiter.release();
+                    }
                 }
             }
             record(method, subject, input, answer, start, tokens, false);
             return answer;
         }
+    }
+
+    /**
+     * Takes a slot without waiting, or records the call as shed and raises the exception.
+     */
+    private void shedUnlessSlot(Method method, String subject, Object input, long start, TokenUsageScope tokens) {
+        if (!limiter.tryAcquireLow()) {
+            record(method, subject, input, new Shed(true), start, tokens, true);
+            throw new AgentCallShedException(SHED);
+        }
+    }
+
+    /**
+     * The priority of the call, from the annotation on the method or on the type.
+     */
+    private static Priority priorityOf(Method method, InvocationContext context) {
+        AuditedAgentCall annotation = method.getAnnotation(AuditedAgentCall.class);
+        if (annotation == null) {
+            annotation = method.getDeclaringClass().getAnnotation(AuditedAgentCall.class);
+        }
+        if (annotation == null) {
+            annotation = context.getMethod().getAnnotation(AuditedAgentCall.class);
+        }
+        return annotation == null ? Priority.NORMAL : annotation.priority();
     }
 
     /**

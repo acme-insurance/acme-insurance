@@ -44,6 +44,8 @@ class AgentCallLimitTest {
     @BeforeEach
     void setUp() {
         model.reset();
+        // Calls of the previous test may still give their slots back.
+        await().atMost(Duration.ofSeconds(30)).until(() -> limiter.running() == 0);
         executor = Executors.newFixedThreadPool(8);
     }
 

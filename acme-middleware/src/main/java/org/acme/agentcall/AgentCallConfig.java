@@ -19,7 +19,8 @@ public interface AgentCallConfig {
 
     /**
      * Number of low-priority agent calls that run at the same time in one instance. A low-priority call beyond it is
-     * shed. It must be at most {@code max-parallel-calls}.
+     * shed. A value above {@code max-parallel-calls} counts as
+     * {@code max-parallel-calls}.
      *
      * @return the limit
      */
