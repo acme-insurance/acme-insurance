@@ -41,7 +41,9 @@ class ParallelCallsTest {
                     "mp.messaging.incoming.claim-approved.throttled.unprocessed-record-max-age.ms", "2500",
                     // The startup check wants the age limit above the call timeout plus the model timeout.
                     "acme.llm.call-timeout", "1", "acme.llm.timeout", "PT0.5S",
-                    "mp.messaging.incoming.claim-approved.auto.commit.interval.ms", "500");
+                    "mp.messaging.incoming.claim-approved.auto.commit.interval.ms", "500",
+                    // One attempt: the age limit is too short for the default retries.
+                    "acme.pricing.model-retry.max-attempts", "1");
         }
     }
 
