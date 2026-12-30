@@ -24,7 +24,8 @@ Keycloak is where this ends. It is also a container, a realm, token exchange, an
 - The console asks the browser for the user's credentials, and its proxy forwards the same `Authorization` header to the target application. No hop is narrowed yet: each application sees the person's own credentials.
 - An event carries who it was produced for, as Kafka headers: `acme-on-behalf-of` (the user name, or none) and `acme-workload` (the application name). The outbox writes them in the business transaction. They are typed facts, never names typed by a person or free text (ADR 0009).
 - A new middleware component, `identity`, gives the application one interface, `CurrentActor`. It reads the person from the security identity of the request, or from the headers of the event being consumed. The audit log records the person and the workload with every entry, so each entry reads as agent, for person, for workload. Application logic and tests depend on `CurrentActor`, not on the embedded realm.
-- Tests use `@TestSecurity` for roles. The e2e tests and demo scripts call with the demo users' credentials.
+- Security is off by default, behind one setting, `acme.security.enabled`. Off, every endpoint is open as today and `CurrentActor` reports no person; the workload header is still written. This lets the pieces land one by one without breaking the e2e tests and demo scripts.
+- Tests use `@TestSecurity` for roles, with the setting on. The e2e tests and demo scripts move to the demo users' credentials, and Compose turns the setting on, in one change once every piece has landed.
 
 ### Later: Keycloak
 
@@ -36,7 +37,8 @@ Keycloak is where this ends. It is also a container, a realm, token exchange, an
 
 ## Consequences
 
-- Every endpoint, demo script and e2e test changes in one go: each call needs credentials.
+- Every endpoint, demo script and e2e test needs credentials once the setting is on. That switch is one change at the end, not spread over the issues.
+- Until then, the default stack is as open as today. An endpoint whose `@RolesAllowed` is missing is only noticed with the setting on, so the tests check each endpoint with it on.
 - No new container, no Dev Service, no change to test startup time.
 - The audit trail answers "who was this done for", which step 13 needs: a decision can be traced to the adjuster who took it, and a payment to the customer who corrected the IBAN.
 - Basic authentication sends the password with every call. It is acceptable for demo users behind the console, not for real customers. It also sends the person's own credentials to every application, which is the "too broad" token of the proposal. Keycloak fixes both.
