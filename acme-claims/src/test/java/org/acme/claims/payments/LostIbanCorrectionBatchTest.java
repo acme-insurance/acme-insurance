@@ -9,7 +9,7 @@ import org.acme.api.claims.IncidentType;
 import org.acme.api.claims.PaymentStatus;
 import org.acme.claims.ClaimEntity;
 import org.acme.claims.StuckAssessmentConfig;
-import org.acme.claims.assessment.RecoveryBatchProfile;
+import org.acme.claims.assessment.RegisteredClaimProfile;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,7 +31,7 @@ import static org.awaitility.Awaitility.await;
  * with the lowest claim ids. The profile sets the batch size to two and turns the scheduler off.
  */
 @QuarkusTest
-@TestProfile(RecoveryBatchProfile.class)
+@TestProfile(RegisteredClaimProfile.class)
 class LostIbanCorrectionBatchTest {
 
     @Inject
