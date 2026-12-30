@@ -3,7 +3,7 @@
 
 The scripts need the Compose stack (`mvn package`, then `docker compose up -d --build --wait` from the repository root), `curl` and `jq`. Set `OPENAI_API_KEY` first, or start the fake model server (next section) and point `QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL` to it.
 
-Each script takes `--no-pause`, which skips the pauses for the presenter. A script stops with a message and a non-zero exit code when a step does not happen within `ACME_DEMO_TIMEOUT_SECONDS` seconds (default 120). `CLAIMS_URL`, `PRICING_URL` and `CRM_URL` override the default local URLs.
+`crash.sh`, `bank-rejection.sh` and `fresh-facts.sh` take `--no-pause`, which skips the pauses for the presenter. A script stops with a message and a non-zero exit code when a step does not happen within `ACME_DEMO_TIMEOUT_SECONDS` seconds (default 120). `CLAIMS_URL`, `PRICING_URL` and `CRM_URL` override the default local URLs.
 
 ## Fake model server (`fake-model.java`)
 
@@ -63,7 +63,7 @@ The script:
 2. pauses, then approves 4,800.00 EUR;
 3. waits for `PAYMENT_REJECTED`, and pauses so the presenter can show the console;
 4. sends a valid French test IBAN to `POST /claims/{id}/payment/iban`;
-5. waits for `PAID` and prints the payments of the claim: one `REJECTED` and one `PAID`, both 4,800.00 EUR.
+5. waits for `PAID` and prints the payment of the claim: a single one of 4,800.00 EUR, `PAID`.
 
 `--no-pause` skips the two pauses. Each wait lasts `ACME_DEMO_TIMEOUT_SECONDS` seconds at most (default 120).
 

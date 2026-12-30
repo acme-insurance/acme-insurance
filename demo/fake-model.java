@@ -2,6 +2,7 @@
 //JAVA 25
 //DEPS io.quarkus.platform:quarkus-bom:4.0.1@pom
 //DEPS io.quarkus:quarkus-rest-jackson
+//Q:CONFIG quarkus.http.port=9999
 //FILES canned/=../acme-e2e/src/test/resources/canned/*
 
 import java.io.IOException;
