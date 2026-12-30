@@ -1,4 +1,4 @@
-package org.acme.claims.assessment;
+package org.acme.claims.damage;
 
 import org.acme.llm.StubChatModel;
 import java.time.Duration;

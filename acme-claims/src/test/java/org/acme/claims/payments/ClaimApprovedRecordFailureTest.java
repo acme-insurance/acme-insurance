@@ -20,7 +20,7 @@ import static org.awaitility.Awaitility.await;
  * A stored payment whose answer could not be recorded the first time is recorded in the same delivery.
  */
 @QuarkusTest
-@TestProfile(FailingRecorderProfile.class)
+@TestProfile(InvalidIbanProfile.class)
 class ClaimApprovedRecordFailureTest {
 
     private static final String DEAD_LETTER_TOPIC = "claim-approved-payments-dlq";
@@ -29,7 +29,7 @@ class ClaimApprovedRecordFailureTest {
     PaymentService payments;
 
     @Inject
-    FailOnceClaimPaymentRecorder recorder;
+    FailingClaimPaymentRecorder recorder;
 
     private static String acceptedByTheBank(UUID claimId) {
         return ClaimApprovedMessages.marie(claimId).replace("CAR-2024-0042", "CAR-2024-0043");
@@ -38,6 +38,7 @@ class ClaimApprovedRecordFailureTest {
     @Test
     void ac1AnAcceptedPaymentWhoseAnswerFailedToRecordMakesTheClaimPaidWithOnePayment() {
         UUID claimId = ClaimPaymentWorkflowTest.approvedClaim();
+        recorder.failTimes(claimId, 1);
 
         ClaimApprovedMessages.publish(claimId, acceptedByTheBank(claimId), UUID.randomUUID().toString());
 
@@ -51,6 +52,7 @@ class ClaimApprovedRecordFailureTest {
     @Test
     void ac2ARejectedPaymentWhoseAnswerFailedToRecordMakesTheClaimPaymentRejected() {
         UUID claimId = ClaimPaymentWorkflowTest.approvedClaim();
+        recorder.failTimes(claimId, 1);
 
         ClaimApprovedMessages.publish(claimId, ClaimApprovedMessages.marie(claimId), UUID.randomUUID().toString());
 
@@ -61,6 +63,7 @@ class ClaimApprovedRecordFailureTest {
     @Test
     void ac3ACorrectedIbanPaysTheClaimOfAnAnswerRecordedOnTheSecondAttempt() {
         UUID claimId = ClaimPaymentWorkflowTest.approvedClaim();
+        recorder.failTimes(claimId, 1);
         ClaimApprovedMessages.publish(claimId, ClaimApprovedMessages.marie(claimId), UUID.randomUUID().toString());
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(ClaimPaymentWorkflowTest.statusOf(claimId))
                 .isEqualTo(ClaimStatus.PAYMENT_REJECTED));

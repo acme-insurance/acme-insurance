@@ -1,4 +1,4 @@
-package org.acme.claims.payments;
+package org.acme.claims.assessment;
 
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -9,7 +9,9 @@ import org.acme.api.claims.IncidentType;
 import org.acme.api.claims.PaymentStatus;
 import org.acme.claims.ClaimEntity;
 import org.acme.claims.StuckAssessmentConfig;
-import org.acme.claims.assessment.RegisteredClaimProfile;
+import org.acme.claims.payments.LostIbanCorrectionRecovery;
+import org.acme.claims.payments.PaymentEntity;
+import org.acme.claims.payments.SentCorrections;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
