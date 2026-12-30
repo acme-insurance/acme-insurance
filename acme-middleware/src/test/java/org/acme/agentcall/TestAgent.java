@@ -39,4 +39,10 @@ public interface TestAgent {
     @AuditedAgentCall
     @Timeout
     TestAnswer repeatWithNote(@AuditSubject String claimId, String text, String note);
+
+    @SystemMessage("You repeat the text.")
+    @UserMessage("Text: {text}")
+    @AuditedAgentCall(priority = Priority.LOW)
+    @Timeout
+    TestAnswer repeatLowPriority(@AuditSubject String claimId, String text);
 }

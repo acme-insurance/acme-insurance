@@ -11,25 +11,25 @@ class AgentCallLimiterConfigTest {
 
     @Test
     void ac5ALimitOfZeroFailsAndNamesTheSetting() {
-        assertThatThrownBy(() -> new AgentCallLimiter(() -> 0)).isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> new AgentCallLimiter(new TestAgentCallConfig(0))).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("acme.agents.max-parallel-calls");
     }
 
     @Test
     void ac5ALimitOfOneIsAccepted() {
-        assertThatCode(() -> new AgentCallLimiter(() -> 1)).doesNotThrowAnyException();
+        assertThatCode(() -> new AgentCallLimiter(new TestAgentCallConfig(1))).doesNotThrowAnyException();
     }
 
     @Test
     void ac5StartupFailsWhenTheLimitIsZeroAndNamesTheSetting() {
-        AgentCallLimitCheck check = new AgentCallLimitCheck(() -> 0);
+        AgentCallLimitCheck check = new AgentCallLimitCheck(new TestAgentCallConfig(0));
         assertThatThrownBy(() -> check.onStart(new StartupEvent())).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("acme.agents.max-parallel-calls");
     }
 
     @Test
     void ac5StartupPassesWhenTheLimitIsOne() {
-        AgentCallLimitCheck check = new AgentCallLimitCheck(() -> 1);
+        AgentCallLimitCheck check = new AgentCallLimitCheck(new TestAgentCallConfig(1));
         assertThatCode(() -> check.onStart(new StartupEvent())).doesNotThrowAnyException();
     }
 }

@@ -72,4 +72,20 @@ public class AgentCallLimiter {
     public int waiting() {
         return slots.getQueueLength();
     }
+
+    /**
+     * Takes a slot for a low-priority call without waiting.
+     *
+     * @return whether the call got a slot
+     */
+    public boolean tryAcquireLow() {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Gives back the slot of a low-priority call.
+     */
+    public void releaseLow() {
+        throw new UnsupportedOperationException();
+    }
 }

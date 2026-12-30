@@ -80,7 +80,7 @@ class AuditedAgentCallInterruptTest {
             return Map.of();
         }
     }, agent -> "v1", JsonMapper.builder().build(),
-            new AgentCallLimiter(() -> 1), new AgentCallMetrics(new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
+            new AgentCallLimiter(new TestAgentCallConfig(1)), new AgentCallMetrics(new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
 
     @AfterEach
     void clearInterruptFlag() {
