@@ -8,10 +8,17 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import jakarta.inject.Inject;
+import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
+
 import java.time.LocalDate;
 
 import static io.restassured.RestAssured.given;
+import static org.acme.claims.policy.PolicyChangeMessages.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 /**
  * With {@code acme.policy.source=view}, Claims is ready only once the three Policy read tables hold a row.
@@ -19,6 +26,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 @QuarkusTest
 @TestProfile(ViewModeProfile.class)
 class PolicyViewReadinessCheckTest {
+
+    private static final Duration WAIT = Duration.ofSeconds(60);
+
+    @Inject
+    PolicyPartitionAssignments assignments;
+
+    private void awaitAssigned() {
+        await().atMost(WAIT).until(() -> assignments.topics().stream().allMatch(assignments::isAssigned));
+    }
 
     private static String readiness(int expectedStatusCode, String field) {
         return given().when().get("/q/health/ready").then().statusCode(expectedStatusCode).extract()
@@ -81,7 +97,39 @@ class PolicyViewReadinessCheckTest {
     void claimsIsReadyOnceTheThreeReadTablesHoldARow() {
         seedCustomerAndPolicy();
         seedCoverage();
+        awaitAssigned();
 
         assertThat(readiness(200, "status")).isEqualTo("UP");
+    }
+
+    @Test
+    void ac1ClaimsIsNotReadyWhileAPolicyTopicPartitionIsNotAssigned() {
+        seedCustomerAndPolicy();
+        seedCoverage();
+        awaitAssigned();
+        // Dev Services create the topics with one partition.
+        assignments.revoked(POLICY_TOPIC, List.of(0));
+        try {
+            assertThat(readiness(503, "status")).isEqualTo("DOWN");
+        } finally {
+            assignments.assigned(POLICY_TOPIC, List.of(0), 1);
+        }
+
+        assertThat(readiness(200, "status")).isEqualTo("UP");
+    }
+
+    @Test
+    void ac2AChangeReachesTheReadTablesQuicklyOnceClaimsIsReady() {
+        seedCustomerAndPolicy();
+        seedCoverage();
+        awaitAssigned();
+        readiness(200, "status");
+        String number = "FRESH-" + UUID.randomUUID();
+
+        publish(POLICY_TOPIC, key(number), policy(number, "C-READY", 0, 5));
+
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(QuarkusTransaction.requiringNew()
+                        .call(() -> PolicyRow.findByNumber(number))).isPresent());
     }
 }
