@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * The time that {@code run} waits for the listener comes from the configuration.
  */
 @QuarkusTest
-@TestProfile(ListenerTimeoutProfile.class)
+@TestProfile(InvalidIbanProfile.class)
 class ClaimPaymentListenerTimeoutTest {
 
     @Inject

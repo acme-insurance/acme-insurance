@@ -70,7 +70,8 @@ class ClaimPaymentListenerReadyTest {
 
     @Test
     void aRunThatTimesOutWaitingForTheListenerIsForgotten() {
-        registrationDelay.delayBy(Duration.ofSeconds(12));
+        // Longer than the listener timeout of the profile, 1 s.
+        registrationDelay.delayBy(Duration.ofSeconds(3));
         UUID claimId = ClaimPaymentWorkflowTest.approvedClaim();
 
         assertThatThrownBy(() -> workflow.run(request(claimId))).isInstanceOf(IllegalStateException.class);

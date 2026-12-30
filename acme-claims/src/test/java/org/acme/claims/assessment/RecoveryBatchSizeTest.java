@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Checks that one run of the recovery job assesses at most {@code acme.claims.recovery-batch-size} claims.
  */
 @QuarkusTest
-@TestProfile(RecoveryBatchProfile.class)
+@TestProfile(RegisteredClaimProfile.class)
 class RecoveryBatchSizeTest {
 
     @Inject

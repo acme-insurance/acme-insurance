@@ -6,6 +6,7 @@ import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.IncidentType;
+import org.acme.claims.payments.ClaimApprovedOffsets;
 import org.acme.claims.payments.Payment;
 import org.acme.claims.payments.PaymentService;
 import org.junit.jupiter.api.Test;
@@ -50,11 +51,12 @@ class ApprovedClaimPaymentTest {
                 "adjuster", "j.dupont", "rationale", "The repair estimate is fair.")).when()
                 .post("/claims/{id}/decision", id).then().statusCode(200);
 
-        await().during(Duration.ofSeconds(3)).atMost(Duration.ofSeconds(60)).untilAsserted(() -> {
-            List<Payment> recorded = payments.paymentsOf(id);
-            assertThat(recorded).hasSize(1);
-            assertThat(recorded.getFirst().amount()).isEqualByComparingTo(new BigDecimal("4800.00"));
-            assertThat(recorded.getFirst().currency()).isEqualTo("EUR");
-        });
+        await().atMost(Duration.ofSeconds(60)).untilAsserted(() -> assertThat(payments.paymentsOf(id)).isNotEmpty());
+        // Every relayed claim-approved record is processed, so a second payment would already be recorded.
+        ClaimApprovedOffsets.awaitAllAcknowledged();
+        List<Payment> recorded = payments.paymentsOf(id);
+        assertThat(recorded).hasSize(1);
+        assertThat(recorded.getFirst().amount()).isEqualByComparingTo(new BigDecimal("4800.00"));
+        assertThat(recorded.getFirst().currency()).isEqualTo("EUR");
     }
 }

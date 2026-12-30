@@ -27,8 +27,8 @@ import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 
 /**
- * A burst of approved claims against a limit of one agent call, an age limit of 4 s for unprocessed messages and a
- * model that needs 1.5 s: the consumer must not take more messages than it can process.
+ * A burst of approved claims against a limit of one agent call, an age limit of 2.5 s for unprocessed messages and a
+ * model that needs 0.5 s: the consumer must not take more messages than it can process.
  */
 @QuarkusTest
 @TestProfile(ParallelCallsTest.OneCallAtATime.class)
@@ -38,9 +38,9 @@ class ParallelCallsTest {
         @Override
         public Map<String, String> getConfigOverrides() {
             return Map.of("acme.agents.max-parallel-calls", "1",
-                    "mp.messaging.incoming.claim-approved.throttled.unprocessed-record-max-age.ms", "4000",
+                    "mp.messaging.incoming.claim-approved.throttled.unprocessed-record-max-age.ms", "2500",
                     // The startup check wants the age limit above the call timeout plus the model timeout.
-                    "acme.llm.call-timeout", "2", "acme.llm.timeout", "PT1S",
+                    "acme.llm.call-timeout", "1", "acme.llm.timeout", "PT0.5S",
                     "mp.messaging.incoming.claim-approved.auto.commit.interval.ms", "500");
         }
     }
@@ -60,8 +60,8 @@ class ParallelCallsTest {
         model.reset();
         model.answerWith(() -> {
             try {
-                // The slow model of the scenario: each call takes 1.5 s.
-                TimeUnit.MILLISECONDS.sleep(1500);
+                // The slow model of the scenario: each call takes 0.5 s, so the last of the 8 messages waits 3.5 s.
+                TimeUnit.MILLISECONDS.sleep(500);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new IllegalStateException(e);
