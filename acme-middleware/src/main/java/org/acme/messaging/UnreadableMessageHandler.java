@@ -1,4 +1,4 @@
-package org.acme.pricing;
+package org.acme.messaging;
 
 import org.apache.kafka.common.header.Headers;
 
@@ -11,7 +11,7 @@ import jakarta.enterprise.context.ApplicationScoped;
  * goes to the dead-letter topic. The raw bytes stay in the {@code deserialization-failure-data} header.
  */
 @ApplicationScoped
-@Identifier("unreadable-claim-approved")
+@Identifier("unreadable-message")
 public class UnreadableMessageHandler implements DeserializationFailureHandler<Object> {
 
     @Override
