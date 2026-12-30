@@ -17,6 +17,6 @@ public class UnreadableMessageHandler implements DeserializationFailureHandler<O
     @Override
     public Object handleDeserializationFailure(String topic, boolean isKey, String deserializer, byte[] data,
             Exception exception, Headers headers) {
-        throw new UnsupportedOperationException();
+        return null;
     }
 }
