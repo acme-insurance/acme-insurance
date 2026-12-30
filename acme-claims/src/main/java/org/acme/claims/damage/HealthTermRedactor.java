@@ -1,10 +1,12 @@
 package org.acme.claims.damage;
 
 import java.text.Normalizer;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -12,7 +14,7 @@ import jakarta.inject.Inject;
 /**
  * Replaces the configured health terms of a text by {@code [redacted]}, as whole words, ignoring case.
  * A term also matches its plural, and the text is compared in composed Unicode form, so accented letters match
- * however they are encoded.
+ * however they are encoded. An apostrophe in a term matches both the straight and the curly apostrophe.
  */
 @ApplicationScoped
 public class HealthTermRedactor {
@@ -45,9 +47,13 @@ public class HealthTermRedactor {
         return pattern.matcher(composed).replaceAll(Matcher.quoteReplacement(REDACTED));
     }
 
+    private static String quote(String term) {
+        return Arrays.stream(term.split("['\u2019]", -1)).map(Pattern::quote).collect(Collectors.joining("['\u2019]"));
+    }
+
     private static Pattern compile(List<String> terms) {
         List<String> alternatives = terms.stream().map(String::strip).filter(term -> !term.isEmpty())
-                .sorted(Comparator.comparingInt(String::length).reversed()).map(term -> Pattern.quote(Normalizer.normalize(term, Normalizer.Form.NFC))).toList();
+                .sorted(Comparator.comparingInt(String::length).reversed()).map(term -> quote(Normalizer.normalize(term, Normalizer.Form.NFC))).toList();
         if (alternatives.isEmpty()) {
             return null;
         }
