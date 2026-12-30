@@ -8,26 +8,38 @@ Nothing in Acme is authenticated today. Any caller can read every claim, decide 
 
 People reach the applications only through the console, which proxies `/api/{app}/...` to Claims, Pricing and CRM. The applications don't call each other over REST: they talk over Kafka events (ADR 0003, ADR 0009). Agents receive typed facts and never health data (ADR 0009, ADR 0013, ADR 0014). Their least privilege comes from what they are given, not from access checks.
 
+Keycloak is where this ends. It is also a container, a realm, token exchange, and a Dev Service in every test run. Roles, the checks on each endpoint and the delegation chain in the audit log don't depend on how a person signs in. They can come first.
+
 ## Decision
 
-- Keycloak is the identity provider, with one `acme` realm kept in the repository. Dev Services for Keycloak imports it in dev mode and tests. Compose runs a Keycloak container that imports the same file.
-- The realm has four roles: `customer`, `adjuster`, `operator` and `regulator`. Demo users include Marie (a customer, linked to her customer id) and one adjuster.
-- The console signs people in with the OIDC authorization code flow (`quarkus-oidc`, web-app). The proxy never forwards the console's own token. It exchanges it (Keycloak standard token exchange, through `quarkus-oidc-client`) for a token whose audience is the one target application, then forwards that.
-- Claims, Pricing and CRM accept bearer tokens only (`quarkus-oidc`, service). Each endpoint states its roles with `@RolesAllowed`, and a token whose audience is another application is refused.
+### Now: embedded users and roles
+
+- Claims, Pricing, CRM and the console use the Quarkus embedded realm (`quarkus-elytron-security-properties-file`, `quarkus.security.users.embedded.*`) with HTTP Basic authentication.
+- The users are defined once, in the defaults of `acme-middleware`, with hashed passwords, never in plain text. They are demo users: Marie (a customer, linked to her customer id), one adjuster, one operator and one regulator. Compose can replace them through environment variables.
+- There are four roles: `customer`, `adjuster`, `operator` and `regulator`. Each endpoint states its roles with `@RolesAllowed`, and an unauthenticated call gets 401.
   - A customer reads and files only their own claims, and corrects the IBAN of their own claims only.
   - Adjusters read the queue and decide claims.
   - Operators read usage, the agent-call export and the stuck assessments.
   - The regulator reads decided claims and audit trails, and changes nothing.
-- Each application is also a Keycloak client. That is its workload identity, used for its own calls (no person behind them).
-- An event carries who it was produced for, as Kafka headers: `acme-on-behalf-of` (the person's subject, or none) and `acme-workload` (the client id of the producer). The outbox writes them in the business transaction. They are typed facts, never names or free text (ADR 0009).
-- A new middleware component, `identity`, gives the application one interface, `CurrentActor`. It reads the person and workload from the request, or from the headers of the event being consumed. The audit log records both with every entry, so each entry reads as agent, for person, for workload. Application logic and tests depend on the interface, not on Keycloak.
-- Tests use `@TestSecurity` for roles. One test per application uses Dev Services for Keycloak to check that a real token, and one meant for another application, are handled as decided. The e2e tests and demo scripts get tokens for the demo users from the Compose Keycloak, through `demo/token.sh`.
+- The console asks the browser for the user's credentials, and its proxy forwards the same `Authorization` header to the target application. No hop is narrowed yet: each application sees the person's own credentials.
+- An event carries who it was produced for, as Kafka headers: `acme-on-behalf-of` (the user name, or none) and `acme-workload` (the application name). The outbox writes them in the business transaction. They are typed facts, never names typed by a person or free text (ADR 0009).
+- A new middleware component, `identity`, gives the application one interface, `CurrentActor`. It reads the person from the security identity of the request, or from the headers of the event being consumed. The audit log records the person and the workload with every entry, so each entry reads as agent, for person, for workload. Application logic and tests depend on `CurrentActor`, not on the embedded realm.
+- Tests use `@TestSecurity` for roles. The e2e tests and demo scripts call with the demo users' credentials.
+
+### Later: Keycloak
+
+- Keycloak replaces the embedded realm, with one `acme` realm kept in the repository, used by Dev Services and Compose.
+- The console signs people in with the OIDC authorization code flow, and exchanges their token for one whose audience is the one target application (token exchange). Applications accept bearer tokens only and refuse a token meant for another application.
+- Each application becomes a Keycloak client, which is its workload identity.
+- Roles, `@RolesAllowed`, the event headers and `CurrentActor` stay as they are. The switch changes how a person is authenticated, not what they may do.
+- It needs its own decision record, when the demo needs single sign-on or narrowed hops.
 
 ## Consequences
 
-- Every endpoint, demo script and e2e test changes in one go. Each call needs a token, and an unauthenticated call gets 401.
-- Keycloak adds a container to Compose and a Dev Service to the tests. The tests start one Keycloak, shared like the other Dev Services, which adds startup time.
+- Every endpoint, demo script and e2e test changes in one go: each call needs credentials.
+- No new container, no Dev Service, no change to test startup time.
 - The audit trail answers "who was this done for", which step 13 needs: a decision can be traced to the adjuster who took it, and a payment to the customer who corrected the IBAN.
-- The headers are trusted because they were written inside the producer's transaction, not because they are signed. A rogue producer on the broker could forge them. Signed events, Kafka ACLs and policy on topics (the proposal's Kroxylicious) are left for later.
+- Basic authentication sends the password with every call. It is acceptable for demo users behind the console, not for real customers. It also sends the person's own credentials to every application, which is the "too broad" token of the proposal. Keycloak fixes both.
+- The event headers are trusted because they were written inside the producer's transaction, not because they are signed. A rogue producer on the broker could forge them. Signed events, Kafka ACLs and policy on topics (the proposal's Kroxylicious) are left for later.
 - Agents get no identity of their own beyond their name in the chain. Filtering and re-authorising tools per call comes with the first agent that uses tools.
 - Not covered: SPIFFE workload identity, mTLS between services and tenants. Each is a decision of its own.
