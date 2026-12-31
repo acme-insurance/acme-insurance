@@ -81,8 +81,8 @@ class ComposeSetupTest {
     void modulesUpdateTheSchemaInProdAndBuildFromFastJar() throws IOException {
         for (String app : APPS) {
             String properties = Files.readString(ROOT.resolve(app + "/src/main/resources/application.properties"));
-            if (!"acme-crm".equals(app)) {
-                // CRM already moved to Flyway migrations (ADR 0018).
+            if (!"acme-crm".equals(app) && !"acme-claims".equals(app)) {
+                // CRM and Claims already moved to Flyway migrations (ADR 0018).
                 assertThat(properties).contains("%prod.quarkus.hibernate-orm.schema-management.strategy=update");
             }
             assertThat(properties).doesNotContain("comes with the Docker Compose setup");
