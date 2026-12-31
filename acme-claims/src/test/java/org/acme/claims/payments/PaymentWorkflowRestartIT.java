@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 /**
- * The payment workflow state survives a restart (ADR 0010). Dev Services and the {@code drop-and-create} test profile
+ * The payment workflow state survives a restart (ADR 0010). Dev Services
  * cannot keep a database across two starts, so this test starts its own PostgreSQL and Kafka containers and runs the
  * packaged application twice against them. It runs in the {@code integration-test} phase, after the package step.
  */
@@ -99,7 +99,6 @@ class PaymentWorkflowRestartIT {
                 "-Dquarkus.datasource.username=" + postgres.getUsername(),
                 "-Dquarkus.datasource.password=" + postgres.getPassword(),
                 "-Dkafka.bootstrap.servers=" + kafka.getBootstrapServers(),
-                "-Dquarkus.hibernate-orm.schema-management.strategy=update",
                 "-Dacme.payments.fake.invalid-iban-policies=" + POLICY,
                 "-jar", RUNNER.toString());
         builder.environment().put("OPENAI_API_KEY", "not-configured");
