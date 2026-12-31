@@ -5,6 +5,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.acme.audit.AuditEntry;
 import org.acme.audit.AuditLog;
+import org.acme.crm.policy.ProductType;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -213,6 +214,9 @@ class OfferResourceTest {
             entity.text = "Add hail protection.";
             entity.rationale = "Hail claim approved.";
             entity.status = status;
+            entity.productType = ProductType.CAR;
+            entity.yearsAsCustomer = 2;
+            entity.monthsBeforeRenewal = 3;
             entity.createdAt = createdAt;
             entity.persist();
             return entity.id;
