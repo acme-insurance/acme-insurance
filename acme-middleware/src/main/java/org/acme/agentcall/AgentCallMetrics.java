@@ -67,7 +67,11 @@ public class AgentCallMetrics {
      * @param model the requested model name
      */
     void recordShed(String agent, String model) {
-        throw new UnsupportedOperationException();
+        if (registry == null) {
+            return;
+        }
+        Counter.builder(SHED).description("Agent calls shed by a limit").tag("agent", agent).tag("model", model)
+                .register(registry).increment();
     }
 
     private void count(String agent, String model, String type, Integer tokens) {

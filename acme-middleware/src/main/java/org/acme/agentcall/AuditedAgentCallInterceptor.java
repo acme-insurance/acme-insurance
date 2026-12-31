@@ -168,7 +168,11 @@ public class AuditedAgentCallInterceptor {
             String model = tokens.requestedModel() != null ? tokens.requestedModel() : modelOf(method);
             long durationNanos = System.nanoTime() - startNanos;
             long durationMs = Duration.ofNanos(durationNanos).toMillis();
-            metrics.record(agent.getSimpleName(), model, durationNanos, tokens.usage(), failed);
+            if (output instanceof Shed) {
+                metrics.recordShed(agent.getSimpleName(), model);
+            } else {
+                metrics.record(agent.getSimpleName(), model, durationNanos, tokens.usage(), failed);
+            }
             String details = mapper.writeValueAsString(new Details(model, tokens.servedModel(),
                     promptVersions.of(agent), input, output, durationMs, tokens.usage(), currentTraceId()));
             auditLog.record(subject, agent.getSimpleName(), ACTION, details);
