@@ -8,6 +8,7 @@ import org.acme.llm.AgentChatModelSupplier;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.acme.agentcall.AuditSubject;
 import org.acme.agentcall.AuditedAgentCall;
+import org.acme.agentcall.Priority;
 import org.acme.guardrail.ValidatedAnswerGuardrail;
 import org.eclipse.microprofile.faulttolerance.Timeout;
 
@@ -38,7 +39,7 @@ public interface OfferAgent {
             - yearsAsCustomer: {facts.yearsAsCustomer}
             - monthsBeforeRenewal: {facts.monthsBeforeRenewal}
             """)
-    @AuditedAgentCall
+    @AuditedAgentCall(priority = Priority.LOW)
     @OutputGuardrails(ValidatedAnswerGuardrail.class)
     @Timeout
     HailOffer write(@AuditSubject String claimId, OfferFacts facts);

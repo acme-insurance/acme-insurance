@@ -141,7 +141,11 @@ class OfferResourceTest {
 
         assertThat(body).doesNotContain("FOOBAR");
         for (HailOfferStatus allowed : HailOfferStatus.values()) {
-            assertThat(body).contains(allowed.name());
+            if (allowed == HailOfferStatus.DEFERRED) {
+                assertThat(body).doesNotContain(allowed.name());
+            } else {
+                assertThat(body).contains(allowed.name());
+            }
         }
     }
 

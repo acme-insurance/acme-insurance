@@ -4,6 +4,8 @@ import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
 import jakarta.validation.constraints.Min;
 
+import java.time.Duration;
+
 /**
  * Configuration of the offer list.
  */
@@ -16,4 +18,10 @@ public interface OfferConfig {
     @WithDefault("100")
     @Min(1)
     int pageSize();
+
+    /**
+     * How often the job that writes the deferred offers runs.
+     */
+    @WithDefault("1m")
+    Duration deferredRetry();
 }
