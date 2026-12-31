@@ -203,14 +203,16 @@ class PolicyReadTablesTest {
                 new String[] { key(badTypeNumber), badType },
                 new String[] { key(nextNumber), policy(nextNumber, "C-1", 300, 1) }));
 
-        waitForMarker(nextNumber);
+        // Only the records that carry this test's id count: the dead-letter topic also holds the records of the
+        // other test classes. The key is null for one event, so the id is looked for in the key and in the value.
         await().atMost(WAIT).untilAsserted(() -> {
             List<ConsumerRecord<String, String>> dead = org.acme.claims.KafkaTopic.records(deadLetterTopic,
-                    record -> record.key() == null ? record.value() != null && record.value().contains(noKeyNumber)
-                            : record.key().contains(id));
+                    record -> (record.key() != null && record.key().contains(id))
+                            || (record.value() != null && record.value().contains(id)));
             assertThat(dead).extracting(ConsumerRecord::key).containsExactlyInAnyOrder(key(notJsonNumber),
                     key(nullValueNumber), null, key(noLsnNumber), key(badTypeNumber));
         });
+        waitForMarker(nextNumber);
         for (String number : List.of(noKeyNumber, noLsnNumber, badTypeNumber, notJsonNumber, nullValueNumber)) {
             Optional<PolicyRow> row = read(() -> PolicyRow.findByNumber(number));
             assertThat(row).as(number).isEmpty();
