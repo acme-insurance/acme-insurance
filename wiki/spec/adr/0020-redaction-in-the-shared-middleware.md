@@ -1,6 +1,6 @@
 # 20. Redaction in the shared middleware
 
-Status: proposed
+Status: accepted
 
 ## Context
 
