@@ -120,7 +120,7 @@ class ComposeSetupTest {
             var matcher = host.matcher(Files.readString(ROOT.resolve(file)));
             while (matcher.find()) {
                 assertThat(matcher.group(1)).as("host in %s", file)
-                        .isIn("kafka", "postgres", "localhost", "acme-claims", "acme-pricing", "acme-crm",
+                        .isIn("kafka", "postgres", "lgtm", "localhost", "acme-claims", "acme-pricing", "acme-crm",
                                 "quarkus.io", "www.hadronic.com", "api.openai.com");
             }
         }
