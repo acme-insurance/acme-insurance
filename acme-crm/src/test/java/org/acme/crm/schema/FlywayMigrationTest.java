@@ -4,7 +4,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 
@@ -13,17 +12,31 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.junit.platform.launcher.core.LauncherConfig;
+import org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder;
+import org.junit.platform.launcher.core.LauncherFactory;
+import org.junit.platform.launcher.listeners.SummaryGeneratingListener;
+import org.junit.platform.engine.discovery.DiscoverySelectors;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.fail;
 
 @QuarkusTest
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class FlywayMigrationTest {
+class FlywayMigrationTest extends AuditLogCleanup {
+
+    private static DataSource sharedDataSource;
 
     @Inject
     DataSource dataSource;
 
     @Inject
     Flyway flyway;
+
+    @Override
+    DataSource dataSource() {
+        return dataSource;
+    }
 
     @Test
     void ac1MigrationsFromBothLocationsCreateTheTables() throws SQLException {
@@ -34,10 +47,7 @@ class FlywayMigrationTest {
 
     @Test
     void ac2AStartOnMigratedTablesRunsNothingAndKeepsTheRows() throws SQLException {
-        try (var c = dataSource.getConnection(); var st = c.createStatement()) {
-            st.executeUpdate("insert into audit_log (id, subject, actor, action, details, recordedAt) "
-                    + "values (nextval('audit_log_seq'), 's', 'a', 'x', 'd', now())");
-        }
+        insertRowWithSubjectS();
         List<String> before = appliedScripts();
 
         assertThat(flyway.migrate().migrationsExecuted).isZero();
@@ -50,24 +60,45 @@ class FlywayMigrationTest {
         }
     }
 
-    @AfterEach
-    void removeTheRowWithSubjectS() throws SQLException {
-        try (var c = dataSource.getConnection(); var st = c.createStatement()) {
-            st.executeUpdate("delete from audit_log where subject = 's'");
+    @Test
+    void ac2TheRowIsRemovedAfterATestThatFailsAfterTheInsert() throws SQLException {
+        sharedDataSource = dataSource;
+        var listener = new SummaryGeneratingListener();
+        var config = LauncherConfig.builder()
+                .enableLauncherSessionListenerAutoRegistration(false)
+                .enableTestExecutionListenerAutoRegistration(false)
+                .build();
+        var request = LauncherDiscoveryRequestBuilder.request()
+                .selectors(DiscoverySelectors.selectClass(InsertThenFail.class))
+                .configurationParameter("junit.jupiter.extensions.autodetection.enabled", "false")
+                .build();
+        LauncherFactory.create(config).execute(request, listener);
+
+        assertThat(listener.getSummary().getTestsFailedCount()).isEqualTo(1);
+        assertThat(rowsWithSubjectS()).isZero();
+    }
+
+    /**
+     * Inserts the row with subject {@code s} and then fails on purpose. Surefire skips nested classes, so only
+     * {@link #ac2TheRowIsRemovedAfterATestThatFailsAfterTheInsert()} runs it.
+     */
+    static class InsertThenFail extends AuditLogCleanup {
+
+        @Override
+        DataSource dataSource() {
+            return sharedDataSource;
+        }
+
+        @Test
+        void insertThenFail() throws SQLException {
+            insertRowWithSubjectS();
+            fail("fails on purpose after the insert");
         }
     }
 
     @AfterAll
     void ac1NoRowWithSubjectSIsLeftBehind() throws SQLException {
         assertThat(rowsWithSubjectS()).isZero();
-    }
-
-    private int rowsWithSubjectS() throws SQLException {
-        try (var c = dataSource.getConnection(); var st = c.createStatement();
-                var rs = st.executeQuery("select count(*) from audit_log where subject = 's'")) {
-            rs.next();
-            return rs.getInt(1);
-        }
     }
 
     private List<String> tables() throws SQLException {
