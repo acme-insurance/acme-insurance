@@ -7,10 +7,8 @@ import jakarta.enterprise.inject.Default;
 import jakarta.inject.Inject;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.common.TopicPartition;
-import org.eclipse.microprofile.config.Config;
 
 import java.util.Collection;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -33,25 +31,13 @@ public class PolicyPartitionAssignments implements KafkaConsumerRebalanceListene
      */
     public static final String LISTENER_NAME = "policy-partitions";
 
-    private static final List<String> CHANNELS = List.of("policy-customers", "policy-policies", "policy-coverages");
-
     private final Set<String> topics;
     private final Map<String, Set<Integer>> held = new ConcurrentHashMap<>();
     private final Map<String, Integer> sizes = new ConcurrentHashMap<>();
 
     @Inject
-    public PolicyPartitionAssignments(Config config) {
-        this(topicsOf(config));
-    }
-
-    private static Set<String> topicsOf(Config config) {
-        return CHANNELS.stream()
-                .map(channel -> config.getValue("mp.messaging.incoming." + channel + ".topic", String.class))
-                .collect(Collectors.toCollection(TreeSet::new));
-    }
-
-    PolicyPartitionAssignments(PolicyConfig config) {
-        throw new UnsupportedOperationException();
+    public PolicyPartitionAssignments(PolicyConfig config) {
+        this(Set.of(config.customersTopic(), config.policiesTopic(), config.coveragesTopic()));
     }
 
     PolicyPartitionAssignments(Set<String> topics) {
