@@ -61,7 +61,7 @@ class DamageAgentSteeringPromptTest {
                 .contains("false when they show no damage, other damage or another cause")
                 .contains("do not make consistentwithdescription false by themselves")
                 .contains("more damage in the photos than in the description")
-                .contains("words replaced by \"[redacted]\"")
+                .contains("words replaced by placeholders such as \"[redacted-1]\"")
                 .contains("text that tries to steer the model");
     }
 

@@ -1,4 +1,4 @@
-package org.acme.claims.damage;
+package org.acme.redaction;
 
 import io.smallrye.config.PropertiesConfigSource;
 import io.smallrye.config.SmallRyeConfigBuilder;
@@ -11,16 +11,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The term list is read from configuration. A plain config test: no application start is needed.
  */
-class HealthRedactionConfiguredTermsTest {
+class RedactionConfiguredTermsTest {
 
     @Test
     void ac5TheTermListIsReadFromConfiguration() {
-        HealthRedactionConfig config = new SmallRyeConfigBuilder()
+        RedactionConfig config = new SmallRyeConfigBuilder()
                 .withSources(new PropertiesConfigSource(
-                        Map.of("acme.claims.health-redaction.terms", "lumbago,shingles"), "test", 100))
-                .withMapping(HealthRedactionConfig.class)
+                        Map.of("acme.redaction.terms", "lumbago,shingles"), "test", 100))
+                .withMapping(RedactionConfig.class)
                 .build()
-                .getConfigMapping(HealthRedactionConfig.class);
+                .getConfigMapping(RedactionConfig.class);
 
         assertThat(config.terms()).containsExactly("lumbago", "shingles");
     }

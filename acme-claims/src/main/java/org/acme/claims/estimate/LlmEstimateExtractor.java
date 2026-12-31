@@ -7,7 +7,7 @@ import java.util.UUID;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import org.acme.claims.damage.HealthTermRedactor;
+import org.acme.redaction.RedactionService;
 
 /**
  * {@link EstimateExtractor} backed by the {@link EstimateAgent} AI Service. The agent bounds and records the call. The
@@ -20,16 +20,16 @@ public class LlmEstimateExtractor implements EstimateExtractor {
     private static final BigDecimal TOLERANCE = BigDecimal.ONE;
 
     private final EstimateAgent agent;
-    private final HealthTermRedactor redactor;
+    private final RedactionService redactor;
 
     /**
      * Creates the extractor.
      *
      * @param agent the AI Service to call
-     * @param redactor removes the health terms from the estimate before the model and the audit entry see it
+     * @param redactor hides the health terms of the estimate before the model and the audit entry see it
      */
     @Inject
-    public LlmEstimateExtractor(EstimateAgent agent, HealthTermRedactor redactor) {
+    public LlmEstimateExtractor(EstimateAgent agent, RedactionService redactor) {
         this.agent = agent;
         this.redactor = redactor;
     }
@@ -39,7 +39,7 @@ public class LlmEstimateExtractor implements EstimateExtractor {
         if (rawText == null || rawText.isBlank()) {
             throw new EstimateExtractionException("The estimate text is null or blank");
         }
-        String estimateText = redactor.redact(rawText);
+        String estimateText = redactor.redact(rawText).text();
         EstimateAnswer answer;
         try {
             answer = agent.extract(claimId, estimateText);

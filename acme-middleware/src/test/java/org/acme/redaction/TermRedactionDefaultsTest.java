@@ -1,4 +1,4 @@
-package org.acme.claims.damage;
+package org.acme.redaction;
 
 import java.text.Normalizer;
 import java.util.Map;
@@ -12,17 +12,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The redactor with the default term list: French terms, plurals and accented letters. A plain unit test.
  */
-class HealthTermRedactorDefaultsTest {
+class TermRedactionDefaultsTest {
 
-    private final HealthTermRedactor redactor = new HealthTermRedactor(new SmallRyeConfigBuilder()
+    private final TermRedactionService redactor = new TermRedactionService(new SmallRyeConfigBuilder()
             .withSources(new PropertiesConfigSource(Map.of(), "test", 100))
-            .withMapping(HealthRedactionConfig.class)
+            .withMapping(RedactionConfig.class)
             .build()
-            .getConfigMapping(HealthRedactionConfig.class));
+            .getConfigMapping(RedactionConfig.class));
 
     @Test
     void ac1FrenchHealthTermsAreRedactedAndTheDamageIsKept() {
-        String result = redactor.redact("J'ai mal au cou et une blessure à l'épaule, la portière est enfoncée");
+        String result = redactor.redact("J'ai mal au cou et une blessure à l'épaule, la portière est enfoncée").text();
 
         assertThat(result).doesNotContain("mal au cou").doesNotContain("blessure").doesNotContain("épaule")
                 .contains("la portière est enfoncée");
@@ -30,7 +30,7 @@ class HealthTermRedactorDefaultsTest {
 
     @Test
     void ac2PluralsAreRedacted() {
-        String result = redactor.redact("Two doctors, fractures, hospitals and bruises");
+        String result = redactor.redact("Two doctors, fractures, hospitals and bruises").text();
 
         assertThat(result).doesNotContain("doctors").doesNotContain("fractures").doesNotContain("hospitals")
                 .doesNotContain("bruises");
@@ -38,20 +38,20 @@ class HealthTermRedactorDefaultsTest {
 
     @Test
     void ac3ATermEndingWithAnAccentedLetterIsRedacted() {
-        assertThat(redactor.redact("Le conducteur est blessé.")).doesNotContain("blessé");
-        assertThat(redactor.redact("Le conducteur est BLESSÉ.")).doesNotContain("BLESSÉ");
-        assertThat(redactor.redact(Normalizer.normalize("Le conducteur est blessé.", Normalizer.Form.NFD)))
+        assertThat(redactor.redact("Le conducteur est blessé.").text()).doesNotContain("blessé");
+        assertThat(redactor.redact("Le conducteur est BLESSÉ.").text()).doesNotContain("BLESSÉ");
+        assertThat(redactor.redact(Normalizer.normalize("Le conducteur est blessé.", Normalizer.Form.NFD)).text())
                 .doesNotContain("bless");
     }
 
     @Test
     void ac3ATermStartingWithAnAccentedLetterIsRedacted() {
-        assertThat(redactor.redact("Mal à l'épaule")).doesNotContain("paule");
+        assertThat(redactor.redact("Mal à l'épaule").text()).doesNotContain("paule");
     }
 
     @Test
     void ac4ADescriptionWithoutHealthTermIsUnchanged() {
-        assertThat(redactor.redact("Hail damaged the roof")).isEqualTo("Hail damaged the roof");
-        assertThat(redactor.redact("La grêle a abîmé le toit")).isEqualTo("La grêle a abîmé le toit");
+        assertThat(redactor.redact("Hail damaged the roof").text()).isEqualTo("Hail damaged the roof");
+        assertThat(redactor.redact("La grêle a abîmé le toit").text()).isEqualTo("La grêle a abîmé le toit");
     }
 }
