@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import org.acme.redaction.RedactedText;
 import org.acme.redaction.RedactionService;
 
 /**
@@ -39,7 +40,8 @@ public class LlmEstimateExtractor implements EstimateExtractor {
         if (rawText == null || rawText.isBlank()) {
             throw new EstimateExtractionException("The estimate text is null or blank");
         }
-        String estimateText = redactor.redact(rawText).text();
+        RedactedText redacted = redactor.redact(rawText);
+        String estimateText = redacted.text();
         EstimateAnswer answer;
         try {
             answer = agent.extract(claimId, estimateText);
@@ -47,17 +49,17 @@ public class LlmEstimateExtractor implements EstimateExtractor {
             throw new EstimateExtractionException("The model call failed or its answer cannot be used", e);
         }
         try {
-            return map(answer, estimateText);
+            return map(answer, estimateText, redacted);
         } catch (RuntimeException e) {
             throw new EstimateExtractionException("The model answer cannot be mapped to an estimate", e);
         }
     }
 
-    private static ExtractedEstimate map(EstimateAnswer answer, String estimateText) {
+    private ExtractedEstimate map(EstimateAnswer answer, String estimateText, RedactedText redacted) {
         BigDecimal sum = answer.lineItems().stream().map(EstimateLineItem::amount).reduce(BigDecimal.ZERO,
                 BigDecimal::add);
         boolean consistent = answer.total().subtract(sum).abs().compareTo(TOLERANCE) <= 0;
-        return new ExtractedEstimate(garageName(answer.garageName(), estimateText), answer.vehiclePlate(),
+        return new ExtractedEstimate(redactor.unredact(garageName(answer.garageName(), estimateText), redacted), answer.vehiclePlate(),
                 List.copyOf(answer.lineItems()), answer.total(), answer.currency(), consistent,
                 Boolean.TRUE.equals(answer.textSteersModel()));
     }
@@ -65,6 +67,7 @@ public class LlmEstimateExtractor implements EstimateExtractor {
     /**
      * The first line of the estimate that holds the answered name, ignoring case and outer spaces, without its outer
      * spaces. The model answer when no line holds it. The town on that line keeps two garages of one name apart.
+     * The caller restores the redacted words of the name.
      */
     private static String garageName(String answered, String estimateText) {
         String wanted = answered.strip().toLowerCase(Locale.ROOT);
