@@ -15,6 +15,19 @@ class PolicyPartitionAssignmentsTest {
     private final PolicyPartitionAssignments assignments = new PolicyPartitionAssignments(Set.of("a", "b"));
 
     @Test
+    void ac1ItTracksExactlyTheTopicsOfTheConfiguration() {
+        PolicyConfig config = new io.smallrye.config.SmallRyeConfigBuilder().withMapping(PolicyConfig.class)
+                .withDefaultValue("acme.policy.dead-letter-topic", "dlt")
+                .withDefaultValue("acme.policy.customers-topic", "topic-c")
+                .withDefaultValue("acme.policy.policies-topic", "topic-p")
+                .withDefaultValue("acme.policy.coverages-topic", "topic-v").build()
+                .getConfigMapping(PolicyConfig.class);
+
+        assertThat(new PolicyPartitionAssignments(config).topics()).containsExactlyInAnyOrder("topic-c", "topic-p",
+                "topic-v");
+    }
+
+    @Test
     void nothingIsAssignedBeforeTheFirstAssignment() {
         assertThat(assignments.isAssigned("a")).isFalse();
         assertThat(assignments.isAssigned("b")).isFalse();
