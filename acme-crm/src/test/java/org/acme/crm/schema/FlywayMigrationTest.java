@@ -3,7 +3,9 @@ package org.acme.crm.schema;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 
 import javax.sql.DataSource;
 import java.sql.SQLException;
@@ -13,6 +15,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @QuarkusTest
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class FlywayMigrationTest {
 
     @Inject
@@ -43,6 +46,19 @@ class FlywayMigrationTest {
                 var rs = st.executeQuery("select count(*) from audit_log where subject = 's'")) {
             rs.next();
             assertThat(rs.getInt(1)).isEqualTo(1);
+        }
+    }
+
+    @AfterAll
+    void ac1NoRowWithSubjectSIsLeftBehind() throws SQLException {
+        assertThat(rowsWithSubjectS()).isZero();
+    }
+
+    private int rowsWithSubjectS() throws SQLException {
+        try (var c = dataSource.getConnection(); var st = c.createStatement();
+                var rs = st.executeQuery("select count(*) from audit_log where subject = 's'")) {
+            rs.next();
+            return rs.getInt(1);
         }
     }
 
