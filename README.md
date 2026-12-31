@@ -113,7 +113,7 @@ export OPENAI_API_KEY=...
 
   Claims, Pricing and CRM listen on ports 8080, 8085 and 8090. Each has its own PostgreSQL database and keeps its data across restarts.
 
-  CRM creates its tables with Flyway migrations (ADR 0018): `db/migration` in `acme-crm`, and `db/middleware` in `acme-middleware` for `audit_log`. Hibernate only checks them. Databases created before this change are not migrated: delete the Compose volumes once with `docker compose down -v`. Claims and Pricing still let Hibernate update their tables.
+  Claims and CRM create their tables with Flyway migrations (ADR 0018): `db/migration` in `acme-claims` and `acme-crm`, and `db/middleware` in `acme-middleware` for `audit_log`. Hibernate only checks them. Databases created before this change are not migrated: delete the Compose volumes once with `docker compose down -v`. Pricing still lets Hibernate update its tables.
 
   The same PostgreSQL also holds `acme_policy`, the database of the legacy Policy admin (customers, policies, coverages). `policy-db/` has its schema and seed, run once on an empty volume. PostgreSQL runs with `wal_level=logical` for Debezium (ADR 0013).
 
