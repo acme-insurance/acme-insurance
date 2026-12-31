@@ -21,6 +21,7 @@ import io.opentelemetry.api.trace.SpanContext;
 import jakarta.interceptor.AroundInvoke;
 import jakarta.interceptor.Interceptor;
 import jakarta.interceptor.InvocationContext;
+import org.jboss.logging.Logger;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -31,6 +32,8 @@ import tools.jackson.databind.ObjectMapper;
 @Interceptor
 @jakarta.annotation.Priority(Interceptor.Priority.PLATFORM_AFTER)
 public class AuditedAgentCallInterceptor {
+
+    private static final Logger LOG = Logger.getLogger(AuditedAgentCallInterceptor.class);
 
     static final String ACTION = "agent-call";
     static final String FAILED_REASON = "The model call failed or timed out";
@@ -168,12 +171,24 @@ public class AuditedAgentCallInterceptor {
             String model = tokens.requestedModel() != null ? tokens.requestedModel() : modelOf(method);
             long durationNanos = System.nanoTime() - startNanos;
             long durationMs = Duration.ofNanos(durationNanos).toMillis();
-            metrics.record(agent.getSimpleName(), model, durationNanos, tokens.usage(), failed);
+            recordMetrics(agent, model, durationNanos, tokens, failed);
             String details = mapper.writeValueAsString(new Details(model, tokens.servedModel(),
                     promptVersions.of(agent), input, output, durationMs, tokens.usage(), currentTraceId()));
             auditLog.record(subject, agent.getSimpleName(), ACTION, details);
         } catch (RuntimeException e) {
             throw new AgentCallException(NOT_RECORDED);
+        }
+    }
+
+    /**
+     * Records the meters. A metrics error is logged and goes no further: the audit entry matters more.
+     */
+    private void recordMetrics(Class<?> agent, String model, long durationNanos, TokenUsageScope tokens,
+            boolean failed) {
+        try {
+            metrics.record(agent.getSimpleName(), model, durationNanos, tokens.usage(), failed);
+        } catch (RuntimeException e) {
+            LOG.warnf(e, "The metrics of an agent call of %s could not be recorded", agent.getSimpleName());
         }
     }
 
