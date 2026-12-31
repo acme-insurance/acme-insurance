@@ -1,4 +1,4 @@
-package org.acme.claims.damage;
+package org.acme.redaction;
 
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
@@ -7,13 +7,13 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The default term list of {@link HealthRedactionConfig}.
+ * The default term list of {@link RedactionConfig}.
  */
 @QuarkusTest
-class HealthRedactionConfigTest {
+class RedactionConfigTest {
 
     @Inject
-    HealthRedactionConfig config;
+    RedactionConfig config;
 
     @Test
     void ac5DefaultListHoldsCommonInjuryAndMedicalWords() {

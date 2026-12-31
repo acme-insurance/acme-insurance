@@ -85,7 +85,7 @@ class DamageAgentHealthTest {
 
         assertThat(model.requests()).hasSize(1);
         String prompt = model.requests().getFirst().messages().toString();
-        assertThat(prompt).contains("[redacted]").doesNotContain("neck").doesNotContain("hurt");
+        assertThat(prompt).contains("[redacted-1]").doesNotContain("neck").doesNotContain("hurt");
     }
 
     @Test
@@ -101,7 +101,7 @@ class DamageAgentHealthTest {
 
         String prompt = model.requests().getFirst().messages().stream()
                 .filter(dev.langchain4j.data.message.UserMessage.class::isInstance).toList().toString();
-        assertThat(prompt).contains("Hail damaged the roof and the hood.").doesNotContain("[redacted]");
+        assertThat(prompt).contains("Hail damaged the roof and the hood.").doesNotContain("[redacted");
     }
 
     @Test

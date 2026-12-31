@@ -1,4 +1,4 @@
-package org.acme.claims.damage;
+package org.acme.redaction;
 
 import java.util.List;
 
@@ -6,13 +6,13 @@ import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
 
 /**
- * Settings of the health term redaction applied to the claim description before it reaches the damage agent.
+ * Settings of the redaction applied before a text reaches a model.
  */
-@ConfigMapping(prefix = "acme.claims.health-redaction")
-public interface HealthRedactionConfig {
+@ConfigMapping(prefix = "acme.redaction")
+public interface RedactionConfig {
 
     /**
-     * Health and medical terms replaced by {@code [redacted]}, matched as whole words (plurals included), ignoring case. English and French.
+     * Terms replaced by a placeholder, matched as whole words (plurals included), ignoring case. The default is the list of health and medical terms, English and French.
      */
     @WithDefault("injury,injuries,injured,hurt,pain,painful,ache,aching,whiplash,neck,back pain,fracture,fractured,"
             + "broken bone,sprain,sprained,bruise,bruised,bleeding,concussion,hospital,doctor,nurse,surgery,"

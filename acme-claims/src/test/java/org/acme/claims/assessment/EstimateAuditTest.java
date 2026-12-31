@@ -212,7 +212,7 @@ class EstimateAuditTest {
                 + "TOTAL: 5,100.00 EUR");
 
         String details = onlyEstimateEntry(id).details();
-        assertThat(mapper.readTree(details).get("input").asString()).contains("a sore [redacted] 80.00");
+        assertThat(mapper.readTree(details).get("input").asString()).contains("a sore [redacted-1] 80.00");
         assertThat(details).doesNotContain("neck");
         assertThat(model.messages()).noneMatch(message -> message.contains("neck"));
     }

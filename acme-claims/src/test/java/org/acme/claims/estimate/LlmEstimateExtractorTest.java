@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
-import org.acme.claims.damage.HealthTermRedactor;
+import org.acme.redaction.TermRedactionService;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -41,7 +41,7 @@ class LlmEstimateExtractorTest {
 
     private static EstimateExtractor extractor(Supplier<EstimateAnswer> answer) {
         EstimateAgent agent = (claimId, text) -> answer.get();
-        return new LlmEstimateExtractor(agent, new HealthTermRedactor(() -> List.of()));
+        return new LlmEstimateExtractor(agent, new TermRedactionService(() -> List.of()));
     }
 
     @Test

@@ -1,4 +1,4 @@
-package org.acme.claims.damage;
+package org.acme.redaction;
 
 import java.util.List;
 
@@ -10,15 +10,15 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Unit tests of {@link HealthTermGuardrail}, without a chat model.
+ * Unit tests of {@link RedactionGuardrail}, without a chat model.
  */
-class HealthTermGuardrailTest {
+class RedactionGuardrailTest {
 
-    private static HealthTermGuardrail guardrail(String... terms) {
-        return new HealthTermGuardrail(new HealthTermRedactor(() -> List.of(terms)));
+    private static RedactionGuardrail guardrail(String... terms) {
+        return new RedactionGuardrail(new TermRedactionService(() -> List.of(terms)));
     }
 
-    private static String rewritten(HealthTermGuardrail guardrail, String text) {
+    private static String rewritten(RedactionGuardrail guardrail, String text) {
         InputGuardrailResult result = guardrail.validate(UserMessage.from(text));
         assertThat(result.result()).isIn(GuardrailResult.Result.SUCCESS, GuardrailResult.Result.SUCCESS_WITH_RESULT);
         return result.successfulText() == null ? text : result.successfulText();
@@ -27,25 +27,25 @@ class HealthTermGuardrailTest {
     @Test
     void ac4ReplacesAHealthTermAndKeepsTheRest() {
         assertThat(rewritten(guardrail("neck"), "Hail hit the car and I hurt my neck."))
-                .isEqualTo("Hail hit the car and I hurt my [redacted].");
+                .isEqualTo("Hail hit the car and I hurt my [redacted-1].");
     }
 
     @Test
     void ac4MatchesUpperCase() {
-        assertThat(rewritten(guardrail("neck"), "MY NECK HURTS")).isEqualTo("MY [redacted] HURTS");
+        assertThat(rewritten(guardrail("neck"), "MY NECK HURTS")).isEqualTo("MY [redacted-1] HURTS");
     }
 
     @Test
     void ac4MatchesATermInsideALongerSentence() {
         assertThat(rewritten(guardrail("whiplash", "hospital"),
                 "On the way home from work, in the rain, I got Whiplash and went to the hospital at night."))
-                .isEqualTo("On the way home from work, in the rain, I got [redacted] and went to the [redacted] at night.");
+                .isEqualTo("On the way home from work, in the rain, I got [redacted-1] and went to the [redacted-2] at night.");
     }
 
     @Test
     void ac4ReplacesEveryOccurrenceAndMultiWordTerms() {
         assertThat(rewritten(guardrail("back pain", "pain"), "Back pain, then more pain."))
-                .isEqualTo("[redacted], then more [redacted].");
+                .isEqualTo("[redacted-1], then more [redacted-2].");
     }
 
     @Test
@@ -62,7 +62,7 @@ class HealthTermGuardrailTest {
 
     @Test
     void ac4TreatsTermCharactersLiterally() {
-        assertThat(rewritten(guardrail("a.b"), "axb and a.b")).isEqualTo("axb and [redacted]");
+        assertThat(rewritten(guardrail("a.b"), "axb and a.b")).isEqualTo("axb and [redacted-1]");
     }
 
     @Test
