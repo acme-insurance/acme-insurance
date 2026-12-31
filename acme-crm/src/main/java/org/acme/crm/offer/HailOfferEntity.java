@@ -6,6 +6,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import org.acme.crm.policy.ProductType;
 
 import java.time.Instant;
 import java.util.List;
@@ -27,11 +28,28 @@ public class HailOfferEntity extends PanacheEntity {
     @Column(nullable = false, updatable = false)
     public String policyNumber;
 
-    @Column(nullable = false, updatable = false, length = 4000)
+    /**
+     * The offer text, {@code null} while the offer is {@code DEFERRED}.
+     */
+    @Column(length = 4000)
     public String text;
 
-    @Column(nullable = false, updatable = false, length = 4000)
+    /**
+     * Why the offer is made this way, {@code null} while the offer is {@code DEFERRED}.
+     */
+    @Column(length = 4000)
     public String rationale;
+
+    /**
+     * The typed facts the offer is written from, kept so a deferred offer can be written later. {@code null} for an
+     * offer stored before they were kept.
+     */
+    @Enumerated(EnumType.STRING)
+    public ProductType productType;
+
+    public Integer yearsAsCustomer;
+
+    public Integer monthsBeforeRenewal;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
