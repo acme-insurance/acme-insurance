@@ -45,7 +45,7 @@ class TracesInComposeStackTest {
         marie.approve();
         await().atMost(Duration.ofMinutes(2)).pollInterval(Duration.ofSeconds(1)).ignoreExceptions()
                 .untilAsserted(() -> assertThat(marie.outcomeSizes()).containsExactly(1, 1, 1));
-        List<String> traceIds = marie.traceIds();
+        List<String> traceIds = marie.approvalTraceIds();
         assertThat(traceIds).isNotEmpty();
 
         // The receiver takes a few seconds to index a trace, and the applications export in batches.
