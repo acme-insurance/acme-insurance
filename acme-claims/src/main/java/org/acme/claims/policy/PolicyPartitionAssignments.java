@@ -50,6 +50,10 @@ public class PolicyPartitionAssignments implements KafkaConsumerRebalanceListene
                 .collect(Collectors.toCollection(TreeSet::new));
     }
 
+    PolicyPartitionAssignments(PolicyConfig config) {
+        throw new UnsupportedOperationException();
+    }
+
     PolicyPartitionAssignments(Set<String> topics) {
         this.topics = new TreeSet<>(topics);
     }
