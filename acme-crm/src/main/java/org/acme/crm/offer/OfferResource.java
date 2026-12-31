@@ -40,10 +40,13 @@ public class OfferResource {
         HailOfferStatus parsed;
         try {
             parsed = HailOfferStatus.valueOf(status);
+            if (parsed == HailOfferStatus.DEFERRED) {
+                throw new IllegalArgumentException();
+            }
         } catch (IllegalArgumentException e) {
             throw new BadRequestException(Response.status(Response.Status.BAD_REQUEST)
                     .type(MediaType.TEXT_PLAIN)
-                    .entity("Unknown status, allowed values: " + Arrays.toString(HailOfferStatus.values()))
+                    .entity("Unknown status, allowed values: " + Arrays.stream(HailOfferStatus.values()).filter(s -> s != HailOfferStatus.DEFERRED).toList())
                     .build());
         }
         return decider.list(parsed);

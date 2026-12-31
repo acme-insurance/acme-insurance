@@ -96,4 +96,17 @@ public class HailOfferEntity extends PanacheEntity {
     public static boolean existsByClaimId(UUID claimId) {
         return count("claimId", claimId) > 0;
     }
+
+    /**
+     * Gives the facts a deferred offer is written from.
+     *
+     * @return the facts
+     * @throws IllegalStateException when the offer has no facts
+     */
+    public OfferFacts facts() {
+        if (productType == null || yearsAsCustomer == null || monthsBeforeRenewal == null) {
+            throw new IllegalStateException("The offer has no facts");
+        }
+        return new OfferFacts(productType, yearsAsCustomer, monthsBeforeRenewal);
+    }
 }
