@@ -115,6 +115,8 @@ export OPENAI_API_KEY=...
 
   The stack also runs `grafana/otel-lgtm`, which receives the traces of the three applications (ADR 0016). Open Grafana on http://localhost:3000 (admin/admin) and look in Explore, with the Tempo data source. The applications work without this container.
 
+  CRM creates its tables with Flyway migrations (ADR 0018): `db/migration` in `acme-crm`, and `db/middleware` in `acme-middleware` for `audit_log`. Hibernate only checks them. Databases created before this change are not migrated: delete the Compose volumes once with `docker compose down -v`. Claims and Pricing still let Hibernate update their tables.
+
   The same PostgreSQL also holds `acme_policy`, the database of the legacy Policy admin (customers, policies, coverages). `policy-db/` has its schema and seed, run once on an empty volume. PostgreSQL runs with `wal_level=logical` for Debezium (ADR 0013).
 
 ## Models per agent
