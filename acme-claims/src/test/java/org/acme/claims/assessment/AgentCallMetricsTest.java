@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.langchain4j.model.chat.request.ChatRequest;
 import io.micrometer.core.instrument.Meter;
-import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
@@ -50,7 +50,7 @@ class AgentCallMetricsTest {
     @Inject
     StubChatModel model;
     @Inject
-    MeterRegistry registry;
+    SimpleMeterRegistry registry;
     @Inject
     LlmConfig config;
 
