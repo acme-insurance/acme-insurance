@@ -45,9 +45,19 @@ public final class KafkaTopic {
      */
     public static List<ConsumerRecord<String, String>> records(String topic,
             Predicate<ConsumerRecord<String, String>> matches) {
+        return records(topic, matches, ConfigProvider.getConfig().getValue("kafka.bootstrap.servers", String.class),
+                READ_TIMEOUT);
+    }
+
+    static List<ConsumerRecord<String, String>> records(String topic,
+            Predicate<ConsumerRecord<String, String>> matches, String bootstrapServers, Duration readTimeout) {
+        throw new UnsupportedOperationException();
+    }
+
+    private static List<ConsumerRecord<String, String>> oldRecords(String topic,
+            Predicate<ConsumerRecord<String, String>> matches, String bootstrapServers, Duration READ_TIMEOUT) {
         Map<String, Object> config = Map.of(
-                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
-                ConfigProvider.getConfig().getValue("kafka.bootstrap.servers", String.class),
+                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers,
                 ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false,
                 ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class,
                 ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
