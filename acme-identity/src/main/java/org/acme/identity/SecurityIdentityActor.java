@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.context.ContextNotActiveException;
 import org.eclipse.microprofile.config.Config;
 
 /**
@@ -35,10 +36,15 @@ public class SecurityIdentityActor implements CurrentActor {
         if (TASK_PERSON.isBound()) {
             return Optional.of(TASK_PERSON.get());
         }
-        if (identity.isAnonymous()) {
+        try {
+            if (identity.isAnonymous()) {
+                return Optional.empty();
+            }
+            return Optional.ofNullable(identity.getPrincipal().getName());
+        } catch (ContextNotActiveException e) {
+            // No request runs, for example a message consumed without a person in its headers.
             return Optional.empty();
         }
-        return Optional.ofNullable(identity.getPrincipal().getName());
     }
 
     @Override
