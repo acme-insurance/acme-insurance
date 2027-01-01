@@ -9,8 +9,8 @@ Pricing and CRM will run agents. Each agent call must be in an audit log with it
 ## Decision
 
 - A Maven module, `acme-middleware`, holds the middleware components that more than one application uses. It starts with the audit log and the prompt versions.
-- Applications may depend on `acme-api` and `acme-middleware`, and never on each other.
-- `acme-middleware` depends on no other Acme module, and holds no insurance logic: no claim, policy, offer or tariff type.
+- Applications may depend on `acme-api`, `acme-middleware` and `acme-identity`, and never on each other.
+- `acme-middleware` depends on no other Acme module than `acme-identity` (ADR 0019), and holds no insurance logic: no claim, policy, offer or tariff type.
 - Each application keeps its own database. The audit log tables of Claims, Pricing and CRM are separate.
 - A component moves to `acme-middleware` when a second application needs it, not before.
 

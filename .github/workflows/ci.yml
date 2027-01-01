@@ -56,7 +56,7 @@ jobs:
           - shard: claims-other
             args: -pl acme-claims -Dtest='!org/acme/claims/payments/**,!org/acme/claims/assessment/**' -DskipITs
           - shard: others
-            args: -T 4 -pl acme-api,acme-middleware,acme-pricing,acme-crm,acme-console
+            args: -T 4 -pl acme-api,acme-identity,acme-middleware,acme-pricing,acme-crm,acme-console
     name: test (${{ matrix.shard }})
     steps:
       - uses: actions/checkout@v7.0.1

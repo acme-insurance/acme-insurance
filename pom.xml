@@ -12,6 +12,7 @@
 
     <modules>
         <module>acme-api</module>
+        <module>acme-identity</module>
         <module>acme-middleware</module>
         <module>acme-claims</module>
         <module>acme-pricing</module>

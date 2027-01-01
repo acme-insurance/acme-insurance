@@ -23,6 +23,6 @@ class SecurityOnTest {
         var body = given().auth().preemptive().basic("dupont", "demo").get("/test/actor")
                 .then().statusCode(200).extract().jsonPath();
         assertThat(body.getString("person")).isEqualTo("dupont");
-        assertThat(body.getString("workload")).isEqualTo("acme-middleware");
+        assertThat(body.getString("workload")).isEqualTo("acme-identity");
     }
 }

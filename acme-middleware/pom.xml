@@ -71,8 +71,9 @@
             <artifactId>quarkus-hibernate-validator</artifactId>
         </dependency>
         <dependency>
-            <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-elytron-security-properties-file</artifactId>
+            <groupId>org.acme</groupId>
+            <artifactId>acme-identity</artifactId>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>io.quarkus</groupId>
@@ -121,7 +122,7 @@
                                         <exclude>org.acme:acme-pricing</exclude>
                                         <exclude>org.acme:acme-crm</exclude>
                                     </excludes>
-                                    <message>ADR 0008: acme-middleware depends on no other Acme module.</message>
+                                    <message>ADR 0008: acme-middleware depends on no other Acme module than acme-identity (ADR 0019).</message>
                                 </bannedDependencies>
                             </rules>
                         </configuration>
