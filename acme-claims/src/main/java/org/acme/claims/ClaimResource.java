@@ -44,7 +44,10 @@ public class ClaimResource {
 
     private final IbanCorrectionService ibanCorrections;
 
-    public ClaimResource(ClaimService claims, IbanCorrectionService ibanCorrections) {
+    private final ClaimAccess access;
+
+    public ClaimResource(ClaimService claims, IbanCorrectionService ibanCorrections, ClaimAccess access) {
+        this.access = access;
         this.claims = claims;
         this.ibanCorrections = ibanCorrections;
     }

@@ -34,6 +34,16 @@ public interface ClaimService {
     List<ClaimResponse> list(ClaimStatus status, int page);
 
     /**
+     * Lists one page of the claims on some policies, newest registration first, ties by id.
+     *
+     * @param policyNumbers the policy numbers to keep
+     * @param status the status to keep, or {@code null} for every status
+     * @param page the page number, starting at 0
+     * @return the claims of the page, empty when there are none
+     */
+    List<ClaimResponse> listOf(List<String> policyNumbers, ClaimStatus status, int page);
+
+    /**
      * Stores the adjuster's approval or rejection of a claim that awaits an adjuster.
      *
      * @param id the claim id

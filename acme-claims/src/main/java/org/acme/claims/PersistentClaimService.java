@@ -88,6 +88,11 @@ public class PersistentClaimService implements ClaimService {
     }
 
     @Override
+    public List<ClaimResponse> listOf(List<String> policyNumbers, ClaimStatus status, int page) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
     public DecidedClaimsSummaryResponse summarizeDecided(String garage, IncidentType incidentType, LocalDate from,
             LocalDate to, int page) {
         ClaimEntity.DecidedFilter filter = new ClaimEntity.DecidedFilter(garage, incidentType, from, to);
