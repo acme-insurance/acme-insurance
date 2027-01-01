@@ -20,4 +20,29 @@ public interface CurrentActor {
      * @return the value of {@code quarkus.application.name}
      */
     String workload();
+
+    /**
+     * Runs a task for a given person, on the current thread and on the threads the task forks with structured
+     * concurrency. Inside the task, {@link #person()} returns that person. Use it where no request is running, for
+     * example an assessment started by a job.
+     *
+     * @param person the person, or {@code null} to leave {@link #person()} as it is
+     * @param task the task
+     * @param <T> the type of the result
+     * @return the result of the task
+     */
+    <T> T runFor(String person, java.util.function.Supplier<T> task);
+
+    /**
+     * Runs a task for a given person, see {@link #runFor(String, java.util.function.Supplier)}.
+     *
+     * @param person the person, or {@code null} to leave {@link #person()} as it is
+     * @param task the task
+     */
+    default void runFor(String person, Runnable task) {
+        runFor(person, () -> {
+            task.run();
+            return null;
+        });
+    }
 }

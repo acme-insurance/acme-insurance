@@ -97,6 +97,13 @@ public class ClaimEntity extends PanacheEntityBase {
     public String proposalTraceparent;
 
     /**
+     * The signed-in person who filed the claim, null when security is off. The assessment runs for this person
+     * (ADR 0019).
+     */
+    @Column(length = 200)
+    public String registeredBy;
+
+    /**
      * Why the claim goes to an adjuster, in the order of the routing rules. Empty for an automatic decision.
      */
     @ElementCollection

@@ -2,6 +2,7 @@ package org.acme.identity;
 
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
+import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
 import static io.restassured.RestAssured.given;
@@ -10,6 +11,26 @@ import static org.assertj.core.api.Assertions.assertThat;
 @QuarkusTest
 @TestProfile(SecurityOnProfile.class)
 class SecurityOnTest {
+
+    @Inject
+    CurrentActor actor;
+
+    @Test
+    void runForGivesThePersonInsideTheTaskOnly() {
+        assertThat(actor.person()).isEmpty();
+
+        String inside = actor.runFor("marie", () -> actor.person().orElse(""));
+
+        assertThat(inside).isEqualTo("marie");
+        assertThat(actor.person()).isEmpty();
+    }
+
+    @Test
+    void runForWithoutPersonLeavesThePersonAsItIs() {
+        String inside = actor.runFor(null, () -> actor.person().orElse("none"));
+
+        assertThat(inside).isEqualTo("none");
+    }
 
     @Test
     void ac2AnonymousGets401MarieGets403DupontGets200() {

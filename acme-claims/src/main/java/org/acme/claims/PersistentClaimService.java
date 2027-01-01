@@ -26,6 +26,7 @@ import org.acme.api.claims.ValueTier;
 import org.acme.audit.AuditEntry;
 import org.acme.audit.AuditLog;
 import org.acme.claims.payments.PaymentService;
+import org.acme.identity.CurrentActor;
 import org.jboss.logging.Logger;
 import tools.jackson.databind.ObjectMapper;
 
@@ -50,10 +51,11 @@ public class PersistentClaimService implements ClaimService {
     private final DecisionRecorder decisions;
     private final AuditLog auditLog;
     private final PaymentService payments;
+    private final CurrentActor actor;
 
     public PersistentClaimService(Signal<ClaimRegistered> registered, ObjectMapper mapper, Clock clock,
             AdjusterQueueConfig queue, ClaimListConfig list, DecisionRecorder decisions, AuditLog auditLog,
-            PaymentService payments) {
+            PaymentService payments, CurrentActor actor) {
         this.registered = registered;
         this.mapper = mapper;
         this.clock = clock;
@@ -62,6 +64,7 @@ public class PersistentClaimService implements ClaimService {
         this.decisions = decisions;
         this.auditLog = auditLog;
         this.payments = payments;
+        this.actor = actor;
     }
 
     /**
@@ -165,9 +168,18 @@ public class PersistentClaimService implements ClaimService {
                 checkWithinEstimate(claim, request.amount());
             }
             ProposalTrace.linkCurrentSpanTo(claim.proposalTraceparent);
-            decisions.record(claim, request.outcome(), request.amount(), request.adjuster(), request.rationale());
+            decisions.record(claim, request.outcome(), request.amount(), adjusterOf(request),
+                    request.rationale());
             return toResponse(claim);
         });
+    }
+
+    /**
+     * With security on, the adjuster is the signed-in person: nobody signs as somebody else (ADR 0019). With
+     * security off, the name in the request is kept.
+     */
+    private String adjusterOf(DecisionRequest request) {
+        return actor.person().orElse(request.adjuster());
     }
 
     /**
@@ -211,6 +223,7 @@ public class PersistentClaimService implements ClaimService {
         claim.description = request.description();
         claim.documentIds = new ArrayList<>(request.documentIds());
         claim.status = ClaimStatus.REGISTERED;
+        claim.registeredBy = actor.person().orElse(null);
         claim.persist();
         return toResponse(claim);
     }
