@@ -130,6 +130,20 @@ class ClaimAuditTrailTest {
     }
 
     @Test
+    void ac5EachEntryShowsThePersonAndTheWorkload() {
+        UUID id = registerMarie();
+        awaitEnd(id);
+
+        List<AuditEntryResponse> entries = trail(id);
+
+        assertThat(entries).isNotEmpty();
+        assertThat(entries).allSatisfy(entry -> {
+            assertThat(entry.workload()).isEqualTo("acme-claims");
+            assertThat(entry.onBehalfOf()).isNull();
+        });
+    }
+
+    @Test
     void ac1TheTrailListsAgentsCoverageRoutingAndDecisionInRecordingOrder() {
         UUID id = registerMarie();
         awaitEnd(id);
