@@ -13,5 +13,13 @@ export function changedWarning(entry) {
  * The link to the trace of an agent-call entry, or an empty text.
  */
 export function traceLink(entry, traceUrl) {
-  throw new Error('not implemented');
+  if (!traceUrl || entry?.action !== 'agent-call') {
+    return '';
+  }
+  try {
+    const traceId = JSON.parse(entry.details)?.traceId;
+    return typeof traceId === 'string' && traceId ? traceUrl.replace('{traceId}', encodeURIComponent(traceId)) : '';
+  } catch {
+    return '';
+  }
 }

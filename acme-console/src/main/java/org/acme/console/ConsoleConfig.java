@@ -1,6 +1,7 @@
 package org.acme.console;
 
 import io.smallrye.config.ConfigMapping;
+import io.smallrye.config.WithConverter;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Optional;
@@ -45,5 +46,6 @@ public interface ConsoleConfig {
      * URL that opens one trace in the trace viewer, with a {@code {traceId}} placeholder. Without it, the page shows no
      * link to a trace.
      */
+    @WithConverter(TraceUrlConverter.class)
     Optional<String> traceUrl();
 }
