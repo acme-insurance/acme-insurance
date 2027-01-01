@@ -9,6 +9,7 @@ import io.smallrye.common.annotation.RunOnVirtualThread;
 import jakarta.transaction.Transactional;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -37,6 +38,7 @@ public class ExposureResource {
      * @return the number of losses and their total in euros over the exposure period
      */
     @GET
+    @RolesAllowed({"adjuster", "regulator"})
     @Transactional
     public ExposureResponse exposure(@PathParam("region") @Pattern(regexp = REGION_PATTERN) String region,
             @QueryParam("incidentType") @NotNull IncidentType incidentType) {

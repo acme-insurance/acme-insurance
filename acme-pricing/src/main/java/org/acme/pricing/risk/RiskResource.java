@@ -6,6 +6,7 @@ import io.smallrye.common.annotation.RunOnVirtualThread;
 import jakarta.transaction.Transactional;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.Path;
@@ -25,6 +26,7 @@ public class RiskResource {
      * @return the latest risk reassessment, or 404 when the policy has none
      */
     @GET
+    @RolesAllowed({"adjuster", "regulator"})
     @Transactional
     public RiskResponse risk(@PathParam("policyNumber") @NotBlank @Size(max = 64) String policyNumber) {
         RiskEntity risk = RiskEntity.findLatest(policyNumber)

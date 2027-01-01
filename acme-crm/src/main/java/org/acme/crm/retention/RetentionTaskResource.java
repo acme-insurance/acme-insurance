@@ -2,6 +2,7 @@ package org.acme.crm.retention;
 
 import io.smallrye.common.annotation.RunOnVirtualThread;
 import jakarta.transaction.Transactional;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.QueryParam;
@@ -30,6 +31,7 @@ public class RetentionTaskResource {
      * @return the open tasks, empty if there is none
      */
     @GET
+    @RolesAllowed("adjuster")
     @Transactional
     public List<RetentionTaskResponse> listOpen(@QueryParam("claimId") UUID claimId) {
         List<RetentionTaskEntity> tasks = claimId == null

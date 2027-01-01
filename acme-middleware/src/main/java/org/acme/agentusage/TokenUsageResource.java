@@ -2,6 +2,7 @@ package org.acme.agentusage;
 
 import io.smallrye.common.annotation.RunOnVirtualThread;
 import jakarta.ws.rs.BadRequestException;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.QueryParam;
@@ -45,6 +46,7 @@ public class TokenUsageResource {
      * @return one row per agent and model sorted by name, empty when no call is in the window
      */
     @GET
+    @RolesAllowed("operator")
     public List<TokenUsageResponse> tokens(@QueryParam("from") String from, @QueryParam("to") String to) {
         Instant start = parse(from, "from");
         Instant end = parse(to, "to");
