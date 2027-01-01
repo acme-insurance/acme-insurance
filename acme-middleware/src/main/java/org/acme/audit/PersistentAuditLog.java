@@ -1,6 +1,7 @@
 package org.acme.audit;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import org.acme.identity.CurrentActor;
 import jakarta.transaction.Transactional;
 
 import java.nio.ByteBuffer;
@@ -19,6 +20,12 @@ import java.util.Optional;
  */
 @ApplicationScoped
 public class PersistentAuditLog implements AuditLog {
+
+    private final CurrentActor currentActor;
+
+    PersistentAuditLog(CurrentActor currentActor) {
+        this.currentActor = currentActor;
+    }
 
     /**
      * Length of the subject, actor and action columns in {@link AuditEntryEntity}.
@@ -43,6 +50,8 @@ public class PersistentAuditLog implements AuditLog {
         row.actor = actor;
         row.action = action;
         row.details = details;
+        row.onBehalfOf = currentActor.person().orElse(null);
+        row.workload = currentActor.workload();
         row.recordedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
         row.hash = hash(row, previousHash);
         row.persist();
@@ -106,9 +115,15 @@ public class PersistentAuditLog implements AuditLog {
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 is not available", e);
         }
-        for (String field : new String[] { row.subject, row.actor, row.action, row.details,
+        List<String> fields = new ArrayList<>(List.of(row.subject, row.actor, row.action, row.details,
                 row.recordedAt.getEpochSecond() + "." + row.recordedAt.getNano(),
-                previousHash == null ? "" : previousHash }) {
+                previousHash == null ? "" : previousHash));
+        if (row.workload != null) {
+            // Rows stored before the two columns existed have no workload and keep their old hash.
+            fields.add(row.onBehalfOf == null ? "" : row.onBehalfOf);
+            fields.add(row.workload);
+        }
+        for (String field : fields) {
             byte[] bytes = field.getBytes(StandardCharsets.UTF_8);
             digest.update(ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
             digest.update(bytes);
