@@ -8,3 +8,18 @@
 export function changedWarning(entry) {
   return entry?.changed === true ? 'Warning: this entry changed after it was recorded.' : '';
 }
+
+/**
+ * The link to the trace of an agent-call entry, or an empty text.
+ */
+export function traceLink(entry, traceUrl) {
+  if (!traceUrl || entry?.action !== 'agent-call') {
+    return '';
+  }
+  try {
+    const traceId = JSON.parse(entry.details)?.traceId;
+    return typeof traceId === 'string' && traceId ? traceUrl.replace('{traceId}', encodeURIComponent(traceId)) : '';
+  } catch {
+    return '';
+  }
+}

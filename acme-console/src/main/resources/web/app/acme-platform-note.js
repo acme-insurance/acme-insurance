@@ -1,6 +1,6 @@
 import { LitElement, html, css } from 'lit';
 import { sectionLabel } from './styles.js';
-import { changedWarning } from './audit.js';
+import { changedWarning, traceLink } from './audit.js';
 
 const FIXED_NOTES = [
   'Outbox: events to other applications are stored in the same transaction as the decision.',
@@ -17,6 +17,7 @@ export class AcmePlatformNote extends LitElement {
     claimId: { type: String, attribute: 'claim-id' },
     _entries: { state: true },
     _error: { state: true },
+    _traceUrl: { state: true },
   };
 
   static styles = [
@@ -95,6 +96,7 @@ export class AcmePlatformNote extends LitElement {
     }
     const claimId = this.claimId;
     try {
+      this._traceUrl = await this.#loadTraceUrl();
       const response = await fetch(`/api/claims/claims/${encodeURIComponent(claimId)}/audit`);
       if (!response.ok) {
         throw new Error(`Claims answered ${response.status}`);
@@ -107,6 +109,15 @@ export class AcmePlatformNote extends LitElement {
       if (claimId === this.claimId) {
         this._error = e.message;
       }
+    }
+  }
+
+  async #loadTraceUrl() {
+    try {
+      const response = await fetch('/page-config');
+      return response.ok ? (await response.json()).traceUrl : undefined;
+    } catch {
+      return undefined;
     }
   }
 
@@ -133,6 +144,11 @@ export class AcmePlatformNote extends LitElement {
     }
   }
 
+  #trace(entry) {
+    const href = traceLink(entry, this._traceUrl);
+    return href ? html`<a href=${href} target="_blank" rel="noopener noreferrer">Open the trace</a>` : '';
+  }
+
   #entries() {
     if (this._error) {
       return html`<p class="message">${this._error}</p>`;
@@ -153,6 +169,7 @@ export class AcmePlatformNote extends LitElement {
                 <span>${entry.action}</span>
                 <time datetime=${entry.recordedAt}>${new Date(entry.recordedAt).toLocaleTimeString()}</time>
                 ${changedWarning(entry) ? html`<p class="warning" role="alert">${changedWarning(entry)}</p>` : ''}
+                ${this.#trace(entry)}
                 <pre>${AcmePlatformNote.formatDetails(entry.details)}</pre>
               </li>
             `,
