@@ -16,7 +16,7 @@ import io.restassured.specification.RequestSpecification;
 class EndpointRolesTest {
 
     private static final String LOSSES = "/claims/" + UUID.randomUUID() + "/losses";
-    private static final String EXPOSURE = "/exposures/lyon?incidentType=HAIL";
+    private static final String EXPOSURE = "/exposures/FR-13?incidentType=HAIL";
     private static final String RISK = "/policies/CAR-2024-0042/risk";
 
     @Test

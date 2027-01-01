@@ -4,6 +4,7 @@ import io.smallrye.common.annotation.RunOnVirtualThread;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.BadRequestException;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -36,6 +37,7 @@ public class OfferResource {
      * @throws BadRequestException when the status is missing or unknown
      */
     @GET
+    @RolesAllowed("adjuster")
     public List<OfferResponse> list(@QueryParam("status") @NotNull String status) {
         HailOfferStatus parsed;
         try {
@@ -60,6 +62,7 @@ public class OfferResource {
      * @return the decided offer
      */
     @POST
+    @RolesAllowed("adjuster")
     @Path("{id}/decision")
     public OfferResponse decide(@PathParam("id") long id, @Valid @NotNull OfferDecisionRequest request) {
         return decider.decide(id, request);

@@ -2,6 +2,7 @@ package org.acme.crm;
 
 import io.smallrye.common.annotation.RunOnVirtualThread;
 import jakarta.transaction.Transactional;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -24,6 +25,7 @@ public class InteractionResource {
      * @return the interactions, empty when CRM recorded none for this claim
      */
     @GET
+    @RolesAllowed("adjuster")
     public List<InteractionResponse> interactions(@PathParam("id") UUID id) {
         return read(id);
     }

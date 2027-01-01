@@ -2,6 +2,7 @@ package org.acme.audit;
 
 import io.smallrye.common.annotation.RunOnVirtualThread;
 import jakarta.ws.rs.BadRequestException;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.QueryParam;
@@ -48,6 +49,7 @@ public class AgentCallExportResource {
      * @return the entries, oldest first, empty when there are none
      */
     @GET
+    @RolesAllowed("operator")
     public List<AgentCallResponse> agentCalls(@QueryParam("actor") String actor, @QueryParam("from") String from,
             @QueryParam("to") String to, @QueryParam("limit") String limit) {
         if (actor == null || actor.isBlank()) {
