@@ -53,7 +53,7 @@ Inside each application:
 ## Out of scope
 
 - Real Policy, Payments and Documents applications (in-process fakes for now).
-- Authentication and authorization (for now).
+- Keycloak, tokens and token exchange (ADR 0019 starts with embedded users and roles).
 - Native builds.
 - Running evaluation tests on CI.
 
