@@ -16,6 +16,7 @@ import org.acme.api.claims.ClaimResponse;
 import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.DecidedClaimsSummaryResponse;
 import org.acme.api.claims.DecisionRequest;
+import org.acme.claims.trace.ProposalTrace;
 import org.acme.api.claims.IncidentType;
 import org.acme.api.claims.DecisionResponse;
 import org.acme.api.claims.FraudLevel;
@@ -152,6 +153,7 @@ public class PersistentClaimService implements ClaimService {
             if (request.outcome() == ClaimOutcome.APPROVED && !failed) {
                 checkWithinEstimate(claim, request.amount());
             }
+            ProposalTrace.linkCurrentSpanTo(claim.proposalTraceparent);
             decisions.record(claim, request.outcome(), request.amount(), request.adjuster(), request.rationale());
             return toResponse(claim);
         });

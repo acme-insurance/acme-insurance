@@ -90,6 +90,13 @@ public class ClaimEntity extends PanacheEntityBase {
     public String proposalJson;
 
     /**
+     * The {@code traceparent} of the span that stored the proposal, {@code null} when there was none. A decision links
+     * to it (ADR 0016).
+     */
+    @Column(length = 55)
+    public String proposalTraceparent;
+
+    /**
      * Why the claim goes to an adjuster, in the order of the routing rules. Empty for an automatic decision.
      */
     @ElementCollection

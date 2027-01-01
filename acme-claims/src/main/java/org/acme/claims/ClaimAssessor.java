@@ -32,6 +32,7 @@ import org.acme.claims.policy.PolicyConfig;
 import org.acme.claims.policy.PolicyFreshness;
 import org.acme.claims.policy.PolicyService;
 import org.acme.claims.policy.PolicySource;
+import org.acme.claims.trace.ProposalTrace;
 import org.acme.claims.routing.ClaimRouter;
 import org.acme.claims.routing.RoutingConfig;
 import org.acme.claims.routing.RoutingDecision;
@@ -325,6 +326,7 @@ public class ClaimAssessor {
         ClaimEntity claim = ClaimEntity.findById(claimId);
         claim.status = status;
         claim.proposalJson = proposalJson;
+        claim.proposalTraceparent = proposalJson == null ? null : ProposalTrace.current();
         claim.routingReasons = new ArrayList<>(routingReasons);
         claim.failureStep = step;
         claim.failureReason = reason;
