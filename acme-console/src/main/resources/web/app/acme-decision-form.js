@@ -3,6 +3,7 @@ import { panel, pillButton, sectionLabel } from './styles.js';
 import { buildDecisionBody, parseAmount } from './amount.js';
 import { suggestedAmount, waitsForAdjuster } from './adjuster.js';
 import './acme-proposal-cards.js';
+import { FORBIDDEN_MESSAGE, isForbidden } from './api.js';
 
 /**
  * Screen 04: the adjuster approves or rejects one claim. An approval needs an amount in euros, a rejection has none.
@@ -95,6 +96,10 @@ export class AcmeDecisionForm extends LitElement {
       if (this.claimId !== claimId) {
         return;
       }
+      if (isForbidden(response)) {
+        this._loadError = FORBIDDEN_MESSAGE;
+        return;
+      }
       if (!response.ok) {
         this._loadError = response.status === 404 ? 'Claim not found' : `Claims answered ${response.status}`;
         return;
@@ -147,6 +152,10 @@ export class AcmeDecisionForm extends LitElement {
         headers: { 'Content-Type': 'application/json' },
         body: buildDecisionBody(request, amountJson),
       });
+      if (isForbidden(response)) {
+        this._problems = [FORBIDDEN_MESSAGE];
+        return;
+      }
       if (!response.ok) {
         this._problems = [`Claims refused the decision (${response.status})`];
         return;

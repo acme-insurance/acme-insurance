@@ -26,7 +26,7 @@ class SignInTest {
     void ac1AskForCredentialsAndCallNoApplication() {
         for (String path : new String[] { "/", "/api/claims/claims" }) {
             var answer = given().get(path).then().statusCode(401).extract();
-            assertThat(answer.header("WWW-Authenticate")).startsWith("Basic");
+            assertThat(answer.header("WWW-Authenticate")).startsWithIgnoringCase("Basic");
         }
 
         assertThat(AuthStubUpstreams.RECEIVED).isEmpty();

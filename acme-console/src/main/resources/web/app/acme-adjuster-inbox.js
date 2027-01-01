@@ -1,6 +1,7 @@
 import { LitElement, html, css } from 'lit';
 import { payableLabel } from './adjuster.js';
 import { panel, sectionLabel, statusPill, tag } from './styles.js';
+import { FORBIDDEN_MESSAGE, isForbidden } from './api.js';
 
 /**
  * Screen 03: the claims that wait for an adjuster. Each row shows the payable amount in euros, the fraud level, the
@@ -68,6 +69,10 @@ export class AcmeAdjusterInbox extends LitElement {
     super.connectedCallback();
     try {
       const response = await fetch('/api/claims/adjuster/claims?page=0');
+      if (isForbidden(response)) {
+        this._error = FORBIDDEN_MESSAGE;
+        return;
+      }
       if (!response.ok) {
         throw new Error(`The queue answered ${response.status}`);
       }

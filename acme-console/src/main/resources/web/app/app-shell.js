@@ -55,6 +55,10 @@ export class AcmeAppShell extends LitElement {
       .toggle {
         margin-left: auto;
       }
+      .user {
+        align-self: center;
+        color: var(--ink);
+      }
       .layout {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
@@ -74,12 +78,14 @@ export class AcmeAppShell extends LitElement {
   static properties = {
     _hash: { state: true },
     _showPlatform: { state: true },
+    _me: { state: true },
   };
 
   constructor() {
     super();
     this._hash = window.location.hash;
     this._showPlatform = window.localStorage.getItem(TOGGLE_KEY) === 'true';
+    this._me = undefined;
     this._onHashChange = () => {
       this._hash = window.location.hash;
     };
@@ -88,6 +94,23 @@ export class AcmeAppShell extends LitElement {
   connectedCallback() {
     super.connectedCallback();
     window.addEventListener('hashchange', this._onHashChange);
+    this._loadMe();
+  }
+
+  async _loadMe() {
+    try {
+      const response = await fetch('/me');
+      const me = response.ok ? await response.json() : undefined;
+      this._me = me?.name ? me : undefined;
+    } catch {
+      this._me = undefined;
+    }
+  }
+
+  _user() {
+    return this._me
+      ? html`<span class="user">${this._me.name}${this._me.roles.length ? ` (${this._me.roles.join(', ')})` : ''}</span>`
+      : '';
   }
 
   disconnectedCallback() {
@@ -157,6 +180,7 @@ export class AcmeAppShell extends LitElement {
           <a class="section-label step" href="#/offers"><span>Offers</span></a>
           <button class="pill-button toggle" aria-pressed=${this._showPlatform ? 'true' : 'false'}
             @click=${this._togglePlatform}>Show the platform</button>
+          ${this._user()}
         </nav>
       </header>
       <div class="layout ${this._showPlatform ? 'with-note' : ''}">

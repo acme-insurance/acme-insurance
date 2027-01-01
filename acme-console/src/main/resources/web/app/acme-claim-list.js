@@ -1,5 +1,6 @@
 import { LitElement, html, css } from 'lit';
 import { sectionLabel, statusPill } from './styles.js';
+import { FORBIDDEN_MESSAGE, isForbidden } from './api.js';
 
 /**
  * The latest claims, as Claims returns them: the first page only. Each row opens the view of its claim.
@@ -60,6 +61,10 @@ export class AcmeClaimList extends LitElement {
     super.connectedCallback();
     try {
       const response = await fetch('/api/claims/claims?page=0');
+      if (isForbidden(response)) {
+        this._error = FORBIDDEN_MESSAGE;
+        return;
+      }
       if (!response.ok) {
         throw new Error(`Claims answered ${response.status}`);
       }

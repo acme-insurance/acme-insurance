@@ -15,25 +15,28 @@ import java.util.Map;
 import org.jboss.resteasy.reactive.RestQuery;
 
 /**
- * REST client that forwards a call as it is. One instance is built per target application, with its own base URL.
+ * REST client that forwards a call as it is. One instance is built per target application, with its own base URL. The
+ * {@code Authorization} header of the person is passed on; a null value sends none.
  */
 public interface UpstreamClient {
 
     @GET
     @Path("{path: .*}")
-    Response get(@PathParam("path") @Encoded String path, @RestQuery Map<String, List<String>> query);
+    Response get(@PathParam("path") @Encoded String path, @RestQuery Map<String, List<String>> query,
+            @HeaderParam(HttpHeaders.AUTHORIZATION) String authorization);
 
     @POST
     @Path("{path: .*}")
     Response post(@PathParam("path") @Encoded String path, @RestQuery Map<String, List<String>> query,
-            @HeaderParam(HttpHeaders.CONTENT_TYPE) String contentType, byte[] body);
+            @HeaderParam(HttpHeaders.CONTENT_TYPE) String contentType, @HeaderParam(HttpHeaders.AUTHORIZATION) String authorization, byte[] body);
 
     @PUT
     @Path("{path: .*}")
     Response put(@PathParam("path") @Encoded String path, @RestQuery Map<String, List<String>> query,
-            @HeaderParam(HttpHeaders.CONTENT_TYPE) String contentType, byte[] body);
+            @HeaderParam(HttpHeaders.CONTENT_TYPE) String contentType, @HeaderParam(HttpHeaders.AUTHORIZATION) String authorization, byte[] body);
 
     @DELETE
     @Path("{path: .*}")
-    Response delete(@PathParam("path") @Encoded String path, @RestQuery Map<String, List<String>> query);
+    Response delete(@PathParam("path") @Encoded String path, @RestQuery Map<String, List<String>> query,
+            @HeaderParam(HttpHeaders.AUTHORIZATION) String authorization);
 }
