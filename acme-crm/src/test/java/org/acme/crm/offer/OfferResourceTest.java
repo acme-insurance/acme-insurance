@@ -5,6 +5,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.acme.audit.AuditEntry;
 import org.acme.audit.AuditLog;
+import org.acme.crm.policy.ProductType;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -77,6 +78,37 @@ class OfferResourceTest {
         assertThat(statusOf(id)).isEqualTo(HailOfferStatus.APPROVED);
         assertThat(auditLog.entriesOf(claimId.toString()).stream()
                 .filter(entry -> entry.action().equals("offer-decision"))).hasSize(1);
+    }
+
+    @Test
+    void ac1_deferredOfferAnswers409WithNotProposedMessage() {
+        long id = store(UUID.randomUUID(), HailOfferStatus.DEFERRED);
+
+        String body = decide(id, "APPROVED", "Sam Rep", "Fits Marie").then().statusCode(409).extract().asString();
+
+        assertThat(body).contains("not proposed yet").doesNotContain("already decided");
+    }
+
+    @Test
+    void ac2_approvedAndRejectedOffersAnswer409AlreadyDecided() {
+        long approved = store(UUID.randomUUID(), HailOfferStatus.APPROVED);
+        long rejected = store(UUID.randomUUID(), HailOfferStatus.REJECTED);
+
+        assertThat(decide(approved, "REJECTED", "Sam Rep", "No").then().statusCode(409).extract().asString())
+                .contains("already decided");
+        assertThat(decide(rejected, "APPROVED", "Sam Rep", "Yes").then().statusCode(409).extract().asString())
+                .contains("already decided");
+    }
+
+    @Test
+    void ac3_deferredOfferStaysUnchangedAndWritesNoAuditEntry() {
+        UUID claimId = UUID.randomUUID();
+        long id = store(claimId, HailOfferStatus.DEFERRED);
+
+        decide(id, "APPROVED", "Sam Rep", "Fits Marie").then().statusCode(409);
+
+        assertThat(statusOf(id)).isEqualTo(HailOfferStatus.DEFERRED);
+        assertThat(auditLog.entriesOf(claimId.toString())).isEmpty();
     }
 
     @Test
@@ -182,6 +214,9 @@ class OfferResourceTest {
             entity.text = "Add hail protection.";
             entity.rationale = "Hail claim approved.";
             entity.status = status;
+            entity.productType = ProductType.CAR;
+            entity.yearsAsCustomer = 2;
+            entity.monthsBeforeRenewal = 3;
             entity.createdAt = createdAt;
             entity.persist();
             return entity.id;
