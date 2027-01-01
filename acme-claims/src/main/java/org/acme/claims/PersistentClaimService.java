@@ -122,7 +122,8 @@ public class PersistentClaimService implements ClaimService {
             Optional<Long> changedId = auditLog.checkChain(subject).fault().map(AuditEntry::id);
             return entries.stream()
                     .map(entry -> new AuditEntryResponse(entry.actor(), entry.action(), entry.details(),
-                            entry.recordedAt(), changedId.filter(changed -> changed == entry.id()).isPresent()))
+                            entry.recordedAt(), entry.onBehalfOf(), entry.workload(),
+                            changedId.filter(changed -> changed == entry.id()).isPresent()))
                     .toList();
         });
     }

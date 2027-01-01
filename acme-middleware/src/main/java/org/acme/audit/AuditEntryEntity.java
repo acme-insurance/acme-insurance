@@ -27,6 +27,18 @@ public class AuditEntryEntity extends PanacheEntity {
     @Column(nullable = false, length = 200)
     public String action;
 
+    /**
+     * The person the entry was made for. Null when there is no person.
+     */
+    @Column(name = "on_behalf_of", length = 200)
+    public String onBehalfOf;
+
+    /**
+     * The application that recorded the entry. Null for entries recorded before the column existed.
+     */
+    @Column(length = 200)
+    public String workload;
+
     @Column(nullable = false, columnDefinition = "text")
     public String details;
 

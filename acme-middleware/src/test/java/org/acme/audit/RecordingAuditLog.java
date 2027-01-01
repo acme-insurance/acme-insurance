@@ -24,7 +24,7 @@ public class RecordingAuditLog implements AuditLog {
         if (failing) {
             throw new IllegalStateException("The audit log cannot write");
         }
-        entries.add(new AuditEntry(entries.size() + 1L, subject, actor, action, details, Instant.now()));
+        entries.add(new AuditEntry(entries.size() + 1L, subject, actor, action, details, Instant.now(), null, "test"));
     }
 
     @Override

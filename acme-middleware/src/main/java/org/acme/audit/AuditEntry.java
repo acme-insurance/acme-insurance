@@ -11,6 +11,9 @@ import java.time.Instant;
  * @param action what was done
  * @param details the details, JSON text
  * @param recordedAt when the entry was recorded
+ * @param onBehalfOf the person the entry was made for, null when there is no person
+ * @param workload the application that recorded the entry, null for entries recorded before it was kept
  */
-public record AuditEntry(long id, String subject, String actor, String action, String details, Instant recordedAt) {
+public record AuditEntry(long id, String subject, String actor, String action, String details, Instant recordedAt,
+        String onBehalfOf, String workload) {
 }

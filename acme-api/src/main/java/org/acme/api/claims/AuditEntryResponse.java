@@ -9,8 +9,10 @@ import java.time.Instant;
  * @param action what was done
  * @param details the details of the entry, JSON text
  * @param recordedAt when the entry was recorded
+ * @param onBehalfOf the person the entry was made for, null when there is no person
+ * @param workload the application that recorded the entry, null for old entries
  * @param changed true when the entry no longer matches its hash or the hash before it (ADR 0017)
  */
 public record AuditEntryResponse(String actor, String action, String details, Instant recordedAt,
-        boolean changed) {
+        String onBehalfOf, String workload, boolean changed) {
 }
