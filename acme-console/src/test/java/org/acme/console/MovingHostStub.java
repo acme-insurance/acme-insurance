@@ -17,9 +17,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * A CRM stand-in behind a host name whose address can change. A small DNS server answers for {@value #HOST} with a long
- * time to live, first with the old address (127.0.0.1), then, after {@link #moveToNewAddress()}, with the new one
- * (127.0.0.2). Both addresses listen on the same port. The old one answers until the move, then accepts connections but never answers. The new one
- * answers every call. {@link #silenceBoth()} makes the new one silent too, like an application that does not answer.
+ * time to live. macOS only has 127.0.0.1 on its loopback interface, so the old and the new address are the same one, and
+ * the stub tells them apart by the DNS lookups: after {@link #moveToNewAddress()}, a connection reaches the new address
+ * only if the console asked for the address again after the move. Any other connection reaches the old one, which accepts
+ * connections but never answers. {@link #silenceBoth()} makes the new one silent too, like an application that does not
+ * answer.
  */
 public class MovingHostStub implements QuarkusTestResourceLifecycleManager {
 
@@ -32,37 +34,35 @@ public class MovingHostStub implements QuarkusTestResourceLifecycleManager {
 
     private final AtomicInteger requests = new AtomicInteger();
     private final List<Socket> sockets = new CopyOnWriteArrayList<>();
-    private volatile byte[] address = {127, 0, 0, 1};
-    private volatile boolean oldAddressSilent;
-    private volatile boolean newAddressSilent;
+    private volatile boolean moved;
+    private volatile boolean resolvedSinceMove;
+    private volatile boolean silent;
     private DatagramSocket dns;
-    private ServerSocket oldServer;
-    private ServerSocket newServer;
+    private ServerSocket server;
 
     /**
-     * From now on the host name resolves to the new address, and the old address does not answer.
+     * From now on the application answers only the connections opened after a new lookup of the host name.
      */
     static void moveToNewAddress() {
-        current.address = new byte[] {127, 0, 0, 2};
-        current.oldAddressSilent = true;
+        current.resolvedSinceMove = false;
+        current.moved = true;
     }
 
     /**
-     * Back to the start: the host name resolves to the old address, and both addresses answer.
+     * Back to the start: the application did not move, and it answers.
      */
     static void reset() {
-        current.address = new byte[] {127, 0, 0, 1};
-        current.oldAddressSilent = false;
-        current.newAddressSilent = false;
+        current.moved = false;
+        current.resolvedSinceMove = false;
+        current.silent = false;
         current.requests.set(0);
     }
 
     /**
-     * Makes the new address stop answering too.
+     * Makes the application stop answering at either address.
      */
     static void silenceBoth() {
-        current.oldAddressSilent = true;
-        current.newAddressSilent = true;
+        current.silent = true;
     }
 
     /**
@@ -77,16 +77,14 @@ public class MovingHostStub implements QuarkusTestResourceLifecycleManager {
         current = this;
         try {
             dns = new DatagramSocket(0, InetAddress.getLoopbackAddress());
-            oldServer = new ServerSocket(0, 50, InetAddress.getByAddress(new byte[] {127, 0, 0, 1}));
-            newServer = new ServerSocket(oldServer.getLocalPort(), 50, InetAddress.getByAddress(new byte[] {127, 0, 0, 2}));
+            server = new ServerSocket(0, 50, InetAddress.getByAddress(new byte[] {127, 0, 0, 1}));
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
         daemon("moving-host-dns", this::dnsLoop);
-        daemon("moving-host-old", () -> acceptLoop(oldServer, true));
-        daemon("moving-host-new", () -> acceptLoop(newServer, false));
+        daemon("moving-host-accept", this::acceptLoop);
         return Map.of(
-                "acme.console.crm-url", "http://" + HOST + ":" + oldServer.getLocalPort(),
+                "acme.console.crm-url", "http://" + HOST + ":" + server.getLocalPort(),
                 "acme.console.timeout", "1S",
                 "quarkus.vertx.resolver.servers", "127.0.0.1:" + dns.getLocalPort());
     }
@@ -129,26 +127,27 @@ public class MovingHostStub implements QuarkusTestResourceLifecycleManager {
         reply[10] = 0;
         reply[11] = 0;
         if (typeA) {
-            byte[] answer = {(byte) 0xc0, 0x0c, 0, 1, 0, 1, 0, 0, 0x02, 0x58, 0, 4, 0, 0, 0, 0};
-            System.arraycopy(address, 0, answer, 12, 4);
+            byte[] answer = {(byte) 0xc0, 0x0c, 0, 1, 0, 1, 0, 0, 0x02, 0x58, 0, 4, 127, 0, 0, 1};
             System.arraycopy(answer, 0, reply, end, answer.length);
+            resolvedSinceMove = moved;
         }
         return reply;
     }
 
-    private void acceptLoop(ServerSocket server, boolean old) {
+    private void acceptLoop() {
         while (!server.isClosed()) {
             try {
                 Socket socket = server.accept();
                 sockets.add(socket);
-                daemon("moving-host-connection", () -> serve(socket, old));
+                boolean toNewAddress = resolvedSinceMove;
+                daemon("moving-host-connection", () -> serve(socket, toNewAddress));
             } catch (IOException e) {
                 return;
             }
         }
     }
 
-    private void serve(Socket socket, boolean old) {
+    private void serve(Socket socket, boolean toNewAddress) {
         try (socket) {
             BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.ISO_8859_1));
             while (true) {
@@ -160,7 +159,7 @@ public class MovingHostStub implements QuarkusTestResourceLifecycleManager {
                     continue;
                 }
                 requests.incrementAndGet();
-                if (old ? !oldAddressSilent : !newAddressSilent) {
+                if (!silent && (!moved || toNewAddress)) {
                     socket.getOutputStream().write(ANSWER);
                     socket.getOutputStream().flush();
                 }
@@ -173,12 +172,10 @@ public class MovingHostStub implements QuarkusTestResourceLifecycleManager {
     @Override
     public void stop() {
         dns.close();
-        for (ServerSocket server : new ServerSocket[] {oldServer, newServer}) {
-            try {
-                server.close();
-            } catch (IOException ignored) {
-                // closing anyway
-            }
+        try {
+            server.close();
+        } catch (IOException ignored) {
+            // closing anyway
         }
         sockets.forEach(socket -> {
             try {
