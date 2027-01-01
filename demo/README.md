@@ -104,6 +104,8 @@ It prints, in order:
 
 It prints only what the audit trail holds, and never the input of an agent call.
 
+When an entry changed after it was recorded (`changed: true` in the audit trail), the script prints "Warning: this entry changed after it was recorded." right after the decision lines for the decision. For any other entry, printed or not, it prints the warning at the end with the actor and the action of the entry. The exit code stays 0.
+
 ```
 demo/why.sh 5b0c7c1e-6a5e-4f0e-9d3a-0c5f8f1d2a77
 ```

@@ -33,6 +33,7 @@ jq -r --arg id "$id" '
   def details: (.details | fromjson? // {});
   def delegation: if .workload then " " + (if .onBehalfOf then "for \(.onBehalfOf), " else "" end) + "by \(.workload)" else "" end;
   def entries($action): [.[] | select(.action == $action)];
+  def warning: "Warning: this entry changed after it was recorded.";
 
   "Claim \($id)",
   "",
@@ -55,5 +56,10 @@ jq -r --arg id "$id" '
   "Decision",
   (entries("decision")[] | . as $entry | details
      | "  \($entry.actor): \(.outcome), amount \(.amount // "none")\($entry | delegation)",
-       "  rationale: \(.rationale)")
+       "  rationale: \(.rationale)",
+       (if $entry.changed == true then warning else empty end)),
+  ([.[] | select(.changed == true and .action != "decision")] | if length > 0 then
+    "",
+    (.[] | warning, "  actor: \(.actor), action: \(.action)")
+  else empty end)
 ' "$body"
