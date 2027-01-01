@@ -106,7 +106,7 @@ class TransientOfferErrorTest {
     }
 
     @Test
-    void ac3_invalidAnswerStoresNoOffer() {
+    void ac3_invalidAnswerStoresNoOfferAndTheAgentIsCalledTwice() {
         AtomicInteger calls = new AtomicInteger();
         model.answerWith(() -> {
             calls.incrementAndGet();
@@ -119,7 +119,9 @@ class TransientOfferErrorTest {
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(interactionsOf(claimId)).hasSize(1));
         awaitAcknowledged();
         assertThat(offersOf(claimId)).isEmpty();
-        assertThat(calls.get()).isPositive();
+        // Two calls come from the guardrail, not from CRM code: quarkus.langchain4j.guardrails.max-retries=2
+        // counts model requests, so it is the first answer plus one guardrail re-prompt.
+        assertThat(calls).hasValue(2);
     }
 
     @Test
