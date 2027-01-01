@@ -263,6 +263,27 @@ public class ClaimEntity extends PanacheEntityBase {
     }
 
     /**
+     * Lists one page of the claims on some policies, newest registration first, ties by id.
+     *
+     * @param policyNumbers the policy numbers to keep
+     * @param status the status to keep, or {@code null} for every status
+     * @param page the page number, starting at 0
+     * @param size the number of claims on a page
+     * @return the claims of the page, empty when there are none
+     */
+    public static List<ClaimEntity> newestFirstOnPolicies(List<String> policyNumbers, ClaimStatus status, int page,
+            int size) {
+        if ((long) page * size > Integer.MAX_VALUE) {
+            return List.of();
+        }
+        Sort sort = Sort.by("registeredAt", Sort.Direction.Descending).and("id");
+        if (status == null) {
+            return find("policyNumber in ?1", sort, policyNumbers).page(page, size).list();
+        }
+        return find("policyNumber in ?1 and status = ?2", sort, policyNumbers, status).page(page, size).list();
+    }
+
+    /**
      * Lists the ids of the claims that wait for an adjuster and have no stored proposal, oldest registration first,
      * ties by id. They are left out of the adjuster queue.
      *

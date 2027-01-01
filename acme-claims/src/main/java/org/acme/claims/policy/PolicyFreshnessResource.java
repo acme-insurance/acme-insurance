@@ -1,6 +1,7 @@
 package org.acme.claims.policy;
 
 import io.smallrye.common.annotation.RunOnVirtualThread;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 
@@ -25,6 +26,7 @@ public class PolicyFreshnessResource {
      * @return one entry per table
      */
     @GET
+    @RolesAllowed("operator")
     public List<TableFreshness> freshness() {
         return freshness.tables();
     }

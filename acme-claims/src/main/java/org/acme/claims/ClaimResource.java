@@ -1,6 +1,7 @@
 package org.acme.claims;
 
 import io.smallrye.common.annotation.RunOnVirtualThread;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -9,6 +10,7 @@ import jakarta.validation.constraints.Size;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.DefaultValue;
+import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.POST;
@@ -33,6 +35,7 @@ import org.jboss.resteasy.reactive.RestResponse;
 import java.net.URI;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -53,7 +56,11 @@ public class ClaimResource {
     }
 
     @POST
+    @RolesAllowed("customer")
     public RestResponse<ClaimResponse> register(@Valid @NotNull ClaimRegistrationRequest request) {
+        if (!access.canSee(request.policyNumber())) {
+            throw new ForbiddenException();
+        }
         ClaimResponse created = claims.register(request);
         URI location = UriBuilder.fromResource(ClaimResource.class).path("{id}").build(created.id());
         return RestResponse.ResponseBuilder.<ClaimResponse>created(location).entity(created).build();
@@ -68,6 +75,7 @@ public class ClaimResource {
      * @return the claims of the page, empty when there are none
      */
     @GET
+    @RolesAllowed({ "customer", "adjuster", "regulator" })
     public List<ClaimResponse> list(@QueryParam("page") @DefaultValue("0") @Pattern(regexp = "\\d{1,9}") String page,
             @QueryParam("status") String status) {
         ClaimStatus wanted = null;
@@ -82,7 +90,13 @@ public class ClaimResource {
                         .build(), e);
             }
         }
-        return claims.list(wanted, Integer.parseInt(page));
+        int pageNumber = Integer.parseInt(page);
+        ClaimStatus kept = wanted;
+        Optional<List<String>> own = access.ownPolicies();
+        if (own.isPresent()) {
+            return claims.listOf(own.get(), kept, pageNumber);
+        }
+        return claims.list(kept, pageNumber);
     }
 
     /**
@@ -97,6 +111,7 @@ public class ClaimResource {
      */
     @GET
     @Path("decided")
+    @RolesAllowed("regulator")
     public DecidedClaimsSummaryResponse decided(@QueryParam("garage") @NotBlank @Size(max = 200) String garage,
             @QueryParam("incidentType") String incidentType, @QueryParam("from") String from,
             @QueryParam("to") String to,
@@ -114,8 +129,17 @@ public class ClaimResource {
 
     @GET
     @Path("{id}")
+    @RolesAllowed({ "customer", "adjuster", "regulator" })
     public ClaimResponse get(@PathParam("id") UUID id) {
-        return claims.find(id).orElseThrow(NotFoundException::new);
+        return visible(id);
+    }
+
+    private ClaimResponse visible(UUID id) {
+        ClaimResponse claim = claims.find(id).orElseThrow(NotFoundException::new);
+        if (!access.canSee(claim.policyNumber())) {
+            throw new NotFoundException();
+        }
+        return claim;
     }
 
     /**
@@ -127,6 +151,7 @@ public class ClaimResource {
      */
     @POST
     @Path("{id}/decision")
+    @RolesAllowed("adjuster")
     public ClaimResponse decide(@PathParam("id") UUID id, @Valid @NotNull DecisionRequest request) {
         return claims.decide(id, request);
     }
@@ -139,6 +164,7 @@ public class ClaimResource {
      */
     @GET
     @Path("{id}/audit")
+    @RolesAllowed({ "adjuster", "regulator" })
     public List<AuditEntryResponse> audit(@PathParam("id") UUID id) {
         return claims.auditTrail(id);
     }
@@ -151,7 +177,9 @@ public class ClaimResource {
      */
     @GET
     @Path("{id}/payments")
+    @RolesAllowed({ "customer", "adjuster", "regulator" })
     public List<PaymentResponse> payments(@PathParam("id") UUID id) {
+        visible(id);
         return claims.paymentsOf(id);
     }
 
@@ -165,8 +193,10 @@ public class ClaimResource {
      */
     @POST
     @Path("{id}/payment/iban")
+    @RolesAllowed("customer")
     public RestResponse<ClaimResponse> correctIban(@PathParam("id") UUID id,
             @Valid @NotNull IbanCorrectionRequest request) {
+        visible(id);
         return switch (ibanCorrections.correct(id, request.iban())) {
             case ACCEPTED -> RestResponse.ResponseBuilder
                     .<ClaimResponse>create(RestResponse.Status.ACCEPTED, claims.find(id).orElseThrow(NotFoundException::new))

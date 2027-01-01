@@ -89,7 +89,12 @@ public class PersistentClaimService implements ClaimService {
 
     @Override
     public List<ClaimResponse> listOf(List<String> policyNumbers, ClaimStatus status, int page) {
-        throw new UnsupportedOperationException();
+        if (policyNumbers.isEmpty()) {
+            return List.of();
+        }
+        return QuarkusTransaction.requiringNew().call(
+                () -> ClaimEntity.newestFirstOnPolicies(policyNumbers, status, page, list.listPageSize())
+                        .stream().map(this::toResponse).toList());
     }
 
     @Override
