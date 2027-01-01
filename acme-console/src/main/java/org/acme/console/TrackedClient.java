@@ -8,32 +8,65 @@ package org.acme.console;
  */
 final class TrackedClient<T> {
 
+    private final T client;
+    private final Runnable closeAction;
+    private int running;
+    private boolean retired;
+    private boolean closed;
+
     TrackedClient(T client, Runnable closeAction) {
-        throw new UnsupportedOperationException();
+        this.client = client;
+        this.closeAction = closeAction;
     }
 
     T client() {
-        throw new UnsupportedOperationException();
+        return client;
     }
 
     /**
      * Registers a call. Returns false when the client is retired: the caller must take the current client instead.
      */
-    boolean acquire() {
-        throw new UnsupportedOperationException();
+    synchronized boolean acquire() {
+        if (retired) {
+            return false;
+        }
+        running++;
+        return true;
     }
 
     /**
      * Ends a call registered with {@link #acquire()}.
      */
     void release() {
-        throw new UnsupportedOperationException();
+        boolean close;
+        synchronized (this) {
+            running--;
+            close = shouldClose();
+        }
+        if (close) {
+            closeAction.run();
+        }
     }
 
     /**
      * Marks the client as replaced. It accepts no new call and is closed once the running calls have ended.
      */
     void retire() {
-        throw new UnsupportedOperationException();
+        boolean close;
+        synchronized (this) {
+            retired = true;
+            close = shouldClose();
+        }
+        if (close) {
+            closeAction.run();
+        }
+    }
+
+    private boolean shouldClose() {
+        if (retired && running == 0 && !closed) {
+            closed = true;
+            return true;
+        }
+        return false;
     }
 }

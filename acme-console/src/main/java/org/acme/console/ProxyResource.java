@@ -34,7 +34,7 @@ import java.util.function.Function;
 public class ProxyResource {
 
     private final ConsoleConfig config;
-    private final Map<Upstream, AtomicReference<UpstreamClient>> clients = new EnumMap<>(Upstream.class);
+    private final Map<Upstream, AtomicReference<TrackedClient<UpstreamClient>>> clients = new EnumMap<>(Upstream.class);
 
     public ProxyResource(ConsoleConfig config) {
         this.config = config;
@@ -43,7 +43,12 @@ public class ProxyResource {
         }
     }
 
-    private UpstreamClient newClient(Upstream upstream) {
+    private TrackedClient<UpstreamClient> newClient(Upstream upstream) {
+        UpstreamClient client = buildClient(upstream);
+        return new TrackedClient<>(client, () -> close(upstream, client));
+    }
+
+    private UpstreamClient buildClient(Upstream upstream) {
         return QuarkusRestClientBuilder.newBuilder()
                 .baseUri(upstream.baseUrl(config))
                 .connectTimeout(config.timeout().toMillis(), TimeUnit.MILLISECONDS)
@@ -53,19 +58,32 @@ public class ProxyResource {
                 .build(UpstreamClient.class);
     }
 
+    private static void close(Upstream upstream, UpstreamClient client) {
+        try {
+            ((AutoCloseable) client).close();
+        } catch (Exception e) {
+            Log.debugf("Could not close the client of the %s application: %s", upstream.applicationName(),
+                    e.getClass().getSimpleName());
+        }
+    }
+
     /**
      * The HTTP client keeps the address of a host name for up to five minutes while calls continue, so a restarted
      * application at a new address would not be reached. After a call got no answer, a new client replaces the one that
-     * failed and resolves the host name again. The call that failed is not sent again.
+     * failed and resolves the host name again. The failed client is closed when the calls still running on it have
+     * ended, so they get their answer. The call that failed is not sent again.
      */
-    private void replace(Upstream upstream, UpstreamClient failed) {
-        AtomicReference<UpstreamClient> current = clients.get(upstream);
-        if (current.compareAndSet(failed, newClient(upstream))) {
-            try {
-                ((AutoCloseable) failed).close();
-            } catch (Exception e) {
-                Log.debugf("Could not close the client of the %s application: %s", upstream.applicationName(),
-                        e.getClass().getSimpleName());
+    private void replace(Upstream upstream, TrackedClient<UpstreamClient> failed) {
+        if (clients.get(upstream).compareAndSet(failed, newClient(upstream))) {
+            failed.retire();
+        }
+    }
+
+    private TrackedClient<UpstreamClient> acquire(Upstream upstream) {
+        while (true) {
+            TrackedClient<UpstreamClient> tracked = clients.get(upstream).get();
+            if (tracked.acquire()) {
+                return tracked;
             }
         }
     }
@@ -94,19 +112,21 @@ public class ProxyResource {
 
     private Response forward(String app, Function<UpstreamClient, Response> call) {
         Upstream upstream = Upstream.of(app);
-        UpstreamClient client = clients.get(upstream).get();
+        TrackedClient<UpstreamClient> tracked = acquire(upstream);
         try {
-            return copy(call.apply(client));
+            return copy(call.apply(tracked.client()));
         } catch (WebApplicationException e) {
             // The client raises an exception for a 4xx or 5xx answer: that answer is still the one to return.
             return copy(e.getResponse());
         } catch (ProcessingException e) {
             Log.warnf("The %s application did not answer: %s", app, e.getClass().getSimpleName());
-            replace(upstream, client);
+            replace(upstream, tracked);
             return Response.status(Response.Status.BAD_GATEWAY)
                     .entity(new ProxyError(upstream.applicationName(),
                             "The " + upstream.applicationName() + " application did not answer"))
                     .build();
+        } finally {
+            tracked.release();
         }
     }
 
