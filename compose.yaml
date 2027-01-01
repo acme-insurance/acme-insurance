@@ -97,7 +97,7 @@ services:
       ACME_CLAIMS_MAX_PARALLEL_ASSESSMENTS: ${ACME_CLAIMS_MAX_PARALLEL_ASSESSMENTS:-10}
       # Claims answers policy lookups from its read tables, filled from the Policy topics (ADR 0013).
       ACME_POLICY_SOURCE: view
-      # Traces go to the lgtm receiver, on its HTTP port: Quarkus exports over HTTP by default, and 4317 is for gRPC. Quarkus
+      # Traces and metrics go to the lgtm receiver, on its HTTP port: Quarkus exports over HTTP by default, and 4317 is for gRPC. Quarkus
       # samples traces by default, so the ratio is set to export all of them. The applications work without it (ADR 0016).
       QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4318
       QUARKUS_OTEL_TRACES_SAMPLER_ARG: "1.0"
@@ -128,7 +128,7 @@ services:
       OPENAI_API_KEY:
       # The end-to-end test points this at a fake model server on the host.
       QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL: ${QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL:-https://api.openai.com/v1/}
-      # Traces go to the lgtm receiver, on its HTTP port: Quarkus exports over HTTP by default, and 4317 is for gRPC. Quarkus
+      # Traces and metrics go to the lgtm receiver, on its HTTP port: Quarkus exports over HTTP by default, and 4317 is for gRPC. Quarkus
       # samples traces by default, so the ratio is set to export all of them. The applications work without it (ADR 0016).
       QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4318
       QUARKUS_OTEL_TRACES_SAMPLER_ARG: "1.0"
@@ -159,7 +159,7 @@ services:
       OPENAI_API_KEY:
       # The end-to-end test points this at a fake model server on the host.
       QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL: ${QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL:-https://api.openai.com/v1/}
-      # Traces go to the lgtm receiver, on its HTTP port: Quarkus exports over HTTP by default, and 4317 is for gRPC. Quarkus
+      # Traces and metrics go to the lgtm receiver, on its HTTP port: Quarkus exports over HTTP by default, and 4317 is for gRPC. Quarkus
       # samples traces by default, so the ratio is set to export all of them. The applications work without it (ADR 0016).
       QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4318
       QUARKUS_OTEL_TRACES_SAMPLER_ARG: "1.0"
