@@ -2,16 +2,17 @@ package org.acme.claims.trace;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 
 import org.acme.identity.CurrentActor;
-import org.apache.kafka.common.header.Header;
 import org.eclipse.microprofile.reactive.messaging.Message;
 import org.junit.jupiter.api.Test;
 
 import io.quarkiverse.messaging.outbox.spi.OutboxRecord;
-import io.smallrye.reactive.messaging.kafka.api.OutgoingKafkaRecordMetadata;
 
 /**
  * The person and the workload are stored with the outbox record and restored when the relay sends it (ADR 0019).
@@ -32,11 +33,11 @@ class OutboxActorHeadersTest {
         return record;
     }
 
-    private static String header(OutboxActorHeaders converter, OutboxRecord record, String name) {
-        OutgoingKafkaRecordMetadata<?> metadata = converter.restore(record)
-                .get(OutgoingKafkaRecordMetadata.class).orElseThrow();
-        Header header = metadata.getHeaders().lastHeader(name);
-        return header == null ? null : new String(header.value(), java.nio.charset.StandardCharsets.UTF_8);
+    private static String header(OutboxRecord record, String name) {
+        Map<?, ?> headers = (Map<?, ?>) record.getHeaders().get("kafka.headers");
+        Object value = headers.get(name);
+        return value == null ? null
+                : new String(Base64.getDecoder().decode(value.toString()), StandardCharsets.UTF_8);
     }
 
     @Test
@@ -45,8 +46,8 @@ class OutboxActorHeadersTest {
 
         OutboxRecord record = stored(converter);
 
-        assertThat(header(converter, record, "acme-on-behalf-of")).isEqualTo("dupont");
-        assertThat(header(converter, record, "acme-workload")).isEqualTo("acme-claims");
+        assertThat(header(record, "acme-on-behalf-of")).isEqualTo("dupont");
+        assertThat(header(record, "acme-workload")).isEqualTo("acme-claims");
     }
 
     @Test
@@ -55,8 +56,8 @@ class OutboxActorHeadersTest {
 
         OutboxRecord record = stored(converter);
 
-        assertThat(header(converter, record, "acme-workload")).isEqualTo("acme-claims");
-        assertThat(header(converter, record, "acme-on-behalf-of")).isNull();
+        assertThat(header(record, "acme-workload")).isEqualTo("acme-claims");
+        assertThat(header(record, "acme-on-behalf-of")).isNull();
     }
 
     @Test
@@ -64,10 +65,10 @@ class OutboxActorHeadersTest {
         OutboxRecord record = stored(
                 new OutboxActorHeaders(new FixedActor(Optional.of("dupont"), "acme-claims")));
 
-        // The relay sends later, with nobody signed in: the restoring converter knows no person.
-        OutboxActorHeaders relay = new OutboxActorHeaders(new FixedActor(Optional.empty(), "other"));
+        // The relay sends later, with nobody signed in: the restoring converter adds nothing to the record.
+        new OutboxActorHeaders(new FixedActor(Optional.empty(), "other")).restore(record);
 
-        assertThat(header(relay, record, "acme-on-behalf-of")).isEqualTo("dupont");
-        assertThat(header(relay, record, "acme-workload")).isEqualTo("acme-claims");
+        assertThat(header(record, "acme-on-behalf-of")).isEqualTo("dupont");
+        assertThat(header(record, "acme-workload")).isEqualTo("acme-claims");
     }
 }
