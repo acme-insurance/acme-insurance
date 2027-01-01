@@ -23,3 +23,10 @@ export function traceLink(entry, traceUrl) {
     return '';
   }
 }
+
+/**
+ * Who an agent call or a decision was done for and by, as "for marie, by acme-claims". Other entries give an empty text.
+ */
+export function delegation(entry) {
+  throw new Error('Not implemented');
+}
