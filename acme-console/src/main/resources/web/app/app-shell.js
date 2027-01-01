@@ -153,6 +153,7 @@ export class AcmeAppShell extends LitElement {
         <nav>
           <span class="brand">Acme Insurance</span>
           ${STEPS.map((step, index) => this._step(step, index))}
+          <a class="section-label step" href="#/adjuster"><span>Adjuster queue</span></a>
           <a class="section-label step" href="#/offers"><span>Offers</span></a>
           <button class="pill-button toggle" aria-pressed=${this._showPlatform ? 'true' : 'false'}
             @click=${this._togglePlatform}>Show the platform</button>
