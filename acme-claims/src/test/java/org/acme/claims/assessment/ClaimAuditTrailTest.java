@@ -144,6 +144,23 @@ class ClaimAuditTrailTest {
     }
 
     @Test
+    void onBehalfOfAc4WithSecurityOffNoEntryHasAPersonAndTheSentAdjusterIsKept() {
+        UUID id = registerMarie();
+        awaitEnd(id);
+        given().contentType(ContentType.JSON).body(Map.of("outcome", "APPROVED", "amount", "4800.00",
+                "adjuster", "j.dupont", "rationale", "The repair estimate is fair.")).when()
+                .post("/claims/{id}/decision", id).then().statusCode(200);
+
+        List<AuditEntryResponse> entries = trail(id);
+
+        assertThat(entries).isNotEmpty().allSatisfy(entry -> assertThat(entry.onBehalfOf()).isNull());
+        assertThat(entries.getLast().actor()).isEqualTo("j.dupont");
+        assertThat(QuarkusTransaction.requiringNew().call(() -> ClaimEntity.<ClaimEntity>findById(id).registeredBy))
+                .isNull();
+        assertThat(read(id).decision().adjuster()).isEqualTo("j.dupont");
+    }
+
+    @Test
     void ac1TheTrailListsAgentsCoverageRoutingAndDecisionInRecordingOrder() {
         UUID id = registerMarie();
         awaitEnd(id);

@@ -34,4 +34,9 @@ public class SecurityIdentityActor implements CurrentActor {
     public String workload() {
         return runtimeConfig.getValue("quarkus.application.name", String.class);
     }
+
+    @Override
+    public <T> T runFor(String person, java.util.function.Supplier<T> task) {
+        throw new UnsupportedOperationException();
+    }
 }
