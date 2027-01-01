@@ -2,6 +2,7 @@ package org.acme.identity;
 
 import java.util.Optional;
 
+import io.quarkus.arc.Arc;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.Config;
@@ -34,6 +35,10 @@ public class SecurityIdentityActor implements CurrentActor {
         }
         if (TASK_PERSON.isBound()) {
             return Optional.of(TASK_PERSON.get());
+        }
+        if (!Arc.container().requestContext().isActive()) {
+            // A message consumer or a job has no request: nobody is signed in.
+            return Optional.empty();
         }
         if (identity.isAnonymous()) {
             return Optional.empty();
