@@ -1,6 +1,7 @@
 import { LitElement, html, css } from 'lit';
 import { panel, pillButton, sectionLabel, tag } from './styles.js';
 import marie from './presets/marie.json';
+import { FORBIDDEN_MESSAGE, isForbidden } from './api.js';
 
 const INCIDENT_TYPES = ['HAIL'];
 const MAX_POLICY_NUMBER = 50;
@@ -131,6 +132,10 @@ export class AcmeClaimForm extends LitElement {
           documentIds: this._documentIds,
         }),
       });
+      if (isForbidden(response)) {
+        this._error = FORBIDDEN_MESSAGE;
+        return;
+      }
       if (!response.ok) {
         this._error = await this._message(response);
         return;

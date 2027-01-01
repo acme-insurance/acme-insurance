@@ -89,25 +89,27 @@ public class ProxyResource {
     }
 
     @GET
-    public Response get(@PathParam("app") String app, @PathParam("path") @Encoded String path, @Context UriInfo uriInfo) {
-        return forward(app, client -> client.get(path, query(uriInfo)));
+    public Response get(@PathParam("app") String app, @PathParam("path") @Encoded String path, @Context UriInfo uriInfo,
+            @Context HttpHeaders headers) {
+        return forward(app, client -> client.get(path, query(uriInfo), authorization(headers)));
     }
 
     @POST
     public Response post(@PathParam("app") String app, @PathParam("path") @Encoded String path, @Context UriInfo uriInfo,
             @Context HttpHeaders headers, byte[] body) {
-        return forward(app, client -> client.post(path, query(uriInfo), contentType(headers), body));
+        return forward(app, client -> client.post(path, query(uriInfo), contentType(headers), authorization(headers), body));
     }
 
     @PUT
     public Response put(@PathParam("app") String app, @PathParam("path") @Encoded String path, @Context UriInfo uriInfo,
             @Context HttpHeaders headers, byte[] body) {
-        return forward(app, client -> client.put(path, query(uriInfo), contentType(headers), body));
+        return forward(app, client -> client.put(path, query(uriInfo), contentType(headers), authorization(headers), body));
     }
 
     @DELETE
-    public Response delete(@PathParam("app") String app, @PathParam("path") @Encoded String path, @Context UriInfo uriInfo) {
-        return forward(app, client -> client.delete(path, query(uriInfo)));
+    public Response delete(@PathParam("app") String app, @PathParam("path") @Encoded String path,
+            @Context UriInfo uriInfo, @Context HttpHeaders headers) {
+        return forward(app, client -> client.delete(path, query(uriInfo), authorization(headers)));
     }
 
     private Response forward(String app, Function<UpstreamClient, Response> call) {
@@ -145,6 +147,10 @@ public class ProxyResource {
 
     private static Map<String, List<String>> query(UriInfo uriInfo) {
         return uriInfo.getQueryParameters();
+    }
+
+    private static String authorization(HttpHeaders headers) {
+        return headers.getHeaderString(HttpHeaders.AUTHORIZATION);
     }
 
     private static String contentType(HttpHeaders headers) {
