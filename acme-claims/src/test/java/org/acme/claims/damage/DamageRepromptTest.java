@@ -130,7 +130,7 @@ class DamageRepromptTest {
         assertThat(model.requests()).hasSize(2);
         String second = model.requests().getLast().messages().toString();
         assertThat(second).contains(PHOTO, "QUJD", "Hail hit the car")
-                .contains("[redacted]").doesNotContain("neck").doesNotContain("hurt");
+                .contains("[redacted-1]").doesNotContain("neck").doesNotContain("hurt");
     }
 
     @Test

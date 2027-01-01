@@ -1,6 +1,6 @@
 # 19. People and workloads identified at every hop
 
-Status: proposed
+Status: accepted
 
 ## Context
 

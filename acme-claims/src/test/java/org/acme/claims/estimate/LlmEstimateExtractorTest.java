@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
-import org.acme.claims.damage.HealthTermRedactor;
+import org.acme.redaction.TermRedactionService;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -41,7 +41,7 @@ class LlmEstimateExtractorTest {
 
     private static EstimateExtractor extractor(Supplier<EstimateAnswer> answer) {
         EstimateAgent agent = (claimId, text) -> answer.get();
-        return new LlmEstimateExtractor(agent, new HealthTermRedactor(() -> List.of()));
+        return new LlmEstimateExtractor(agent, new TermRedactionService(() -> List.of()));
     }
 
     @Test
@@ -109,6 +109,49 @@ class LlmEstimateExtractorTest {
         ExtractedEstimate result = extractor(() -> answerWithGarage("Garage Dupont")).extract(CLAIM, ESTIMATE);
 
         assertThat(result.garageName()).isEqualTo("Garage Dupont");
+    }
+
+    private static final String HOSPITAL_ESTIMATE = "Garage de l'Hôpital - Lyon\nTOTAL: 5,100.00 EUR";
+
+    private static EstimateExtractor hospitalExtractor(java.util.function.BiFunction<java.util.UUID, String, EstimateAnswer> agent) {
+        return new LlmEstimateExtractor(agent::apply, new TermRedactionService(() -> List.of("Hôpital")));
+    }
+
+    private static EstimateAnswer hospitalAnswer(String garage, String lineItem) {
+        return new EstimateAnswer(garage, "AB-123-CD", "EUR", new BigDecimal("100.00"),
+                List.of(new EstimateLineItem(lineItem, new BigDecimal("100.00"))));
+    }
+
+    @Test
+    void ac1TheGarageNameKeepsTheWordThatWasRedacted() {
+        ExtractedEstimate result = hospitalExtractor(
+                (id, text) -> hospitalAnswer("Garage de l'[redacted-1] - Lyon", "Labour"))
+                .extract(CLAIM, HOSPITAL_ESTIMATE);
+
+        assertThat(result.garageName()).isEqualTo("Garage de l'Hôpital - Lyon");
+    }
+
+    @Test
+    void ac2TheAgentNeverReceivesTheRedactedWord() {
+        java.util.List<String> seen = new java.util.ArrayList<>();
+
+        hospitalExtractor((id, text) -> {
+            seen.add(text);
+            return hospitalAnswer("Garage de l'[redacted-1] - Lyon", "Labour");
+        }).extract(CLAIM, HOSPITAL_ESTIMATE);
+
+        assertThat(seen).hasSize(1);
+        assertThat(seen.getFirst()).doesNotContain("Hôpital").contains("[redacted-1]");
+    }
+
+    @Test
+    void ac3ALineItemKeepsItsPlaceholder() {
+        ExtractedEstimate result = hospitalExtractor(
+                (id, text) -> hospitalAnswer("Garage de l'[redacted-1] - Lyon", "Visit at [redacted-1]"))
+                .extract(CLAIM, HOSPITAL_ESTIMATE);
+
+        assertThat(result.lineItems()).extracting(EstimateLineItem::description)
+                .containsExactly("Visit at [redacted-1]");
     }
 
     @Test

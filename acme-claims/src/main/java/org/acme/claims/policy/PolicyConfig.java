@@ -16,6 +16,21 @@ public interface PolicyConfig {
     String deadLetterTopic();
 
     /**
+     * The topic of the customer facts. The channel {@code policy-customers} reads the value set here.
+     */
+    String customersTopic();
+
+    /**
+     * The topic of the policy facts. The channel {@code policy-policies} reads the value set here.
+     */
+    String policiesTopic();
+
+    /**
+     * The topic of the coverage facts. The channel {@code policy-coverages} reads the value set here.
+     */
+    String coveragesTopic();
+
+    /**
      * The implementation behind {@link PolicyService}: {@code fake} or {@code view}.
      */
     @WithDefault("fake")

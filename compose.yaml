@@ -64,6 +64,20 @@ services:
       kafka:
         condition: service_healthy
 
+  # Receives and shows the traces and metrics of the applications (ADR 0016). Grafana is on port 3000 (admin/admin) and the
+  # trace API on 3200. No application waits for it.
+  lgtm:
+    image: docker.io/grafana/otel-lgtm:latest
+    ports:
+      - "3000:3000"
+      - "3200:3200"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:3000/api/health > /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
   acme-claims:
     build: acme-claims
     ports:
@@ -83,6 +97,10 @@ services:
       ACME_CLAIMS_MAX_PARALLEL_ASSESSMENTS: ${ACME_CLAIMS_MAX_PARALLEL_ASSESSMENTS:-10}
       # Claims answers policy lookups from its read tables, filled from the Policy topics (ADR 0013).
       ACME_POLICY_SOURCE: view
+      # Traces go to the lgtm receiver, on its HTTP port: Quarkus exports over HTTP by default, and 4317 is for gRPC. Quarkus
+      # samples traces by default, so the ratio is set to export all of them. The applications work without it (ADR 0016).
+      QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4318
+      QUARKUS_OTEL_TRACES_SAMPLER_ARG: "1.0"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -110,6 +128,10 @@ services:
       OPENAI_API_KEY:
       # The end-to-end test points this at a fake model server on the host.
       QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL: ${QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL:-https://api.openai.com/v1/}
+      # Traces go to the lgtm receiver, on its HTTP port: Quarkus exports over HTTP by default, and 4317 is for gRPC. Quarkus
+      # samples traces by default, so the ratio is set to export all of them. The applications work without it (ADR 0016).
+      QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4318
+      QUARKUS_OTEL_TRACES_SAMPLER_ARG: "1.0"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -137,6 +159,10 @@ services:
       OPENAI_API_KEY:
       # The end-to-end test points this at a fake model server on the host.
       QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL: ${QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL:-https://api.openai.com/v1/}
+      # Traces go to the lgtm receiver, on its HTTP port: Quarkus exports over HTTP by default, and 4317 is for gRPC. Quarkus
+      # samples traces by default, so the ratio is set to export all of them. The applications work without it (ADR 0016).
+      QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: http://lgtm:4318
+      QUARKUS_OTEL_TRACES_SAMPLER_ARG: "1.0"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:

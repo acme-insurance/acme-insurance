@@ -40,7 +40,9 @@ class ClaimApprovedLimitTest {
         @Override
         public Map<String, String> getConfigOverrides() {
             return Map.of("acme.llm.timeout", "1s", "acme.llm.call-timeout", "2", "quarkus.fault-tolerance.global.timeout.value", "2",
-                    "mp.messaging.incoming.claim-approved.throttled.unprocessed-record-max-age.ms", "6000");
+                    "mp.messaging.incoming.claim-approved.throttled.unprocessed-record-max-age.ms", "6000",
+                    // One attempt: the age limit is too short for the default retries.
+                    "acme.pricing.model-retry.max-attempts", "1");
         }
     }
 

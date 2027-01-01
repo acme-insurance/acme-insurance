@@ -12,6 +12,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.acme.agentcall.AgentCallException;
 import org.acme.claims.documents.Document;
+import org.acme.redaction.RedactionService;
 
 /**
  * {@link DamageAssessor} backed by the {@link DamageAgent} AI Service. It checks the photos, redacts the description
@@ -26,16 +27,16 @@ public class LlmDamageAssessor implements DamageAssessor {
     private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png");
 
     private final DamageAgent agent;
-    private final HealthTermRedactor redactor;
+    private final RedactionService redactor;
 
     /**
      * Creates the assessor.
      *
      * @param agent the AI Service that calls the model
-     * @param redactor removes the health terms from the description before the call
+     * @param redactor hides the health terms from the description before the call
      */
     @Inject
-    public LlmDamageAssessor(DamageAgent agent, HealthTermRedactor redactor) {
+    public LlmDamageAssessor(DamageAgent agent, RedactionService redactor) {
         this.agent = agent;
         this.redactor = redactor;
     }
@@ -50,7 +51,7 @@ public class LlmDamageAssessor implements DamageAssessor {
             images.add(ImageContent.from(Base64.getEncoder().encodeToString(photo.content()), photo.contentType()));
         }
         try {
-            return agent.assess(claimId, redactor.redact(claimDescription), photos.stream().map(Document::id).toList(),
+            return agent.assess(claimId, redactor.redact(claimDescription).text(), photos.stream().map(Document::id).toList(),
                     images);
         } catch (AgentCallException e) {
             throw new DamageAssessmentException("The model call failed or its answer cannot be mapped", e);

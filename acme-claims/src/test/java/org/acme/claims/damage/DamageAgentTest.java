@@ -2,6 +2,8 @@ package org.acme.claims.damage;
 
 import java.util.List;
 
+import org.acme.redaction.TermRedactionService;
+
 import org.acme.claims.documents.Document;
 import org.junit.jupiter.api.Test;
 
@@ -15,7 +17,7 @@ class DamageAgentTest {
                 "Small round dents on the roof.", false);
         DamageAgent agent = (claimId, description, documentIds, photos) -> expected;
         {
-            DamageAssessor assessor = new LlmDamageAssessor(agent, new HealthTermRedactor(() -> List.of()));
+            DamageAssessor assessor = new LlmDamageAssessor(agent, new TermRedactionService(() -> List.of()));
 
             DamageAssessment result = assessor.assess(java.util.UUID.randomUUID(), "Hail on 12 June.",
                     List.of(new Document("DOC-IMG-1", "image/jpeg", new byte[] {1})));

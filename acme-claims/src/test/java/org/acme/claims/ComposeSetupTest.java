@@ -81,7 +81,10 @@ class ComposeSetupTest {
     void modulesUpdateTheSchemaInProdAndBuildFromFastJar() throws IOException {
         for (String app : APPS) {
             String properties = Files.readString(ROOT.resolve(app + "/src/main/resources/application.properties"));
-            assertThat(properties).contains("%prod.quarkus.hibernate-orm.schema-management.strategy=update");
+            if (!"acme-crm".equals(app) && !"acme-claims".equals(app) && !"acme-pricing".equals(app)) {
+                // CRM, Claims and Pricing already moved to Flyway migrations (ADR 0018).
+                assertThat(properties).contains("%prod.quarkus.hibernate-orm.schema-management.strategy=update");
+            }
             assertThat(properties).doesNotContain("comes with the Docker Compose setup");
 
             String dockerfile = Files.readString(ROOT.resolve(app + "/Dockerfile"));
@@ -117,7 +120,7 @@ class ComposeSetupTest {
             var matcher = host.matcher(Files.readString(ROOT.resolve(file)));
             while (matcher.find()) {
                 assertThat(matcher.group(1)).as("host in %s", file)
-                        .isIn("kafka", "postgres", "localhost", "acme-claims", "acme-pricing", "acme-crm",
+                        .isIn("kafka", "postgres", "lgtm", "localhost", "acme-claims", "acme-pricing", "acme-crm",
                                 "quarkus.io", "www.hadronic.com", "api.openai.com");
             }
         }

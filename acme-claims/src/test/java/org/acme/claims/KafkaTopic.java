@@ -3,6 +3,7 @@ package org.acme.claims;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.KafkaException;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.eclipse.microprofile.config.ConfigProvider;
@@ -45,15 +46,25 @@ public final class KafkaTopic {
      */
     public static List<ConsumerRecord<String, String>> records(String topic,
             Predicate<ConsumerRecord<String, String>> matches) {
+        return records(topic, matches, ConfigProvider.getConfig().getValue("kafka.bootstrap.servers", String.class),
+                READ_TIMEOUT);
+    }
+
+    /**
+     * Reads the topic like {@link #records(String, Predicate)}, on the given broker and within the given time. A
+     * read that fails or does not reach the end offsets in time throws an {@link AssertionError}, which
+     * {@code await().untilAsserted(...)} retries until its own timeout.
+     */
+    static List<ConsumerRecord<String, String>> records(String topic,
+            Predicate<ConsumerRecord<String, String>> matches, String bootstrapServers, Duration readTimeout) {
         Map<String, Object> config = Map.of(
-                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
-                ConfigProvider.getConfig().getValue("kafka.bootstrap.servers", String.class),
+                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers,
                 ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false,
                 ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class,
                 ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
         List<ConsumerRecord<String, String>> found = new ArrayList<>();
         try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(config)) {
-            List<TopicPartition> partitions = consumer.partitionsFor(topic, READ_TIMEOUT).stream()
+            List<TopicPartition> partitions = consumer.partitionsFor(topic, readTimeout).stream()
                     .map(info -> new TopicPartition(topic, info.partition()))
                     .toList();
             if (partitions.isEmpty()) {
@@ -61,11 +72,11 @@ public final class KafkaTopic {
             }
             consumer.assign(partitions);
             consumer.seekToBeginning(partitions);
-            Map<TopicPartition, Long> ends = consumer.endOffsets(partitions, READ_TIMEOUT);
-            long deadline = System.nanoTime() + READ_TIMEOUT.toNanos();
+            Map<TopicPartition, Long> ends = consumer.endOffsets(partitions, readTimeout);
+            long deadline = System.nanoTime() + readTimeout.toNanos();
             while (!readToTheEnd(consumer, ends)) {
                 if (System.nanoTime() > deadline) {
-                    throw new IllegalStateException("Could not read topic " + topic + " to its end in " + READ_TIMEOUT);
+                    throw new AssertionError("Could not read topic " + topic + " to its end offsets in " + readTimeout);
                 }
                 for (ConsumerRecord<String, String> record : consumer.poll(Duration.ofMillis(100))) {
                     long end = ends.get(new TopicPartition(topic, record.partition()));
@@ -74,6 +85,8 @@ public final class KafkaTopic {
                     }
                 }
             }
+        } catch (KafkaException e) {
+            throw new AssertionError("Could not read topic " + topic + " to its end offsets: " + e.getMessage(), e);
         }
         return found;
     }

@@ -28,19 +28,21 @@ class RetentionTaskTest {
         publish("claim-rejected", rejected(claimId, "C-1001"), UUID.randomUUID().toString());
 
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> {
-            List<Map<String, Object>> tasks = tasksOf("C-1001");
+            List<Map<String, Object>> tasks = tasksOf(claimId);
             assertThat(tasks).hasSize(1);
-            assertThat(tasks.getFirst().get("claimId")).isEqualTo(claimId.toString());
+            assertThat(tasks.getFirst().get("customerId")).isEqualTo("C-1001");
             assertThat((String) tasks.getFirst().get("reason")).contains("3 active policies");
         });
     }
 
     @Test
     void ac2_rejectedClaimOfCustomerWithOnePolicyCreatesNoTask() {
-        publish("claim-rejected", rejected(UUID.randomUUID(), "C-1002"), UUID.randomUUID().toString());
+        UUID claimId = UUID.randomUUID();
+
+        publish("claim-rejected", rejected(claimId, "C-1002"), UUID.randomUUID().toString());
         awaitLaterMessageConsumed();
 
-        assertThat(tasksOf("C-1002")).isEmpty();
+        assertThat(tasksOf(claimId)).isEmpty();
     }
 
     @Test
@@ -53,7 +55,7 @@ class RetentionTaskTest {
         publish("claim-rejected", json, outboxId);
         awaitLaterMessageConsumed();
 
-        assertThat(tasksOf("C-1003")).hasSize(1);
+        assertThat(tasksOf(claimId)).hasSize(1);
     }
 
     @Test
@@ -65,8 +67,7 @@ class RetentionTaskTest {
                 "approvedAt":"2026-12-01T10:15:30Z"}""".formatted(claimId), UUID.randomUUID().toString());
         awaitLaterMessageConsumed();
 
-        // Other tests may open tasks for C-1001 for their own rejected claims: look at this claim only.
-        assertThat(tasksOf("C-1001")).noneMatch(task -> claimId.toString().equals(task.get("claimId")));
+        assertThat(tasksOf(claimId)).isEmpty();
     }
 
     /**
@@ -85,10 +86,13 @@ class RetentionTaskTest {
                         .call(() -> org.acme.crm.InteractionEntity.listByCustomerId(customerId))).hasSize(2));
     }
 
-    private static List<Map<String, Object>> tasksOf(String customerId) {
-        List<Map<String, Object>> all = given().when().get("/retention-tasks").then().statusCode(200).extract()
-                .jsonPath().getList("$");
-        return all.stream().filter(task -> customerId.equals(task.get("customerId"))).toList();
+    /**
+     * Reads the open tasks of one claim through the {@code claimId} filter, so the result does not depend on the
+     * newest-100 page that other tests fill.
+     */
+    private static List<Map<String, Object>> tasksOf(UUID claimId) {
+        return given().queryParam("claimId", claimId).when().get("/retention-tasks").then().statusCode(200)
+                .extract().jsonPath().getList("$");
     }
 
     private static String rejected(UUID claimId, String customerId) {

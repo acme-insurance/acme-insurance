@@ -13,6 +13,7 @@ import io.smallrye.common.annotation.RunOnVirtualThread;
 import io.smallrye.reactive.messaging.kafka.api.IncomingKafkaRecordMetadata;
 import jakarta.enterprise.context.ApplicationScoped;
 import io.quarkus.narayana.jta.QuarkusTransaction;
+import org.acme.agentcall.ModelErrors;
 import org.acme.api.claims.ClaimApproved;
 import org.acme.pricing.risk.RiskAgent;
 import org.acme.pricing.risk.RiskAssessment;
@@ -23,8 +24,8 @@ import org.acme.pricing.risk.RiskFacts;
  * Stores one loss for each {@code claim-approved} message, then reassesses the risk of its policy.
  * <p>
  * The loss is stored in its own transaction. The model call runs with no transaction open, and the risk is stored in
- * a second one. A model that fails leaves the loss stored and fails the message, so the connector sends it to the
- * dead-letter topic. Delivery is at least once, so the {@code outbox-id} header is stored with a unique constraint and a message already
+ * a second one. A transient model error is tried again inside the consumer, see {@link ModelRetryConfig}. A model
+ * that still fails leaves the loss stored and fails the message, so the connector sends it to the dead-letter topic. Delivery is at least once, so the {@code outbox-id} header is stored with a unique constraint and a message already
  * stored is skipped. A message that cannot be read, or that has no {@code outbox-id}, fails: the connector sends it
  * to the dead-letter topic.
  */
@@ -37,10 +38,12 @@ public class ClaimApprovedConsumer {
 
     private final ExposureConfig exposureConfig;
     private final RiskAgent riskAgent;
+    private final ModelRetryConfig retryConfig;
 
-    ClaimApprovedConsumer(ExposureConfig exposureConfig, RiskAgent riskAgent) {
+    ClaimApprovedConsumer(ExposureConfig exposureConfig, RiskAgent riskAgent, ModelRetryConfig retryConfig) {
         this.exposureConfig = exposureConfig;
         this.riskAgent = riskAgent;
+        this.retryConfig = retryConfig;
     }
 
     /**
@@ -60,7 +63,7 @@ public class ClaimApprovedConsumer {
         if (facts.isEmpty()) {
             return;
         }
-        RiskAssessment assessment = riskAgent.assess(event.claimId().toString(), facts.get());
+        RiskAssessment assessment = assess(event, facts.get());
         RiskEntity risk = new RiskEntity();
         risk.claimId = event.claimId();
         risk.policyNumber = event.policyNumber();
@@ -70,6 +73,38 @@ public class ClaimApprovedConsumer {
         boolean stored = QuarkusTransaction.requiringNew().call(risk::insertIfAbsent);
         if (!stored) {
             LOG.debugf("Risk of message %s already stored, skipped", outboxId);
+        }
+    }
+
+    /**
+     * Calls the risk agent, and calls it again after a transient model error, such as a rate limit, up to
+     * {@code max-attempts} times in all. Any other failure is thrown at the first attempt. The message is not
+     * acknowledged meanwhile.
+     */
+    private RiskAssessment assess(ClaimApproved event, RiskFacts facts) {
+        int attempt = 1;
+        while (true) {
+            try {
+                return riskAgent.assess(event.claimId().toString(), facts);
+            } catch (RuntimeException e) {
+                if (attempt >= retryConfig.maxAttempts() || !ModelErrors.isTransient(e)) {
+                    throw e;
+                }
+                LOG.warnf("Transient model error (%s) at attempt %d of %d, trying again", e.getClass().getSimpleName(),
+                        attempt, retryConfig.maxAttempts());
+                pause(e);
+                attempt++;
+            }
+        }
+    }
+
+    private void pause(RuntimeException failure) {
+        try {
+            Thread.sleep(retryConfig.delay());
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            failure.addSuppressed(interrupted);
+            throw failure;
         }
     }
 
