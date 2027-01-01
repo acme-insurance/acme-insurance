@@ -10,6 +10,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -100,14 +101,18 @@ final class MarieClaimDriver {
     }
 
     /**
-     * The trace ids of the audit entries of the claim, without the entries that have none.
+     * The trace ids of the risk assessments of the claim in the audit log of Pricing, without the entries that have none.
+     * They belong to the trace of the approval. The audit entries of Claims belong to the trace of the assessment, which
+     * ends before the adjuster decides.
      */
-    List<String> traceIds() throws Exception {
-        HttpResponse<String> response = get(CLAIMS + "/claims/" + claimId + "/audit");
+    List<String> approvalTraceIds() throws Exception {
+        Instant now = Instant.now();
+        HttpResponse<String> response = get(PRICING + "/audit/agent-calls?actor=RiskAgent&from="
+                + now.minus(Duration.ofHours(1)) + "&to=" + now.plus(Duration.ofMinutes(1)));
         assertThat(response.statusCode()).isEqualTo(200);
         List<JsonNode> entries = mapper.readValue(response.body(), new TypeReference<>() { });
-        return entries.stream().filter(entry -> "agent-call".equals(entry.path("action").asString()))
-                .map(entry -> mapper.readTree(entry.path("details").asString()).path("traceId").asString(""))
+        return entries.stream().filter(entry -> claimId.toString().equals(entry.path("subject").asString()))
+                .map(entry -> entry.path("details").path("traceId").asString(""))
                 .filter(id -> !id.isBlank()).distinct().toList();
     }
 
