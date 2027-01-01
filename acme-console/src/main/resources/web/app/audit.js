@@ -23,3 +23,13 @@ export function traceLink(entry, traceUrl) {
     return '';
   }
 }
+
+/**
+ * Who an agent call or a decision was done for and by, as "for marie, by acme-claims". Other entries give an empty text.
+ */
+export function delegation(entry) {
+  if (!entry?.workload || (entry.action !== 'agent-call' && entry.action !== 'decision')) {
+    return '';
+  }
+  return entry.onBehalfOf ? `for ${entry.onBehalfOf}, by ${entry.workload}` : `by ${entry.workload}`;
+}

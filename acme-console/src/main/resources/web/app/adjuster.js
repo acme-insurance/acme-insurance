@@ -31,3 +31,10 @@ export function suggestedAmount(claim) {
 export function decideHref(status, claimId) {
   return waitsForAdjuster(status) ? `#/adjuster/${encodeURIComponent(claimId)}` : null;
 }
+
+/**
+ * The adjuster field of the decision form: the signed-in name and read-only, or empty and editable without one.
+ */
+export function adjusterField(me) {
+  return me?.name ? { value: me.name, readOnly: true } : { value: '', readOnly: false };
+}
