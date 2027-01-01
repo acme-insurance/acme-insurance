@@ -171,7 +171,7 @@ public class AuditedAgentCallInterceptor {
             String model = tokens.requestedModel() != null ? tokens.requestedModel() : modelOf(method);
             long durationNanos = System.nanoTime() - startNanos;
             long durationMs = Duration.ofNanos(durationNanos).toMillis();
-            recordMetrics(agent, model, durationNanos, tokens, failed);
+            recordMetrics(agent, model, durationNanos, tokens, failed, output instanceof Shed);
             String details = mapper.writeValueAsString(new Details(model, tokens.servedModel(),
                     promptVersions.of(agent), input, output, durationMs, tokens.usage(), currentTraceId()));
             auditLog.record(subject, agent.getSimpleName(), ACTION, details);
@@ -184,9 +184,13 @@ public class AuditedAgentCallInterceptor {
      * Records the meters. A metrics error is logged and goes no further: the audit entry matters more.
      */
     private void recordMetrics(Class<?> agent, String model, long durationNanos, TokenUsageScope tokens,
-            boolean failed) {
+            boolean failed, boolean shed) {
         try {
-            metrics.record(agent.getSimpleName(), model, durationNanos, tokens.usage(), failed);
+            if (shed) {
+                metrics.recordShed(agent.getSimpleName(), model);
+            } else {
+                metrics.record(agent.getSimpleName(), model, durationNanos, tokens.usage(), failed);
+            }
         } catch (RuntimeException e) {
             LOG.warnf(e, "The metrics of an agent call of %s could not be recorded", agent.getSimpleName());
         }

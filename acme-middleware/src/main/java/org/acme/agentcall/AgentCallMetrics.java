@@ -19,6 +19,7 @@ import jakarta.inject.Inject;
 public class AgentCallMetrics {
 
     static final String DURATION = "acme.agent.call.duration";
+    static final String SHED = "acme.agent.call.shed";
     static final String TOKENS = "acme.agent.call.tokens";
 
     private final MeterRegistry registry;
@@ -57,6 +58,20 @@ public class AgentCallMetrics {
             count(agent, model, "input", usage.inputTokens());
             count(agent, model, "output", usage.outputTokens());
         }
+    }
+
+    /**
+     * Records one call shed by a limit. A shed call never ran: it has no duration and no tokens.
+     *
+     * @param agent the simple name of the AI Service interface
+     * @param model the requested model name
+     */
+    void recordShed(String agent, String model) {
+        if (registry == null) {
+            return;
+        }
+        Counter.builder(SHED).description("Agent calls shed by a limit").tag("agent", agent).tag("model", model)
+                .register(registry).increment();
     }
 
     private void count(String agent, String model, String type, Integer tokens) {
