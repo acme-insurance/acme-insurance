@@ -36,6 +36,7 @@ import org.acme.claims.trace.ProposalTrace;
 import org.acme.claims.routing.ClaimRouter;
 import org.acme.claims.routing.RoutingConfig;
 import org.acme.claims.routing.RoutingDecision;
+import org.acme.identity.CurrentActor;
 import org.jboss.logging.Logger;
 import tools.jackson.databind.ObjectMapper;
 
@@ -66,7 +67,7 @@ public class ClaimAssessor {
     static final String AUTOMATIC = "automatic";
 
     private record Snapshot(UUID id, String policyNumber, LocalDate incidentDate, IncidentType incidentType,
-            String description, List<String> documentIds) {
+            String description, List<String> documentIds, String registeredBy) {
     }
 
     private record Proposed(ProposalResponse response, FraudLevel fraudLevel) {
@@ -142,13 +143,14 @@ public class ClaimAssessor {
     private final TokenBudgetConfig budget;
     private final StepAnswers answers;
     private final PolicyConfig policyConfig;
+    private final CurrentActor actor;
 
     public ClaimAssessor(DocumentService documents, PolicyService policies, PolicyFreshness freshness, EstimateExtractor extractor,
             DamageAssessor damageAssessor, CoverageChecker coverageChecker, FraudAgent fraudAgent,
             CustomerViewer customerViewer, ClaimRouter router, RoutingConfig routingConfig, DecisionRecorder decisions,
             AuditLog auditLog, ObjectMapper mapper, Clock clock, AssessmentLimitConfig limit,
             AssessmentRetryConfig retry, AgentUsageReport usage, TokenBudgetConfig budget, StepAnswers answers,
-            PolicyConfig policyConfig) {
+            PolicyConfig policyConfig, CurrentActor actor) {
         this.documents = documents;
         this.policies = policies;
         this.freshness = freshness;
@@ -169,6 +171,7 @@ public class ClaimAssessor {
         this.budget = budget;
         this.answers = answers;
         this.policyConfig = policyConfig;
+        this.actor = actor;
     }
 
     /**
@@ -227,6 +230,13 @@ public class ClaimAssessor {
         if (claim == null) {
             return;
         }
+        actor.runFor(claim.registeredBy(), () -> assessAndStore(claimId, claim));
+    }
+
+    /**
+     * Runs for the person who filed the claim, so every audit entry of the assessment names them (ADR 0019).
+     */
+    private void assessAndStore(UUID claimId, Snapshot claim) {
         try {
             Proposed proposed = propose(claim);
             ProposalResponse proposal = proposed.response();
@@ -318,7 +328,7 @@ public class ClaimAssessor {
         }
         ClaimEntity claim = ClaimEntity.findById(claimId);
         return new Snapshot(claim.id, claim.policyNumber, claim.incidentDate, claim.incidentType, claim.description,
-                List.copyOf(claim.documentIds));
+                List.copyOf(claim.documentIds), claim.registeredBy);
     }
 
     private static void finish(UUID claimId, ClaimStatus status, String proposalJson,

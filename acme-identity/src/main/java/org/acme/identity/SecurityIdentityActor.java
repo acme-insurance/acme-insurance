@@ -12,6 +12,11 @@ import org.eclipse.microprofile.config.Config;
 @ApplicationScoped
 public class SecurityIdentityActor implements CurrentActor {
 
+    /**
+     * The person a task runs for, bound by {@link #runFor}. Structured concurrency forks inherit it.
+     */
+    private static final ScopedValue<String> TASK_PERSON = ScopedValue.newInstance();
+
     private final SecurityIdentity identity;
     private final IdentityConfig config;
     private final Config runtimeConfig;
@@ -24,7 +29,13 @@ public class SecurityIdentityActor implements CurrentActor {
 
     @Override
     public Optional<String> person() {
-        if (!config.enabled() || identity.isAnonymous()) {
+        if (!config.enabled()) {
+            return Optional.empty();
+        }
+        if (TASK_PERSON.isBound()) {
+            return Optional.of(TASK_PERSON.get());
+        }
+        if (identity.isAnonymous()) {
             return Optional.empty();
         }
         return Optional.ofNullable(identity.getPrincipal().getName());
@@ -37,6 +48,9 @@ public class SecurityIdentityActor implements CurrentActor {
 
     @Override
     public <T> T runFor(String person, java.util.function.Supplier<T> task) {
-        throw new UnsupportedOperationException();
+        if (person == null) {
+            return task.get();
+        }
+        return ScopedValue.where(TASK_PERSON, person).call(task::get);
     }
 }
