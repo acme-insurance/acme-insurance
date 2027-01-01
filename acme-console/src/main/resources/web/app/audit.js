@@ -8,3 +8,10 @@
 export function changedWarning(entry) {
   return entry?.changed === true ? 'Warning: this entry changed after it was recorded.' : '';
 }
+
+/**
+ * The link to the trace of an agent-call entry, or an empty text.
+ */
+export function traceLink(entry, traceUrl) {
+  throw new Error('not implemented');
+}
