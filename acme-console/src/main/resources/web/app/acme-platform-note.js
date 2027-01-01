@@ -1,6 +1,6 @@
 import { LitElement, html, css } from 'lit';
 import { sectionLabel } from './styles.js';
-import { changedWarning, traceLink } from './audit.js';
+import { changedWarning, delegation, traceLink } from './audit.js';
 
 const FIXED_NOTES = [
   'Outbox: events to other applications are stored in the same transaction as the decision.',
@@ -168,6 +168,7 @@ export class AcmePlatformNote extends LitElement {
               <li>
                 <span>${entry.action}</span>
                 <time datetime=${entry.recordedAt}>${new Date(entry.recordedAt).toLocaleTimeString()}</time>
+                ${delegation(entry) ? html`<span class="delegation">${delegation(entry)}</span>` : ''}
                 ${changedWarning(entry) ? html`<p class="warning" role="alert">${changedWarning(entry)}</p>` : ''}
                 ${this.#trace(entry)}
                 <pre>${AcmePlatformNote.formatDetails(entry.details)}</pre>

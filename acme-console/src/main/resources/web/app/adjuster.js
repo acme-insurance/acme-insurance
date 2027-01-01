@@ -36,5 +36,5 @@ export function decideHref(status, claimId) {
  * The adjuster field of the decision form: the signed-in name and read-only, or empty and editable without one.
  */
 export function adjusterField(me) {
-  throw new Error('Not implemented');
+  return me?.name ? { value: me.name, readOnly: true } : { value: '', readOnly: false };
 }

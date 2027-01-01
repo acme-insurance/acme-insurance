@@ -31,6 +31,7 @@ fi
 # The details of an entry are JSON text. The input of an agent call is never printed.
 jq -r --arg id "$id" '
   def details: (.details | fromjson? // {});
+  def delegation: if .workload then " " + (if .onBehalfOf then "for \(.onBehalfOf), " else "" end) + "by \(.workload)" else "" end;
   def entries($action): [.[] | select(.action == $action)];
 
   "Claim \($id)",
@@ -43,7 +44,7 @@ jq -r --arg id "$id" '
   "Agent calls",
   (entries("agent-call")[]
      | . as $entry | details
-     | "  \($entry.actor): model \(.model // "unknown"), prompt version \(.promptVersion // "unknown")",
+     | "  \($entry.actor): model \(.model // "unknown"), prompt version \(.promptVersion // "unknown")\($entry | delegation)",
        (.output.rationale // empty | "    rationale: \(.)")),
   "",
   "Coverage",
@@ -53,6 +54,6 @@ jq -r --arg id "$id" '
   "",
   "Decision",
   (entries("decision")[] | . as $entry | details
-     | "  \($entry.actor): \(.outcome), amount \(.amount // "none")",
+     | "  \($entry.actor): \(.outcome), amount \(.amount // "none")\($entry | delegation)",
        "  rationale: \(.rationale)")
 ' "$body"

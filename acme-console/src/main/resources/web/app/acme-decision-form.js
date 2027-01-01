@@ -1,7 +1,7 @@
 import { LitElement, html, css } from 'lit';
 import { panel, pillButton, sectionLabel } from './styles.js';
 import { buildDecisionBody, parseAmount } from './amount.js';
-import { suggestedAmount, waitsForAdjuster } from './adjuster.js';
+import { adjusterField, suggestedAmount, waitsForAdjuster } from './adjuster.js';
 import './acme-proposal-cards.js';
 import { FORBIDDEN_MESSAGE, isForbidden } from './api.js';
 
@@ -14,6 +14,7 @@ export class AcmeDecisionForm extends LitElement {
   static properties = {
     claimId: { attribute: 'claim-id' },
     _claim: { state: true },
+    _me: { state: true },
     _loadError: { state: true },
     _outcome: { state: true },
     _problems: { state: true },
@@ -85,6 +86,20 @@ export class AcmeDecisionForm extends LitElement {
   updated(changed) {
     if (changed.has('claimId')) {
       this._load(this.claimId);
+    }
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    this._loadMe();
+  }
+
+  async _loadMe() {
+    try {
+      const response = await fetch('/me');
+      this._me = response.ok ? await response.json() : undefined;
+    } catch {
+      this._me = undefined;
     }
   }
 
@@ -213,7 +228,10 @@ export class AcmeDecisionForm extends LitElement {
               <input name="amount" inputmode="decimal" .value=${suggestedAmount(this._claim)} />
             </label>`
           : ''}
-        <label>Adjuster <input name="adjuster" maxlength="200" /></label>
+        <label>Adjuster
+          <input name="adjuster" maxlength="200" .value=${adjusterField(this._me).value}
+            ?readonly=${adjusterField(this._me).readOnly} />
+        </label>
         <label>Rationale <textarea name="rationale" rows="4" maxlength="2000"></textarea></label>
         ${this._problems.length
           ? html`<ul>${this._problems.map((problem) => html`<li>${problem}</li>`)}</ul>`
