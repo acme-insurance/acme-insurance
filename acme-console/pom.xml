@@ -18,6 +18,11 @@
     <dependencies>
         <dependency>
             <groupId>org.acme</groupId>
+            <artifactId>acme-identity</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.acme</groupId>
             <artifactId>acme-api</artifactId>
         </dependency>
         <dependency>
