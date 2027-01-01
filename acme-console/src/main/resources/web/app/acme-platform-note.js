@@ -166,7 +166,7 @@ export class AcmePlatformNote extends LitElement {
     return html`
       <h2>What the platform did</h2>
       ${this.#entries()}
-      <h3>Not served yet</h3>
+      <h3>Always on</h3>
       <ul>
         ${FIXED_NOTES.map((note) => html`<li>${note}</li>`)}
       </ul>
