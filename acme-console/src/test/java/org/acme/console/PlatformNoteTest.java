@@ -57,4 +57,24 @@ class PlatformNoteTest {
 
         assertThat(bundle).contains("customElements.define(\"acme-platform-note\"");
     }
+
+    @Test
+    void thePlatformPanelSaysTheOutboxAndTheTimeoutsAreAlwaysOn() {
+        String bundle = bundle();
+
+        assertThat(bundle).doesNotContain("Not served yet");
+        assertThat(bundle).contains("Always on", "Outbox: events to other applications", "Timeouts: every call");
+    }
+
+    @Test
+    void theHeaderLinksToTheAdjusterQueue() {
+        assertThat(bundle()).containsPattern("href=\"#/adjuster\"[^>]*>[\\s\\S]{0,80}Adjuster queue");
+    }
+
+    private String bundle() {
+        String html = given().when().get("/").then().statusCode(200).extract().asString();
+        Matcher script = SCRIPT_SRC.matcher(html);
+        assertThat(script.find()).as("a script tag in the page").isTrue();
+        return given().when().get(script.group(1)).then().statusCode(200).extract().asString();
+    }
 }
