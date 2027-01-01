@@ -179,5 +179,6 @@ class OnBehalfOfTest {
                 .findFirst().orElseThrow();
         assertThat(decision.actor()).isEqualTo("dupont");
         assertThat(decision.onBehalfOf()).isEqualTo("dupont");
+        assertThat(decision.workload()).isEqualTo("acme-claims");
     }
 }
