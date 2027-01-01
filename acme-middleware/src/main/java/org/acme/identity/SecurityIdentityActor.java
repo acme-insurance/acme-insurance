@@ -24,11 +24,14 @@ public class SecurityIdentityActor implements CurrentActor {
 
     @Override
     public Optional<String> person() {
-        throw new UnsupportedOperationException();
+        if (!config.enabled() || identity.isAnonymous()) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(identity.getPrincipal().getName());
     }
 
     @Override
     public String workload() {
-        throw new UnsupportedOperationException();
+        return runtimeConfig.getValue("quarkus.application.name", String.class);
     }
 }
