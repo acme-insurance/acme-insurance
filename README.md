@@ -71,6 +71,7 @@ The POC focuses on the Claims, Pricing and CRM applications. Payments and Docume
 | Module         | Content                                  | Port |
 |----------------|------------------------------------------|------|
 | `acme-api`     | Types shared between applications        | -    |
+| `acme-identity` | Demo users, the security setting and who a call is for, shared by the applications and the console | - |
 | `acme-middleware` | Middleware shared between applications (audit log, prompt versions) | - |
 | `acme-claims`  | Claims application                       | 8080 |
 | `acme-pricing` | Pricing and underwriting application     | 8085 |

@@ -15,7 +15,7 @@ The presenter also needs to reopen a claim after registering it. Claims serves o
 - A new module, `acme-console`, is a Quarkus application on port 8070. It holds no Acme business rules.
 - It serves the UI: Lit components bundled by the Quarkus Web Bundler. Lit and the fonts come from mvnpm. No other JavaScript framework.
 - It forwards `/api/claims/**`, `/api/pricing/**` and `/api/crm/**` to the three applications with Quarkus REST clients. Base URLs are configured under `acme.console.*`. The browser talks to one origin.
-- The console depends on `acme-api` for the DTOs, and on no application module.
+- The console depends on `acme-api` for the DTOs, on `acme-identity` for the users and the security switch (ADR 0019), and on no application module.
 - Claims gains `GET /claims`, a paged list of claims, newest first, filterable by status.
 - Claim status is polled while a claim is being assessed. Server-sent events can replace polling later.
 - The style uses hadronic.com's design tokens as CSS custom properties, with the same names as the site's stylesheet. Components read only these properties.
