@@ -33,6 +33,13 @@ final class ClaimApprovedMessages {
      * Sends a message keyed by the claim id, with an {@code outbox-id} header, or without it when the id is null.
      */
     static void publish(UUID claimId, String json, String outboxId) {
+        publish(claimId, json, outboxId, Map.of());
+    }
+
+    /**
+     * Sends a message like {@link #publish(UUID, String, String)}, with more headers.
+     */
+    static void publish(UUID claimId, String json, String outboxId, Map<String, String> headers) {
         Map<String, Object> config = Map.of(
                 ProducerConfig.BOOTSTRAP_SERVERS_CONFIG,
                 ConfigProvider.getConfig().getValue("kafka.bootstrap.servers", String.class),
@@ -43,6 +50,7 @@ final class ClaimApprovedMessages {
             if (outboxId != null) {
                 record.headers().add("outbox-id", outboxId.getBytes(StandardCharsets.UTF_8));
             }
+            headers.forEach((name, value) -> record.headers().add(name, value.getBytes(StandardCharsets.UTF_8)));
             producer.send(record);
             producer.flush();
         }
