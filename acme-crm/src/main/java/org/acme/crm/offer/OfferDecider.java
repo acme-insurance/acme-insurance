@@ -5,6 +5,7 @@ import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.ClientErrorException;
 import jakarta.ws.rs.NotFoundException;
+import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.acme.audit.AuditLog;
 import tools.jackson.databind.ObjectMapper;
@@ -52,7 +53,7 @@ public class OfferDecider {
      * @param request the decision
      * @return the decided offer
      * @throws NotFoundException when there is no such offer
-     * @throws ClientErrorException with status 409 when the offer is already decided
+     * @throws ClientErrorException with status 409 when the offer is not proposed: already decided, or deferred
      */
     @Transactional
     public OfferResponse decide(long id, OfferDecisionRequest request) {
@@ -61,7 +62,10 @@ public class OfferDecider {
             throw new NotFoundException();
         }
         if (offer.status != HailOfferStatus.PROPOSED) {
-            throw new ClientErrorException("The offer is already decided", Response.Status.CONFLICT);
+            String message = offer.status == HailOfferStatus.DEFERRED ? "The offer is not proposed yet"
+                    : "The offer is already decided";
+            throw new ClientErrorException(Response.status(Response.Status.CONFLICT).type(MediaType.TEXT_PLAIN)
+                    .entity(message).build());
         }
         offer.status = request.outcome().toStatus();
         offer.decidedBy = request.salesRep();
