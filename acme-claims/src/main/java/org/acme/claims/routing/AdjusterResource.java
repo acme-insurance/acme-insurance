@@ -1,6 +1,7 @@
 package org.acme.claims.routing;
 
 import io.smallrye.common.annotation.RunOnVirtualThread;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.validation.constraints.Pattern;
 import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
@@ -32,6 +33,7 @@ public class AdjusterResource {
      * @return the claims, empty when there are none
      */
     @GET
+    @RolesAllowed("adjuster")
     public List<AdjusterClaimResponse> awaiting(@QueryParam("page") @DefaultValue("0") @Pattern(regexp = "\\d{1,9}") String page) {
         return claims.awaitingAdjuster(Integer.parseInt(page));
     }

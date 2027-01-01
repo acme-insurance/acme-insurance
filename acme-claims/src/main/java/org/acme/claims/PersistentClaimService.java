@@ -88,6 +88,16 @@ public class PersistentClaimService implements ClaimService {
     }
 
     @Override
+    public List<ClaimResponse> listOf(List<String> policyNumbers, ClaimStatus status, int page) {
+        if (policyNumbers.isEmpty()) {
+            return List.of();
+        }
+        return QuarkusTransaction.requiringNew().call(
+                () -> ClaimEntity.newestFirstOnPolicies(policyNumbers, status, page, list.listPageSize())
+                        .stream().map(this::toResponse).toList());
+    }
+
+    @Override
     public DecidedClaimsSummaryResponse summarizeDecided(String garage, IncidentType incidentType, LocalDate from,
             LocalDate to, int page) {
         ClaimEntity.DecidedFilter filter = new ClaimEntity.DecidedFilter(garage, incidentType, from, to);
