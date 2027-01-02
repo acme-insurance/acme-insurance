@@ -1,0 +1,9 @@
+# Loads the dashboards of this directory in the Grafana of the lgtm service (ADR 0016).
+apiVersion: 1
+
+providers:
+  - name: Acme
+    type: file
+    options:
+      path: /otel-lgtm/acme-dashboards
+      foldersFromFilesStructure: false

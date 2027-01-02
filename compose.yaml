@@ -71,6 +71,9 @@ services:
     ports:
       - "3000:3000"
       - "3200:3200"
+    volumes:
+      - ./grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/acme.yaml:ro
+      - ./grafana/acme-agents.json:/otel-lgtm/acme-dashboards/acme-agents.json:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -fs http://localhost:3000/api/health > /dev/null"]
       interval: 5s
@@ -92,6 +95,8 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       OPENAI_API_KEY:
       # The end-to-end test points this at a fake model server on the host.
+      # The default of 60s is too slow to watch a dashboard live.
+      QUARKUS_OTEL_METRIC_EXPORT_INTERVAL: 5s
       QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL: ${QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL:-https://api.openai.com/v1/}
       # Policy numbers whose first payment the fake bank rejects with INVALID_IBAN, comma separated. Empty by default.
       ACME_PAYMENTS_FAKE_INVALID_IBAN_POLICIES: ${ACME_PAYMENTS_FAKE_INVALID_IBAN_POLICIES:-}
@@ -130,6 +135,8 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       OPENAI_API_KEY:
       # The end-to-end test points this at a fake model server on the host.
+      # The default of 60s is too slow to watch a dashboard live.
+      QUARKUS_OTEL_METRIC_EXPORT_INTERVAL: 5s
       QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL: ${QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL:-https://api.openai.com/v1/}
       # Traces and metrics go to the lgtm receiver, on its HTTP port: Quarkus exports over HTTP by default, and 4317 is for gRPC. Quarkus
       # samples traces by default, so the ratio is set to export all of them. The applications work without it (ADR 0016).
@@ -162,6 +169,8 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       OPENAI_API_KEY:
       # The end-to-end test points this at a fake model server on the host.
+      # The default of 60s is too slow to watch a dashboard live.
+      QUARKUS_OTEL_METRIC_EXPORT_INTERVAL: 5s
       QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL: ${QUARKUS_LANGCHAIN4J_OPENAI_BASE_URL:-https://api.openai.com/v1/}
       # Traces and metrics go to the lgtm receiver, on its HTTP port: Quarkus exports over HTTP by default, and 4317 is for gRPC. Quarkus
       # samples traces by default, so the ratio is set to export all of them. The applications work without it (ADR 0016).
