@@ -81,10 +81,7 @@ class WhyChangedEntryTest {
 
     @Test
     void ac2ChangedEntryOfAnotherActionNamesActorAndAction() throws Exception {
-        String output = why("2");
-
-        assertThat(output).contains(WARNING + "\n");
-        assertThat(output).contains("Payer").contains("payment");
+        assertThat(why("2")).contains(WARNING + "\n  actor: Payer, action: payment\n");
     }
 
     @Test
