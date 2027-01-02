@@ -114,7 +114,7 @@ export OPENAI_API_KEY=...
 
   Claims, Pricing and CRM listen on ports 8080, 8085 and 8090. Each has its own PostgreSQL database and keeps its data across restarts.
 
-  The stack also runs `grafana/otel-lgtm`, which receives the traces of the three applications (ADR 0016). Open Grafana on http://localhost:3000 (admin/admin) and look in Explore, with the Tempo data source. The applications work without this container.
+  The stack also runs `grafana/otel-lgtm`, which receives the traces of the three applications (ADR 0016). Open Grafana on http://localhost:3000 (admin/admin) and look in Explore, with the Tempo data source. The dashboard "Acme agents" (http://localhost:3000/d/acme-agents) shows the calls, the duration, the tokens and the shed calls of every agent; its source is `grafana/acme-agents.json`, which Grafana reads when it starts. The applications work without this container.
 
   Claims, Pricing and CRM create their tables with Flyway migrations (ADR 0018): `db/migration` in each of `acme-claims`, `acme-pricing` and `acme-crm`, and `db/middleware` in `acme-middleware` for `audit_log`. Hibernate only checks them. Databases created before this change are not migrated: delete the Compose volumes once with `docker compose down -v`.
 
