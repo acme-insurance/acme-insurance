@@ -36,11 +36,7 @@ public class SecurityIdentityActor implements CurrentActor {
         if (TASK_PERSON.isBound()) {
             return Optional.of(TASK_PERSON.get());
         }
-        if (!Arc.container().requestContext().isActive()) {
-            // A message consumer or a job has no request: nobody is signed in.
-            return Optional.empty();
-        }
-        if (identity.isAnonymous()) {
+        if (!Arc.container().requestContext().isActive() || identity.isAnonymous()) {
             return Optional.empty();
         }
         return Optional.ofNullable(identity.getPrincipal().getName());

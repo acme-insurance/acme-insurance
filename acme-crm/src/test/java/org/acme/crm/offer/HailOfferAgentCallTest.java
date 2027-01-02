@@ -105,15 +105,41 @@ class HailOfferAgentCallTest {
         assertThat(offersOf(claimId)).isEmpty();
     }
 
+    @Test
+    void ac2_aMessageWithoutTheHeadersGivesAnEntryWithoutPerson() {
+        model.answerWith(() -> ANSWER);
+        UUID claimId = UUID.randomUUID();
+
+        publish(claimId);
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(offersOf(claimId)).hasSize(1));
+        assertThat(auditLog.entriesOf(claimId.toString()).getFirst().onBehalfOf()).isNull();
+    }
+
+    @Test
+    void ac3_withSecurityOffTheHeadersAreIgnored() {
+        model.answerWith(() -> ANSWER);
+        UUID claimId = UUID.randomUUID();
+
+        publish(claimId, Map.of("acme-on-behalf-of", "dupont", "acme-workload", "acme-claims"));
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(offersOf(claimId)).hasSize(1));
+        assertThat(auditLog.entriesOf(claimId.toString()).getFirst().onBehalfOf()).isNull();
+    }
+
     private static List<InteractionEntity> interactionsOf(UUID claimId) {
         return QuarkusTransaction.requiringNew().call(() -> InteractionEntity.listByClaimId(claimId));
     }
 
-    private static List<HailOfferEntity> offersOf(UUID claimId) {
+    static List<HailOfferEntity> offersOf(UUID claimId) {
         return QuarkusTransaction.requiringNew().call(() -> HailOfferEntity.listByClaimId(claimId));
     }
 
     private static void publish(UUID claimId) {
+        publish(claimId, Map.of());
+    }
+
+    static void publish(UUID claimId, Map<String, String> headers) {
         String json = """
                 {"claimId":"%s","policyNumber":"CAR-2024-0042","customerId":"C-1001","amount":4800,"currency":"EUR",
                 "approvedAt":"2026-12-01T10:15:30Z","incidentType":"HAIL","region":"FR-IDF"}""".formatted(claimId);
@@ -124,6 +150,7 @@ class HailOfferAgentCallTest {
         try (KafkaProducer<String, String> producer = new KafkaProducer<>(config)) {
             ProducerRecord<String, String> record = new ProducerRecord<>("claim-approved", "test-key", json);
             record.headers().add("outbox-id", UUID.randomUUID().toString().getBytes(StandardCharsets.UTF_8));
+            headers.forEach((name, value) -> record.headers().add(name, value.getBytes(StandardCharsets.UTF_8)));
             producer.send(record);
             producer.flush();
         }
