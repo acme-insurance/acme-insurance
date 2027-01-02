@@ -88,7 +88,7 @@ class FakeModel {
         completion.put("id", "chatcmpl-fake");
         completion.put("object", "chat.completion");
         completion.put("created", 0);
-        completion.put("model", "gpt-4o-mini");
+        completion.put("model", "gpt-6-luna");
         completion.put("choices", List.of(Map.of("index", 0, "finish_reason", "stop",
                 "message", Map.of("role", "assistant", "content", content))));
         completion.put("usage", Map.of("prompt_tokens", INPUT_TOKENS, "completion_tokens", OUTPUT_TOKENS,

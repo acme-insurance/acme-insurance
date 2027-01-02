@@ -59,6 +59,14 @@ class LlmDefaultsTest {
     }
 
     @Test
+    void theModelDoesNotReasonByDefault() {
+        SmallRyeConfig config = config(Map.of("acme.llm.model-name", "m"));
+
+        assertThat(config.getValue("quarkus.langchain4j.openai.chat-model.reasoning-effort", String.class))
+                .isEqualTo("none");
+    }
+
+    @Test
     void ac4TheOpenAiClientRetriesOnce() {
         SmallRyeConfig config = config(Map.of("acme.llm.model-name", "m"));
 

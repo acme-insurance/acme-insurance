@@ -3,8 +3,8 @@
 # The prices of the models the applications call, in EUR per million tokens. The key is the model name, so GET /usage/tokens
 # gives a cost (acme.llm.prices). Set once here, used by the three applications.
 x-llm-prices: &llm-prices
-  ACME_LLM_PRICES__GPT-4O-MINI__INPUT_PER_MILLION: "0.15"
-  ACME_LLM_PRICES__GPT-4O-MINI__OUTPUT_PER_MILLION: "0.60"
+  ACME_LLM_PRICES__GPT-6-LUNA__INPUT_PER_MILLION: "0.10"
+  ACME_LLM_PRICES__GPT-6-LUNA__OUTPUT_PER_MILLION: "0.50"
 
 services:
   postgres:

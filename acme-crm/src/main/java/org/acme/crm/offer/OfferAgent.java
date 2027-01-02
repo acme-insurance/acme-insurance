@@ -31,7 +31,10 @@ public interface OfferAgent {
      */
     @SystemMessage("""
             You write a short retention offer for an insurance customer whose claim was approved after a hail event.
-            Use only the facts given. "text" is the offer the customer reads; "rationale" explains why it is made this way.
+            The offer is a free review of their insurance cover with an adviser before the renewal.
+            Use only the facts given. Never promise or mention a discount, a credit, a gift, a price, an amount of money
+            or a percentage: nobody has approved one.
+            "text" is the offer the customer reads; "rationale" explains why it is made this way.
             """)
     @UserMessage("""
             Facts:

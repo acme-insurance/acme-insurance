@@ -41,4 +41,11 @@ class OfferAgentPromptTest {
         assertThat(prompt).contains("productType: HOME").contains("yearsAsCustomer: 7")
                 .contains("monthsBeforeRenewal: 2").doesNotContain(claimId);
     }
+
+    @Test
+    void thePromptForbidsPromisesOfMoney() {
+        agent.write("claim-prompt-" + UUID.randomUUID(), new OfferFacts(ProductType.CAR, 12, 3));
+
+        assertThat(String.join("\n", model.messages())).contains("Never promise or mention a discount");
+    }
 }
