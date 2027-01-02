@@ -125,7 +125,7 @@ class RiskReassessmentTest {
         assertThat(entries.getFirst().action()).isEqualTo("agent-call");
         assertThat(entries.getFirst().actor()).isEqualTo("RiskAgent");
         JsonNode details = mapper.readTree(entries.getFirst().details());
-        assertThat(details.get("model").asString()).isEqualTo("gpt-4o-mini");
+        assertThat(details.get("model").asString()).isEqualTo("gpt-6-luna");
         assertThat(details.get("promptVersion").asString()).isEqualTo(promptVersions.of(RiskAgent.class));
         assertThat(details.get("input").get("region").asString()).isEqualTo("FR-69");
         assertThat(details.get("output").get("level").asString()).isEqualTo("MEDIUM");

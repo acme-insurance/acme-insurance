@@ -220,12 +220,12 @@ class MarieClaimAcrossApplicationsTest {
     }
 
     /**
-     * The cost in EUR of the given tokens at the price of {@code gpt-4o-mini} in {@code compose.yaml}: 0.15 EUR per
-     * million input tokens and 0.60 EUR per million output tokens, rounded to 6 decimals.
+     * The cost in EUR of the given tokens at the price of {@code gpt-6-luna} in {@code compose.yaml}: 0.10 EUR per
+     * million input tokens and 0.50 EUR per million output tokens, rounded to 6 decimals.
      */
     private static BigDecimal pricedCost(long input, long output) {
-        return new BigDecimal("0.15").multiply(BigDecimal.valueOf(input))
-                .add(new BigDecimal("0.60").multiply(BigDecimal.valueOf(output)))
+        return new BigDecimal("0.10").multiply(BigDecimal.valueOf(input))
+                .add(new BigDecimal("0.50").multiply(BigDecimal.valueOf(output)))
                 .divide(BigDecimal.valueOf(1_000_000), 6, RoundingMode.HALF_UP);
     }
 

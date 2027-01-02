@@ -115,7 +115,7 @@ final class FakeOpenAiServer implements AutoCloseable {
                     "id", "chatcmpl-fake",
                     "object", "chat.completion",
                     "created", 0,
-                    "model", "gpt-4o-mini",
+                    "model", "gpt-6-luna",
                     "choices", List.of(Map.of("index", 0, "finish_reason", "stop",
                             "message", Map.of("role", "assistant", "content", content))),
                     "usage", Map.of("prompt_tokens", INPUT_TOKENS, "completion_tokens", OUTPUT_TOKENS,

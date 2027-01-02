@@ -122,7 +122,7 @@ export OPENAI_API_KEY=...
 
 ## Models per agent
 
-`acme.llm.model-name` is the model of every agent. To move one agent to another model, set `acme.llm.models.<agent>`, for example `acme.llm.models.FraudAgent=gpt-4o`. The audit log and `GET /usage/tokens` follow the requested model. A name that is not an agent of the application fails the startup.
+`acme.llm.model-name` is the model of every agent. To move one agent to another model, set `acme.llm.models.<agent>`, for example `acme.llm.models.FraudAgent=gpt-6-sol`. Every agent runs without reasoning (`quarkus.langchain4j.openai.chat-model.reasoning-effort=none` in `acme-middleware`), so the model must accept that setting. The audit log and `GET /usage/tokens` follow the requested model. A name that is not an agent of the application fails the startup.
 
 ## End-to-end tests
 
