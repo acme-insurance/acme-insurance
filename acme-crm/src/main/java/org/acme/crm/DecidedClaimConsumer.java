@@ -5,6 +5,7 @@ import io.smallrye.reactive.messaging.kafka.api.IncomingKafkaRecordMetadata;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.acme.api.claims.ClaimApproved;
 import org.acme.api.claims.ClaimRejected;
+import org.acme.identity.CurrentActor;
 import org.eclipse.microprofile.reactive.messaging.Acknowledgment;
 import org.eclipse.microprofile.reactive.messaging.Incoming;
 import org.jboss.logging.Logger;
@@ -21,11 +22,14 @@ public class DecidedClaimConsumer {
 
     private static final Logger LOG = Logger.getLogger(DecidedClaimConsumer.class);
     private static final String OUTBOX_ID_HEADER = "outbox-id";
+    private static final String ON_BEHALF_OF_HEADER = "acme-on-behalf-of";
 
     private final DecidedClaimRecorder recorder;
+    private final CurrentActor actor;
 
-    DecidedClaimConsumer(DecidedClaimRecorder recorder) {
+    DecidedClaimConsumer(DecidedClaimRecorder recorder, CurrentActor actor) {
         this.recorder = recorder;
+        this.actor = actor;
     }
 
     /**
@@ -41,8 +45,9 @@ public class DecidedClaimConsumer {
         if (event == null) {
             throw unreadable();
         }
-        store(kafka, event.customerId(), event.claimId(), event.policyNumber(), InteractionOutcome.APPROVED,
-                event.approvedAt(), event.incidentType());
+        actor.runFor(header(kafka, ON_BEHALF_OF_HEADER).orElse(null),
+                () -> store(kafka, event.customerId(), event.claimId(), event.policyNumber(),
+                        InteractionOutcome.APPROVED, event.approvedAt(), event.incidentType()));
     }
 
     /**
@@ -85,7 +90,11 @@ public class DecidedClaimConsumer {
     }
 
     private static Optional<String> outboxId(IncomingKafkaRecordMetadata<?, ?> kafka) {
-        return Optional.ofNullable(kafka.getHeaders().lastHeader(OUTBOX_ID_HEADER))
+        return header(kafka, OUTBOX_ID_HEADER);
+    }
+
+    private static Optional<String> header(IncomingKafkaRecordMetadata<?, ?> kafka, String name) {
+        return Optional.ofNullable(kafka.getHeaders().lastHeader(name))
                 .map(header -> new String(header.value(), java.nio.charset.StandardCharsets.UTF_8));
     }
 }
