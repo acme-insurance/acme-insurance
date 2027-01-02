@@ -17,6 +17,8 @@ import org.acme.api.claims.ClaimStatus;
 import org.acme.api.claims.IncidentType;
 import org.acme.claims.ClaimCleanup;
 import org.acme.claims.ClaimEntity;
+import org.acme.claims.ClaimListConfig;
+import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,6 +34,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @QuarkusTest
 @TestProfile(ClaimsSecurityProfile.class)
 class ClaimsSecurityTest {
+
+    @Inject
+    ClaimListConfig listConfig;
 
     private static final String MARIE_POLICY = "CAR-2024-0042";
 
@@ -167,6 +172,43 @@ class ClaimsSecurityTest {
                 .post("/claims/{id}/decision", id).then().statusCode(403);
 
         assertThat(statusOf(id)).isEqualTo(ClaimStatus.AWAITING_ADJUSTER);
+    }
+
+    private static List<UUID> idsOf(RequestSpecification spec, String query) {
+        return List.of(spec.get("/claims" + query).then().statusCode(200).extract().as(ClaimResponse[].class))
+                .stream().map(ClaimResponse::id).toList();
+    }
+
+    @Test
+    void ac1MarieFiltersHerClaimsByStatus() {
+        UUID registered = store(MARIE_POLICY, ClaimStatus.REGISTERED);
+        store(MARIE_POLICY, ClaimStatus.PAYMENT_REJECTED);
+        store("POL-OTHER", ClaimStatus.REGISTERED);
+
+        assertThat(idsOf(as("marie"), "?status=REGISTERED")).containsExactly(registered);
+    }
+
+    @Test
+    void ac2ACustomerWithoutPolicyGetsAnEmptyList() {
+        store(MARIE_POLICY, ClaimStatus.REGISTERED);
+
+        assertThat(idsOf(as("paul"), "")).isEmpty();
+    }
+
+    @Test
+    void ac3MarieSecondPageHoldsOnlyHerClaims() {
+        int extra = 3;
+        List<UUID> mine = Stream.generate(() -> store(MARIE_POLICY, ClaimStatus.REGISTERED))
+                .limit(listConfig.listPageSize() + extra).toList();
+        UUID theirs = store("POL-OTHER", ClaimStatus.REGISTERED);
+
+        List<UUID> first = idsOf(as("marie"), "?page=0");
+        List<UUID> second = idsOf(as("marie"), "?page=1");
+
+        assertThat(first).hasSize(listConfig.listPageSize());
+        assertThat(second).hasSize(extra).doesNotContain(theirs).doesNotContainAnyElementsOf(first);
+        assertThat(mine).containsAll(second);
+        assertThat(first).doesNotContain(theirs);
     }
 
     @ParameterizedTest
