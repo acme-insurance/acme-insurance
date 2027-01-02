@@ -96,6 +96,8 @@ mvn clean verify
 
 Builds all applications and runs the tests (JVM mode only, no native build for now).
 
+The build needs `jq` on the `PATH`: `WhyDelegationTest` in `acme-console` runs `demo/why.sh`, which calls it. Without `jq`, the build fails.
+
 ## Run
 
 The OpenAI key is read from the environment:
@@ -137,7 +139,7 @@ The suite removes the Compose stack of the checkout and its volumes before it st
 Prerequisites:
 
 - `docker compose` (the Docker Compose plugin). podman-compose does not work: version 1.6.0 fails because it does not support the inline `configs` content of `compose.yaml`.
-- `jq`.
+- `jq`, also needed by the default build (see [Build](#build)).
 - [JBang](https://www.jbang.dev), for `FakeModelScriptTest`.
 
 ## Evaluation tests
