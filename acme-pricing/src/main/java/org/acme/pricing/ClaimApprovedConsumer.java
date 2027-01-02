@@ -15,6 +15,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import org.acme.agentcall.ModelErrors;
 import org.acme.api.claims.ClaimApproved;
+import org.acme.identity.CurrentActor;
 import org.acme.pricing.risk.RiskAgent;
 import org.acme.pricing.risk.RiskAssessment;
 import org.acme.pricing.risk.RiskEntity;
@@ -28,19 +29,26 @@ import org.acme.pricing.risk.RiskFacts;
  * that still fails leaves the loss stored and fails the message, so the connector sends it to the dead-letter topic. Delivery is at least once, so the {@code outbox-id} header is stored with a unique constraint and a message already
  * stored is skipped. A message that cannot be read, or that has no {@code outbox-id}, fails: the connector sends it
  * to the dead-letter topic.
+ * <p>
+ * The work runs for the person of the {@code acme-on-behalf-of} header, through {@link CurrentActor} (ADR 0019), so
+ * the audit entry of the risk agent names them. A message without the header runs for nobody.
  */
 @ApplicationScoped
 public class ClaimApprovedConsumer {
 
     static final String OUTBOX_ID_HEADER = "outbox-id";
+    static final String ON_BEHALF_OF_HEADER = "acme-on-behalf-of";
 
     private static final Logger LOG = Logger.getLogger(ClaimApprovedConsumer.class);
 
     private final ExposureConfig exposureConfig;
     private final RiskAgent riskAgent;
     private final ModelRetryConfig retryConfig;
+    private final CurrentActor actor;
 
-    ClaimApprovedConsumer(ExposureConfig exposureConfig, RiskAgent riskAgent, ModelRetryConfig retryConfig) {
+    ClaimApprovedConsumer(ExposureConfig exposureConfig, RiskAgent riskAgent, ModelRetryConfig retryConfig,
+            CurrentActor actor) {
+        this.actor = actor;
         this.exposureConfig = exposureConfig;
         this.riskAgent = riskAgent;
         this.retryConfig = retryConfig;
@@ -57,6 +65,10 @@ public class ClaimApprovedConsumer {
     @Acknowledgment(Acknowledgment.Strategy.POST_PROCESSING)
     @RunOnVirtualThread
     public void consume(ClaimApproved event, IncomingKafkaRecordMetadata<?, ?> kafka) {
+        actor.runFor(onBehalfOf(kafka), () -> process(event, kafka));
+    }
+
+    private void process(ClaimApproved event, IncomingKafkaRecordMetadata<?, ?> kafka) {
         String outboxId = outboxId(kafka);
         validate(event);
         Optional<RiskFacts> facts = QuarkusTransaction.requiringNew().call(() -> storeLoss(outboxId, event));
@@ -133,6 +145,14 @@ public class ClaimApprovedConsumer {
                 Instant.now().minus(exposureConfig.exposurePeriod()));
         return Optional.of(new RiskFacts(event.incidentType(), event.region(), exposure.losses(), exposure.total(),
                 LossEntity.countByPolicyNumber(event.policyNumber())));
+    }
+
+    private static String onBehalfOf(IncomingKafkaRecordMetadata<?, ?> kafka) {
+        Header header = kafka.getHeaders().lastHeader(ON_BEHALF_OF_HEADER);
+        if (header == null || header.value() == null || header.value().length == 0) {
+            return null;
+        }
+        return new String(header.value(), StandardCharsets.UTF_8);
     }
 
     private static String outboxId(IncomingKafkaRecordMetadata<?, ?> kafka) {
