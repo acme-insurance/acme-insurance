@@ -68,7 +68,9 @@ export class AcmeAppShell extends LitElement {
         grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
       }
       main {
-        max-width: var(--w-max);
+        box-sizing: border-box;
+        width: 100%;
+        max-width: calc(var(--w-max) + 3rem);
         margin: 0 auto;
         padding: 2rem 1.5rem;
       }

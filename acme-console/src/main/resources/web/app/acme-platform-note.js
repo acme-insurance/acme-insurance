@@ -63,6 +63,9 @@ export class AcmePlatformNote extends LitElement {
         font-size: .75rem;
         color: var(--ink-dim);
       }
+      a {
+        color: var(--accent);
+      }
       .warning {
         margin: .15rem 0 0;
         color: var(--accent);
