@@ -11,6 +11,7 @@ import org.eclipse.microprofile.reactive.messaging.Incoming;
 import org.jboss.logging.Logger;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 
 /**
  * Pays the claims of the {@code claim-approved} topic. A message is acknowledged when the method returns, once the
@@ -25,6 +26,7 @@ public class ClaimApprovedConsumer {
 
     private static final Logger LOG = Logger.getLogger(ClaimApprovedConsumer.class);
     private static final String OUTBOX_ID_HEADER = "outbox-id";
+    private static final String ON_BEHALF_OF_HEADER = "acme-on-behalf-of";
 
     private final PaymentService payments;
     private final ClaimPaymentWorkflow workflow;
@@ -88,14 +90,17 @@ public class ClaimApprovedConsumer {
 
     private static ClaimPaymentRequest request(ClaimApproved event, IncomingKafkaRecordMetadata<?, ?> kafka) {
         return new ClaimPaymentRequest(outboxId(kafka), event.claimId(), event.policyNumber(), event.amount(),
-                event.currency());
+                event.currency(), null, header(kafka, ON_BEHALF_OF_HEADER).orElse(null));
     }
 
     private static String outboxId(IncomingKafkaRecordMetadata<?, ?> kafka) {
-        Header header = kafka.getHeaders().lastHeader(OUTBOX_ID_HEADER);
-        if (header == null) {
-            throw new IllegalArgumentException("Missing " + OUTBOX_ID_HEADER + " header");
-        }
-        return new String(header.value(), StandardCharsets.UTF_8);
+        return header(kafka, OUTBOX_ID_HEADER)
+                .orElseThrow(() -> new IllegalArgumentException("Missing " + OUTBOX_ID_HEADER + " header"));
+    }
+
+    private static Optional<String> header(IncomingKafkaRecordMetadata<?, ?> kafka, String name) {
+        Header header = kafka.getHeaders().lastHeader(name);
+        return header == null || header.value() == null ? Optional.empty()
+                : Optional.of(new String(header.value(), StandardCharsets.UTF_8));
     }
 }

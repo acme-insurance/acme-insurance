@@ -8,6 +8,7 @@ import io.quarkiverse.flow.Flow;
 import io.quarkus.virtual.threads.VirtualThreads;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.acme.api.claims.ClaimStatus;
+import org.acme.identity.CurrentActor;
 import org.jboss.logging.Logger;
 import tools.jackson.databind.ObjectMapper;
 
@@ -72,6 +73,7 @@ public class ClaimPaymentWorkflow extends Flow {
     private final ObjectMapper mapper;
     private final PaymentWorkflowConfig config;
     private final ExecutorService executor;
+    private final CurrentActor actor;
     private final ConcurrentMap<UUID, Run> runs = new ConcurrentHashMap<>();
     /**
      * The runs by workflow instance id, kept in step with {@code runs}, so the listener filter finds a run without a
@@ -85,12 +87,13 @@ public class ClaimPaymentWorkflow extends Flow {
     private final ConcurrentMap<UUID, Run> cancelledRuns = new ConcurrentHashMap<>();
 
     public ClaimPaymentWorkflow(PaymentService payments, ClaimPaymentRecorder recorder, ObjectMapper mapper,
-            PaymentWorkflowConfig config, @VirtualThreads ExecutorService executor) {
+            PaymentWorkflowConfig config, @VirtualThreads ExecutorService executor, CurrentActor actor) {
         this.payments = payments;
         this.recorder = recorder;
         this.mapper = mapper;
         this.config = config;
         this.executor = executor;
+        this.actor = actor;
     }
 
     /**
@@ -328,7 +331,8 @@ public class ClaimPaymentWorkflow extends Flow {
 
     PaymentAnswer recordAnswer(ClaimPaymentRequest request) {
         checkNotCancelled(request);
-        boolean rejected = recorder.record(request.claimId()).filter(ClaimStatus.PAYMENT_REJECTED::equals).isPresent();
+        boolean rejected = actor.runFor(request.onBehalfOf(), () -> recorder.record(request.claimId()))
+                .filter(ClaimStatus.PAYMENT_REJECTED::equals).isPresent();
         return new PaymentAnswer(request, rejected);
     }
 
@@ -349,7 +353,7 @@ public class ClaimPaymentWorkflow extends Flow {
 
     private ClaimPaymentRequest recordAgain(ClaimPaymentRequest request) {
         checkNotCancelled(request);
-        recorder.record(request.claimId());
+        actor.runFor(request.onBehalfOf(), () -> recorder.record(request.claimId()));
         return request;
     }
 
