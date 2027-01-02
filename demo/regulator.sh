@@ -26,7 +26,7 @@ command -v jq >/dev/null || fail "jq is not installed"
 
 # summary <page>: the summary of the decided hail claims of the garage, one page of claim ids.
 summary() {
-  curl -fsS --max-time 30 --get "$base/claims/decided" --data-urlencode "garage=$garage" \
+  curl -fsS --max-time 30 -u regulator:demo --get "$base/claims/decided" --data-urlencode "garage=$garage" \
     --data-urlencode "incidentType=HAIL" --data-urlencode "page=$1" || fail "Claims did not answer for the garage '$garage'"
 }
 

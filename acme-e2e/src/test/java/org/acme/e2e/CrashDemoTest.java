@@ -79,7 +79,8 @@ class CrashDemoTest {
 
     private <T> List<T> list(String url, TypeReference<List<T>> type) throws IOException, InterruptedException {
         HttpResponse<String> response = http.send(
-                HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(30)).build(),
+                HttpRequest.newBuilder(URI.create(url)).header("Authorization", DemoUser.DUPONT.authorization())
+                        .timeout(Duration.ofSeconds(30)).build(),
                 HttpResponse.BodyHandlers.ofString());
         assertThat(response.statusCode()).isEqualTo(200);
         return mapper.readValue(response.body(), type);

@@ -38,9 +38,9 @@ pause() {
   fi
 }
 
-# Prints the body of a GET. Fails on a non-2xx answer.
+# Prints the body of a GET, as the adjuster. Fails on a non-2xx answer.
 get() {
-  curl -fsS --max-time 10 "$1"
+  curl -fsS --max-time 10 -u dupont:demo "$1"
 }
 
 # wait_for <description> <command...>: runs the command every second until it succeeds or ACME_DEMO_TIMEOUT_SECONDS passes.
@@ -83,7 +83,7 @@ at_least_one() {
 command -v jq >/dev/null || fail "jq is not installed"
 
 say "Marie registers her hail claim"
-CLAIM_ID=$(curl -fsS --max-time 30 -X POST "$CLAIMS_URL/claims" -H 'Content-Type: application/json' -d '{
+CLAIM_ID=$(curl -fsS --max-time 30 -u marie:demo -X POST "$CLAIMS_URL/claims" -H 'Content-Type: application/json' -d '{
   "policyNumber": "CAR-2024-0042",
   "incidentDate": "2026-11-20",
   "incidentType": "HAIL",
@@ -98,7 +98,7 @@ echo "Status: AWAITING_ADJUSTER"
 pause
 
 say "The adjuster approves 4,800.00 EUR"
-curl -fsS --max-time 30 -X POST "$CLAIMS_URL/claims/$CLAIM_ID/decision" -H 'Content-Type: application/json' \
+curl -fsS --max-time 30 -u dupont:demo -X POST "$CLAIMS_URL/claims/$CLAIM_ID/decision" -H 'Content-Type: application/json' \
   -d '{"outcome": "APPROVED", "amount": "4800.00", "adjuster": "j.dupont", "rationale": "The repair estimate is fair."}' \
   >/dev/null || fail "the approval was not accepted"
 echo "Approval answered."

@@ -118,6 +118,7 @@ class PolicyOutageTest {
                 "description", "Hail damaged the roof, the hood and the windscreen",
                 "documentIds", List.of("DOC-EST-1001", "DOC-IMG-1001", "DOC-IMG-1002", "DOC-IMG-1003"));
         HttpResponse<String> created = send(HttpRequest.newBuilder(URI.create(CLAIMS + "/claims"))
+                .header("Authorization", DemoUser.MARIE.authorization())
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(registration))));
         assertThat(created.statusCode()).isEqualTo(201);
@@ -130,7 +131,8 @@ class PolicyOutageTest {
     }
 
     private ClaimResponse claim(UUID id) throws Exception {
-        return mapper.readValue(send(HttpRequest.newBuilder(URI.create(CLAIMS + "/claims/" + id))).body(),
+        return mapper.readValue(send(HttpRequest.newBuilder(URI.create(CLAIMS + "/claims/" + id))
+                .header("Authorization", DemoUser.MARIE.authorization())).body(),
                 ClaimResponse.class);
     }
 

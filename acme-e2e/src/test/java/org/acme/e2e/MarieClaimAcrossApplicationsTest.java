@@ -81,7 +81,7 @@ class MarieClaimAcrossApplicationsTest {
                 "incidentType", "HAIL",
                 "description", "Hail damaged the roof, the hood and the windscreen",
                 "documentIds", List.of("DOC-EST-1001", "DOC-IMG-1001", "DOC-IMG-1002", "DOC-IMG-1003"));
-        HttpResponse<String> created = send(post(CLAIMS + "/claims", registration));
+        HttpResponse<String> created = send(post(DemoUser.MARIE, CLAIMS + "/claims", registration));
         assertThat(created.statusCode()).isEqualTo(201);
         claimId = mapper.readValue(created.body(), ClaimResponse.class).id();
 
@@ -95,7 +95,7 @@ class MarieClaimAcrossApplicationsTest {
     void ac2ApprovalReachesPaymentsPricingAndCrmOnce() throws Exception {
         Map<String, Object> decision = Map.of("outcome", "APPROVED", "amount", "4800.00", "adjuster", "j.dupont",
                 "rationale", "The repair estimate is fair.");
-        assertThat(send(post(CLAIMS + "/claims/" + claimId + "/decision", decision)).statusCode()).isEqualTo(200);
+        assertThat(send(post(DemoUser.DUPONT, CLAIMS + "/claims/" + claimId + "/decision", decision)).statusCode()).isEqualTo(200);
 
         await().atMost(Duration.ofMinutes(2)).pollInterval(Duration.ofSeconds(1)).ignoreExceptions().untilAsserted(() -> {
             assertThat(payments()).hasSize(1);
@@ -120,7 +120,7 @@ class MarieClaimAcrossApplicationsTest {
     void offerAc2SalesRepApprovalMovesTheOfferOutOfProposed() throws Exception {
         Map<String, Object> decision = Map.of("outcome", "APPROVED", "salesRep", "s.martin",
                 "reason", "Marie is a long-standing customer.");
-        assertThat(send(post(CRM + "/offers/" + offerId + "/decision", decision)).statusCode()).isEqualTo(200);
+        assertThat(send(post(DemoUser.DUPONT, CRM + "/offers/" + offerId + "/decision", decision)).statusCode()).isEqualTo(200);
 
         assertThat(offersOfTheClaim("PROPOSED")).isEmpty();
         assertThat(offersOfTheClaim("APPROVED")).extracting(OfferView::id).containsExactly(offerId);
@@ -158,7 +158,7 @@ class MarieClaimAcrossApplicationsTest {
 
         assertThat(result.exitCode()).isZero();
         routing.path("reasons").forEach(reason -> assertThat(result.output()).contains(reason.asString()));
-        assertThat(result.output()).contains("j.dupont", "The repair estimate is fair.");
+        assertThat(result.output()).contains("dupont", "The repair estimate is fair.");
     }
 
     @Test
@@ -262,7 +262,7 @@ class MarieClaimAcrossApplicationsTest {
     }
 
     private List<JsonNode> auditTrail() throws Exception {
-        HttpResponse<String> response = send(HttpRequest.newBuilder(URI.create(CLAIMS + "/claims/" + claimId + "/audit")));
+        HttpResponse<String> response = send(get(CLAIMS + "/claims/" + claimId + "/audit"));
         assertThat(response.statusCode()).isEqualTo(200);
         return mapper.readValue(response.body(), new TypeReference<>() { });
     }
@@ -301,7 +301,7 @@ class MarieClaimAcrossApplicationsTest {
     }
 
     private ClaimResponse claim() throws Exception {
-        return mapper.readValue(send(HttpRequest.newBuilder(URI.create(CLAIMS + "/claims/" + claimId))).body(),
+        return mapper.readValue(send(get(CLAIMS + "/claims/" + claimId)).body(),
                 ClaimResponse.class);
     }
 
@@ -335,13 +335,20 @@ class MarieClaimAcrossApplicationsTest {
     }
 
     private <T> List<T> list(String url, TypeReference<List<T>> type) throws Exception {
-        HttpResponse<String> response = send(HttpRequest.newBuilder(URI.create(url)));
+        HttpResponse<String> response = send(get(url));
         assertThat(response.statusCode()).isEqualTo(200);
         return mapper.readValue(response.body(), type);
     }
 
-    private HttpRequest.Builder post(String url, Object body) throws IOException {
-        return HttpRequest.newBuilder(URI.create(url)).header("Content-Type", "application/json")
+    /**
+     * A read as the adjuster, who may read everything this test reads.
+     */
+    private static HttpRequest.Builder get(String url) {
+        return HttpRequest.newBuilder(URI.create(url)).header("Authorization", DemoUser.DUPONT.authorization());
+    }
+
+    private HttpRequest.Builder post(DemoUser user, String url, Object body) throws IOException {
+        return HttpRequest.newBuilder(URI.create(url)).header("Authorization", user.authorization()).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body)));
     }
 

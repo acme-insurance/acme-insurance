@@ -86,7 +86,7 @@ wait_for() {
 }
 
 claim_status() {
-  curl -fsS --max-time 10 "$CLAIMS_URL/claims/$CLAIM_ID" | jq -r .status
+  curl -fsS --max-time 10 -u marie:demo "$CLAIMS_URL/claims/$CLAIM_ID" | jq -r .status
 }
 
 claim_awaits_adjuster() {
@@ -97,7 +97,7 @@ claim_awaits_adjuster() {
 routing_reasons() {
   local page=0 body
   while true; do
-    body=$(curl -fsS --max-time 10 "$CLAIMS_URL/adjuster/claims?page=$page")
+    body=$(curl -fsS --max-time 10 -u dupont:demo "$CLAIMS_URL/adjuster/claims?page=$page")
     if [ "$(jq length <<<"$body")" -eq 0 ]; then
       return 1
     fi
@@ -131,7 +131,7 @@ claims_coverages
 pause
 
 say "Marie registers her hail claim"
-CLAIM_ID=$(curl -fsS --max-time 30 -X POST "$CLAIMS_URL/claims" -H 'Content-Type: application/json' -d "{
+CLAIM_ID=$(curl -fsS --max-time 30 -u marie:demo -X POST "$CLAIMS_URL/claims" -H 'Content-Type: application/json' -d "{
   \"policyNumber\": \"$POLICY\",
   \"incidentDate\": \"2026-11-20\",
   \"incidentType\": \"HAIL\",
@@ -144,10 +144,10 @@ say "Waiting for the adjuster step"
 wait_for "the claim did not reach AWAITING_ADJUSTER" claim_awaits_adjuster
 
 say "Result"
-COVERED=$(curl -fsS --max-time 10 "$CLAIMS_URL/claims/$CLAIM_ID" | jq -r .proposal.coverage.covered)
+COVERED=$(curl -fsS --max-time 10 -u marie:demo "$CLAIMS_URL/claims/$CLAIM_ID" | jq -r .proposal.coverage.covered)
 [ "$COVERED" = false ] || fail "the coverage of the claim is not denied (covered: $COVERED)"
 echo "Coverage:"
-curl -fsS --max-time 10 "$CLAIMS_URL/claims/$CLAIM_ID" | jq -r '.proposal.coverage.rationale'
+curl -fsS --max-time 10 -u marie:demo "$CLAIMS_URL/claims/$CLAIM_ID" | jq -r '.proposal.coverage.rationale'
 REASONS=$(routing_reasons) || fail "the claim is not in the adjuster queue"
 echo "Routing reasons:"
 sed 's/^/  - /' <<<"$REASONS"

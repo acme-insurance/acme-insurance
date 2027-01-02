@@ -48,7 +48,7 @@ for app in "Claims|$CLAIMS_URL" "Pricing|$PRICING_URL" "CRM|$CRM_URL"; do
   name=${app%%|*}
   url=${app#*|}
   n=$((n + 1))
-  if curl -fsS --max-time 30 -G "$url/usage/tokens" --data-urlencode "from=$SINCE" --data-urlencode "to=$UNTIL" \
+  if curl -fsS --max-time 30 -u operator:demo -G "$url/usage/tokens" --data-urlencode "from=$SINCE" --data-urlencode "to=$UNTIL" \
       2> "$WORK/error" | jq --arg app "$name" \
       '[.[] | {app: $app, agent, model: (.model // "-"), calls, input: .inputTokens, output: .outputTokens, unmetered: .callsWithoutUsage, cost: .costEur}]' \
       > "$WORK/rows.$n" 2>> "$WORK/error"; then
