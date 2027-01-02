@@ -1,5 +1,8 @@
 package org.acme.identity;
 
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
@@ -45,5 +48,21 @@ class SecurityOnTest {
                 .then().statusCode(200).extract().jsonPath();
         assertThat(body.getString("person")).isEqualTo("dupont");
         assertThat(body.getString("workload")).isEqualTo("acme-identity");
+    }
+
+    /**
+     * A Kafka consumer runs without a request: there is no person, and no failure.
+     */
+    @Test
+    void outsideARequestThereIsNoPerson() {
+        CompletableFuture<Optional<String>> person = new CompletableFuture<>();
+        Thread.ofVirtual().start(() -> {
+            try {
+                person.complete(actor.person());
+            } catch (RuntimeException e) {
+                person.completeExceptionally(e);
+            }
+        });
+        assertThat(person.join()).isEmpty();
     }
 }

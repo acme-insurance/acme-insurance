@@ -52,7 +52,7 @@ final class MarieClaimDriver {
                 "incidentType", "HAIL",
                 "description", "Hail damaged the roof, the hood and the windscreen",
                 "documentIds", List.of("DOC-EST-1001", "DOC-IMG-1001", "DOC-IMG-1002", "DOC-IMG-1003"));
-        HttpResponse<String> created = post(CLAIMS + "/claims", registration);
+        HttpResponse<String> created = post(DemoUser.MARIE, CLAIMS + "/claims", registration);
         assertThat(created.statusCode()).isEqualTo(201);
         claimId = mapper.readValue(created.body(), ClaimResponse.class).id();
         await().atMost(Duration.ofMinutes(2)).pollInterval(Duration.ofSeconds(1)).ignoreExceptions()
@@ -65,7 +65,14 @@ final class MarieClaimDriver {
     void approve() throws Exception {
         Map<String, Object> decision = Map.of("outcome", "APPROVED", "amount", "4800.00", "adjuster", "j.dupont",
                 "rationale", "The repair estimate is fair.");
-        assertThat(post(CLAIMS + "/claims/" + claimId + "/decision", decision).statusCode()).isEqualTo(200);
+        assertThat(post(DemoUser.DUPONT, CLAIMS + "/claims/" + claimId + "/decision", decision).statusCode()).isEqualTo(200);
+    }
+
+    /**
+     * The id of the registered claim.
+     */
+    UUID claimId() {
+        return claimId;
     }
 
     /**
@@ -95,7 +102,7 @@ final class MarieClaimDriver {
     }
 
     private <T> List<T> list(String url, TypeReference<List<T>> type) throws Exception {
-        HttpResponse<String> response = get(url);
+        HttpResponse<String> response = get(DemoUser.DUPONT, url);
         assertThat(response.statusCode()).isEqualTo(200);
         return mapper.readValue(response.body(), type);
     }
@@ -107,7 +114,7 @@ final class MarieClaimDriver {
      */
     List<String> approvalTraceIds() throws Exception {
         Instant now = Instant.now();
-        HttpResponse<String> response = get(PRICING + "/audit/agent-calls?actor=RiskAgent&from="
+        HttpResponse<String> response = get(DemoUser.OPERATOR, PRICING + "/audit/agent-calls?actor=RiskAgent&from="
                 + now.minus(Duration.ofHours(1)) + "&to=" + now.plus(Duration.ofMinutes(1)));
         assertThat(response.statusCode()).isEqualTo(200);
         List<JsonNode> entries = mapper.readValue(response.body(), new TypeReference<>() { });
@@ -117,11 +124,11 @@ final class MarieClaimDriver {
     }
 
     private ClaimStatus status() throws Exception {
-        return mapper.readValue(get(CLAIMS + "/claims/" + claimId).body(), ClaimResponse.class).status();
+        return mapper.readValue(get(DemoUser.DUPONT, CLAIMS + "/claims/" + claimId).body(), ClaimResponse.class).status();
     }
 
     private int count(String url) throws Exception {
-        HttpResponse<String> response = get(url);
+        HttpResponse<String> response = get(DemoUser.DUPONT, url);
         assertThat(response.statusCode()).isEqualTo(200);
         return mapper.readTree(response.body()).size();
     }
@@ -131,8 +138,14 @@ final class MarieClaimDriver {
                 HttpResponse.BodyHandlers.ofString());
     }
 
-    private HttpResponse<String> post(String url, Object body) throws IOException, InterruptedException {
+    HttpResponse<String> get(DemoUser user, String url) throws IOException, InterruptedException {
+        return http.send(HttpRequest.newBuilder(URI.create(url)).header("Authorization", user.authorization())
+                .timeout(Duration.ofSeconds(30)).build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> post(DemoUser user, String url, Object body) throws IOException, InterruptedException {
         return http.send(HttpRequest.newBuilder(URI.create(url)).header("Content-Type", "application/json")
+                .header("Authorization", user.authorization())
                 .timeout(Duration.ofSeconds(30)).POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body)))
                 .build(), HttpResponse.BodyHandlers.ofString());
     }

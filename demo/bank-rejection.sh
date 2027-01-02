@@ -39,7 +39,7 @@ pause() {
 }
 
 claim_status() {
-  curl -fsS --max-time 10 "$CLAIMS_URL/claims/$CLAIM_ID" | jq -r .status
+  curl -fsS --max-time 10 -u marie:demo "$CLAIMS_URL/claims/$CLAIM_ID" | jq -r .status
 }
 
 # wait_for_status <status>: waits until the claim has the status. For PAYMENT_REJECTED, a claim that becomes PAID
@@ -68,7 +68,7 @@ wait_for_status() {
 command -v jq >/dev/null || fail "jq is not installed"
 
 say "Marie registers her hail claim"
-CLAIM_ID=$(curl -fsS --max-time 30 -X POST "$CLAIMS_URL/claims" -H 'Content-Type: application/json' -d '{
+CLAIM_ID=$(curl -fsS --max-time 30 -u marie:demo -X POST "$CLAIMS_URL/claims" -H 'Content-Type: application/json' -d '{
   "policyNumber": "CAR-2024-0042",
   "incidentDate": "2026-11-20",
   "incidentType": "HAIL",
@@ -83,7 +83,7 @@ echo "Status: AWAITING_ADJUSTER"
 pause
 
 say "The adjuster approves 4,800.00 EUR"
-curl -fsS --max-time 30 -X POST "$CLAIMS_URL/claims/$CLAIM_ID/decision" -H 'Content-Type: application/json' \
+curl -fsS --max-time 30 -u dupont:demo -X POST "$CLAIMS_URL/claims/$CLAIM_ID/decision" -H 'Content-Type: application/json' \
   -d '{"outcome": "APPROVED", "amount": "4800.00", "adjuster": "j.dupont", "rationale": "The repair estimate is fair."}' \
   >/dev/null || fail "the approval was not accepted"
 echo "Approval answered."
@@ -94,7 +94,7 @@ echo "Status: PAYMENT_REJECTED"
 pause
 
 say "The garage gives the right IBAN"
-curl -fsS --max-time 30 -X POST "$CLAIMS_URL/claims/$CLAIM_ID/payment/iban" -H 'Content-Type: application/json' \
+curl -fsS --max-time 30 -u marie:demo -X POST "$CLAIMS_URL/claims/$CLAIM_ID/payment/iban" -H 'Content-Type: application/json' \
   -d "{\"iban\": \"$IBAN\"}" >/dev/null || fail "the corrected IBAN was not accepted"
 echo "IBAN sent."
 
@@ -103,6 +103,6 @@ wait_for_status PAID
 echo "Status: PAID"
 
 say "Payments of the claim"
-curl -fsS --max-time 10 "$CLAIMS_URL/claims/$CLAIM_ID/payments" \
+curl -fsS --max-time 10 -u marie:demo "$CLAIMS_URL/claims/$CLAIM_ID/payments" \
   | jq -r '.[] | "\(.status)\t\(.amount) \(.currency)\t\(.rejectionReason // "-")"' \
   || fail "the payments could not be read"

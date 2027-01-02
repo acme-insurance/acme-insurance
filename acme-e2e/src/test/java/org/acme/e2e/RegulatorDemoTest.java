@@ -56,7 +56,7 @@ class RegulatorDemoTest {
                 "description", "Hail damaged the roof, the hood and the windscreen",
                 "documentIds", List.of("DOC-EST-1001", "DOC-IMG-1001", "DOC-IMG-1002", "DOC-IMG-1003"));
         for (int i = 0; i < CLAIM_COUNT; i++) {
-            HttpResponse<String> created = send(post(CLAIMS + "/claims", registration));
+            HttpResponse<String> created = send(post(DemoUser.MARIE, CLAIMS + "/claims", registration));
             assertThat(created.statusCode()).isEqualTo(201);
             claimIds.add(mapper.readValue(created.body(), ClaimResponse.class).id());
         }
@@ -65,7 +65,7 @@ class RegulatorDemoTest {
         for (UUID id : claimIds) {
             await().atMost(Duration.ofMinutes(2)).pollInterval(Duration.ofSeconds(1)).ignoreExceptions()
                     .untilAsserted(() -> assertThat(status(id)).isEqualTo(ClaimStatus.AWAITING_ADJUSTER));
-            assertThat(send(post(CLAIMS + "/claims/" + id + "/decision", decision)).statusCode()).isEqualTo(200);
+            assertThat(send(post(DemoUser.DUPONT, CLAIMS + "/claims/" + id + "/decision", decision)).statusCode()).isEqualTo(200);
         }
     }
 
@@ -102,7 +102,8 @@ class RegulatorDemoTest {
     }
 
     private List<String> routingReasons(UUID id) throws Exception {
-        JsonNode trail = mapper.readTree(send(HttpRequest.newBuilder(URI.create(CLAIMS + "/claims/" + id + "/audit")))
+        JsonNode trail = mapper.readTree(send(HttpRequest.newBuilder(URI.create(CLAIMS + "/claims/" + id + "/audit"))
+                .header("Authorization", DemoUser.REGULATOR.authorization()))
                 .body());
         List<String> reasons = new ArrayList<>();
         for (JsonNode entry : trail) {
@@ -115,7 +116,8 @@ class RegulatorDemoTest {
     }
 
     private ClaimStatus status(UUID id) throws Exception {
-        return mapper.readValue(send(HttpRequest.newBuilder(URI.create(CLAIMS + "/claims/" + id))).body(),
+        return mapper.readValue(send(HttpRequest.newBuilder(URI.create(CLAIMS + "/claims/" + id))
+                .header("Authorization", DemoUser.DUPONT.authorization())).body(),
                 new TypeReference<ClaimResponse>() { }).status();
     }
 
@@ -133,8 +135,8 @@ class RegulatorDemoTest {
     private record ScriptResult(int exitCode, String output) {
     }
 
-    private HttpRequest.Builder post(String url, Object body) {
-        return HttpRequest.newBuilder(URI.create(url)).header("Content-Type", "application/json")
+    private HttpRequest.Builder post(DemoUser user, String url, Object body) {
+        return HttpRequest.newBuilder(URI.create(url)).header("Authorization", user.authorization()).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body)));
     }
 

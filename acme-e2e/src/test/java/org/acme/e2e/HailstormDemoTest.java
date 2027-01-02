@@ -132,6 +132,7 @@ class HailstormDemoTest {
 
     private QueueCall readAdjusterQueue() {
         HttpRequest request = HttpRequest.newBuilder(URI.create(CLAIMS + "/adjuster/claims?page=0"))
+                .header("Authorization", DemoUser.DUPONT.authorization())
                 .timeout(Duration.ofSeconds(30)).build();
         long start = System.nanoTime();
         int status;
@@ -170,7 +171,8 @@ class HailstormDemoTest {
         List<ClaimStatus> all = new java.util.ArrayList<>();
         for (int page = 0;; page++) {
             HttpResponse<String> response = http.send(
-                    HttpRequest.newBuilder(URI.create(CLAIMS + "/claims?page=" + page)).timeout(Duration.ofSeconds(30))
+                    HttpRequest.newBuilder(URI.create(CLAIMS + "/claims?page=" + page))
+                            .header("Authorization", DemoUser.DUPONT.authorization()).timeout(Duration.ofSeconds(30))
                             .build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(response.statusCode()).isEqualTo(200);

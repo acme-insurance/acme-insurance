@@ -5,6 +5,15 @@ The scripts need the Compose stack (`mvn package`, then `docker compose up -d --
 
 `crash.sh`, `bank-rejection.sh` and `fresh-facts.sh` take `--no-pause`, which skips the pauses for the presenter. A script stops with a message and a non-zero exit code when a step does not happen within `ACME_DEMO_TIMEOUT_SECONDS` seconds (default 120). `CLAIMS_URL`, `PRICING_URL` and `CRM_URL` override the default local URLs.
 
+The stack asks for a sign-in (ADR 0019). The scripts sign in as the demo user that fits each call, all with the password `demo`:
+
+* `marie`, the customer, files the claim, corrects the IBAN and follows her claims;
+* `dupont`, the adjuster, reads the queue and decides;
+* `operator` reads the token usage and the exported agent calls;
+* `regulator` reads the decided claims and the audit trail.
+
+The browser asks for the same users on http://localhost:8070. Use a private window for the second one. To open the applications without sign-in, set `ACME_SECURITY_ENABLED=false` before `docker compose up`; the scripts work in both cases.
+
 ## Fake model server (`fake-model.java`)
 
 Rehearse the demo without an OpenAI key. The script is a JBang script (needs `jbang` and Java 25) that answers `POST /v1/chat/completions` in the OpenAI format. It picks the answer from the prompt, like `FakeOpenAiServer` in `acme-e2e`, and reads the answers from `acme-e2e/src/test/resources/canned`. A request with an unknown prompt gets a 400 error.

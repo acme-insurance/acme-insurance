@@ -14,7 +14,7 @@ base=${CLAIMS_URL:-http://localhost:8080}
 
 body=$(mktemp)
 trap 'rm -f "$body"' EXIT
-status=$(curl -sS -o "$body" -w '%{http_code}' "$base/claims/$id/audit")
+status=$(curl -sS -u regulator:demo -o "$body" -w '%{http_code}' "$base/claims/$id/audit")
 if [ "$status" = "404" ]; then
     echo "No audit trail found for claim $id" >&2
     exit 1

@@ -42,7 +42,7 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
 file_claim() {
-  curl -fsS --max-time 60 -X POST "$CLAIMS_URL/claims" -H 'Content-Type: application/json' -d '{
+  curl -fsS --max-time 60 -u marie:demo -X POST "$CLAIMS_URL/claims" -H 'Content-Type: application/json' -d '{
     "policyNumber": "CAR-2024-0042",
     "incidentDate": "2026-11-20",
     "incidentType": "HAIL",
@@ -57,7 +57,7 @@ print_counts() {
   local id
   : > "$WORK/statuses"
   while read -r id; do
-    curl -fsS --max-time 10 "$CLAIMS_URL/claims/$id" | jq -r .status >> "$WORK/statuses" || echo UNKNOWN >> "$WORK/statuses"
+    curl -fsS --max-time 10 -u marie:demo "$CLAIMS_URL/claims/$id" | jq -r .status >> "$WORK/statuses" || echo UNKNOWN >> "$WORK/statuses"
   done < "$WORK/ids"
   echo "[$((SECONDS - START))s] $(jq -Rsr 'split("\n") | map(select(. != "")) | group_by(.) | map("\(.[0])=\(length)") | join(" ")' "$WORK/statuses")"
   FAILED_CLAIMS=$(grep -c '^ASSESSMENT_FAILED$' "$WORK/statuses" || true)
